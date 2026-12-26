@@ -197,9 +197,7 @@ class _BadgesProgressBanner extends StatelessWidget {
           SizedBox(height: spacing.sm),
           Text(
             'Badges stay unlocked forever, even if a streak resets.',
-            style: textTheme.bodySmall?.copyWith(
-              color: colors.textSecondary,
-            ),
+            style: textTheme.bodySmall?.copyWith(color: colors.textSecondary),
           ),
         ],
       ),
@@ -252,10 +250,7 @@ class _AdaptiveBadgeRows extends StatelessWidget {
 class SbBadgeCard extends StatelessWidget {
   final BadgeWithStatus badge;
 
-  const SbBadgeCard({
-    super.key,
-    required this.badge,
-  });
+  const SbBadgeCard({super.key, required this.badge});
 
   @override
   Widget build(BuildContext context) {
@@ -296,7 +291,9 @@ class SbBadgeCard extends StatelessWidget {
       label: semanticLabel,
       child: ExcludeSemantics(
         child: SbSurfaceCard(
-          backgroundColor: isUnlocked ? colors.surfaceCard : colors.surfaceSubtle,
+          backgroundColor: isUnlocked
+              ? colors.surfaceCard
+              : colors.surfaceSubtle,
           borderColor: isUnlocked
               ? accentForeground.withValues(alpha: 0.25)
               : colors.borderHairline,

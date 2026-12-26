@@ -9,10 +9,7 @@ final class BadgeUnlockCandidate {
   /// Identifier of the habit that satisfied the unlock criterion, if any.
   final String? habitId;
 
-  const BadgeUnlockCandidate({
-    required this.badgeId,
-    required this.habitId,
-  });
+  const BadgeUnlockCandidate({required this.badgeId, required this.habitId});
 
   @override
   bool operator ==(Object other) {
@@ -95,10 +92,7 @@ abstract final class BadgeEvaluator {
 
       if (triggeringHabitId != null) {
         unlocks.add(
-          BadgeUnlockCandidate(
-            badgeId: badge.id,
-            habitId: triggeringHabitId,
-          ),
+          BadgeUnlockCandidate(badgeId: badge.id, habitId: triggeringHabitId),
         );
       }
     }

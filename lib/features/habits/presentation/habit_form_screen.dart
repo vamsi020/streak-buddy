@@ -22,10 +22,7 @@ class HabitFormScreen extends ConsumerStatefulWidget {
   /// When `null`, the screen operates in Create mode; otherwise Edit mode.
   final String? habitId;
 
-  const HabitFormScreen({
-    super.key,
-    this.habitId,
-  });
+  const HabitFormScreen({super.key, this.habitId});
 
   bool get isEditMode => habitId != null;
 
@@ -182,7 +179,16 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
             targetDaysPerWeek: targetDays,
           ),
         );
-        await ref.read(checkInControllerProvider).reconcileAllHabits();
+        try {
+          await ref.read(checkInControllerProvider).reconcileAllHabits();
+        } catch (_) {
+          if (!mounted) return;
+          setState(() {
+            _isSubmitting = false;
+            _generalError = 'Habit saved, but streak refresh failed. Tap Save Changes to retry.';
+          });
+          return;
+        }
         if (!mounted) return;
         _exitWithMessage('Changes saved');
       } else {
@@ -244,7 +250,13 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(content: Text('Habit archived')),
+          SnackBar(
+            content: const Text('Habit archived'),
+            action: SnackBarAction(
+              label: 'Undo',
+              onPressed: () => _undoArchive(habit),
+            ),
+          ),
         );
       if (context.canPop()) {
         context.pop();
@@ -257,6 +269,20 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
         _isSubmitting = false;
         _generalError = 'Could not archive habit. Please try again.';
       });
+    }
+  }
+
+  Future<void> _undoArchive(Habit habit) async {
+    try {
+      await ref.read(habitRepositoryProvider).unarchiveHabit(habit.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text("Restored '${habit.title}'")));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Could not undo archive')));
     }
   }
 
@@ -302,9 +328,7 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
       _allowPopWithoutPrompt = true;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Habit deleted')),
-        );
+        ..showSnackBar(const SnackBar(content: Text('Habit deleted')));
       context.go(AppRoutes.today);
     } catch (_) {
       if (!mounted) return;
@@ -377,7 +401,8 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
               child: SbErrorBanner(
                 title: "Couldn't load habit",
                 message: 'Please try again or return to Today.',
-                onRetry: () => ref.invalidate(habitByIdProvider(widget.habitId!)),
+                onRetry: () =>
+                    ref.invalidate(habitByIdProvider(widget.habitId!)),
               ),
             ),
           ),
@@ -453,6 +478,7 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
                             TextFormField(
                               controller: _titleController,
                               focusNode: _titleFocusNode,
+                              autofocus: !widget.isEditMode,
                               enabled: !_isSubmitting,
                               textInputAction: TextInputAction.next,
                               textCapitalization: TextCapitalization.sentences,
@@ -485,7 +511,8 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
                               child: Text(
                                 '$titleLength/${HabitValidation.maxTitleLength}',
                                 style: textTheme.labelMedium?.copyWith(
-                                  color: titleLength >
+                                  color:
+                                      titleLength >
                                           HabitValidation.maxTitleLength
                                       ? colors.error
                                       : colors.textSecondary,
@@ -528,7 +555,8 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
                               child: Text(
                                 '$descriptionLength/${HabitValidation.maxDescriptionLength}',
                                 style: textTheme.labelMedium?.copyWith(
-                                  color: descriptionLength >
+                                  color:
+                                      descriptionLength >
                                           HabitValidation.maxDescriptionLength
                                       ? colors.error
                                       : colors.textSecondary,

@@ -37,10 +37,7 @@ class _CheckInNoteBottomSheet extends StatefulWidget {
   final String habitTitle;
   final String? initialNote;
 
-  const _CheckInNoteBottomSheet({
-    required this.habitTitle,
-    this.initialNote,
-  });
+  const _CheckInNoteBottomSheet({required this.habitTitle, this.initialNote});
 
   @override
   State<_CheckInNoteBottomSheet> createState() =>
@@ -93,10 +90,7 @@ class _CheckInNoteBottomSheetState extends State<_CheckInNoteBottomSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Today\'s note',
-              style: textTheme.titleLarge,
-            ),
+            Text('Today\'s note', style: textTheme.titleLarge),
             SizedBox(height: spacing.xs),
             Text(
               widget.habitTitle,

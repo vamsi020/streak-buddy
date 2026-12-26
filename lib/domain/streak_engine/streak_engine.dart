@@ -39,6 +39,7 @@ abstract final class StreakEngine {
     required Iterable<LocalDate> activeCheckInDates,
     required Iterable<ShieldUsageRecord> existingShieldUsages,
     required LocalDate todayLocalDate,
+    Iterable<PauseRange> pauseRanges = const [],
   }) {
     final initialShields = math.min(
       kMaxShields,
@@ -56,6 +57,15 @@ abstract final class StreakEngine {
       }
     }
 
+    final pauses = pauseRanges.toList(growable: false);
+    final effectiveTarget = habit.frequencyType == FrequencyType.weekly
+        ? _adjustedWeeklyTarget(
+            weekMonday: todayLocalDate.isoWeekMonday(),
+            target: habit.targetDaysPerWeek,
+            pauseRanges: pauses,
+          )
+        : habit.targetDaysPerWeek;
+
     if (filteredDates.isEmpty || earliestDate == null) {
       return StreakEvaluationResult(
         snapshot: StreakSnapshot(
@@ -64,6 +74,7 @@ abstract final class StreakEngine {
           isCompletedToday: false,
           weeklyProgressCount: 0,
           weeklyTarget: habit.targetDaysPerWeek,
+          effectiveWeeklyTarget: effectiveTarget,
           shieldsRemaining: initialShields,
           streakStatus: StreakStatus.broken,
           totalCheckIns: 0,
@@ -76,8 +87,9 @@ abstract final class StreakEngine {
     final isCompletedToday = filteredDates.contains(todayLocalDate);
     final wToday = todayLocalDate.isoWeekMonday();
 
-    final existingCoveredDates = <LocalDate>{
-      for (final usage in existingShieldUsages) usage.coveredDate,
+    final existingCoveredKeys = <String>{
+      for (final usage in existingShieldUsages)
+        '${usage.coveredDate.toIsoString()}|${usage.reason.wireValue}',
     };
 
     return switch (habit.frequencyType) {
@@ -89,7 +101,8 @@ abstract final class StreakEngine {
         wToday: wToday,
         isCompletedToday: isCompletedToday,
         initialShields: initialShields,
-        existingCoveredDates: existingCoveredDates,
+        existingCoveredKeys: existingCoveredKeys,
+        pauseRanges: pauses,
       ),
       FrequencyType.weekly => _evaluateWeekly(
         habit: habit,
@@ -99,7 +112,8 @@ abstract final class StreakEngine {
         wToday: wToday,
         isCompletedToday: isCompletedToday,
         initialShields: initialShields,
-        existingCoveredDates: existingCoveredDates,
+        existingCoveredKeys: existingCoveredKeys,
+        pauseRanges: pauses,
       ),
     };
   }
@@ -112,7 +126,8 @@ abstract final class StreakEngine {
     required LocalDate wToday,
     required bool isCompletedToday,
     required int initialShields,
-    required Set<LocalDate> existingCoveredDates,
+    required Set<String> existingCoveredKeys,
+    required List<PauseRange> pauseRanges,
   }) {
     var shields = initialShields;
     var runningStreak = 0;
@@ -124,7 +139,11 @@ abstract final class StreakEngine {
     final appliedShieldDates = <LocalDate>{};
 
     for (var d = earliestDate; d <= todayLocalDate; d = d.addDays(1)) {
-      if (filteredDates.contains(d)) {
+      final hasCheckIn = filteredDates.contains(d);
+      if (!hasCheckIn && pauseRanges.any((range) => range.contains(d))) {
+        continue;
+      }
+      if (hasCheckIn) {
         if (d >= wToday) {
           weeklyProgressCount += 1;
         }
@@ -169,7 +188,11 @@ abstract final class StreakEngine {
     }
 
     final newlyApplied = appliedShields
-        .where((usage) => !existingCoveredDates.contains(usage.coveredDate))
+        .where(
+          (usage) => !existingCoveredKeys.contains(
+            '${usage.coveredDate.toIsoString()}|${usage.reason.wireValue}',
+          ),
+        )
         .toList(growable: false);
 
     return StreakEvaluationResult(
@@ -179,6 +202,7 @@ abstract final class StreakEngine {
         isCompletedToday: isCompletedToday,
         weeklyProgressCount: weeklyProgressCount,
         weeklyTarget: habit.targetDaysPerWeek,
+        effectiveWeeklyTarget: habit.targetDaysPerWeek,
         shieldsRemaining: shields,
         streakStatus: streakStatus,
         totalCheckIns: filteredDates.length,
@@ -198,7 +222,8 @@ abstract final class StreakEngine {
     required LocalDate wToday,
     required bool isCompletedToday,
     required int initialShields,
-    required Set<LocalDate> existingCoveredDates,
+    required Set<String> existingCoveredKeys,
+    required List<PauseRange> pauseRanges,
   }) {
     // Bucket distinct active check-ins (all <= todayLocalDate) by ISO Monday.
     final countsByWeekMonday = <LocalDate, int>{};
@@ -219,9 +244,20 @@ abstract final class StreakEngine {
 
     for (var w = w0; w <= wToday; w = w.addDays(7)) {
       final count = countsByWeekMonday[w] ?? 0;
+      var pausedDays = 0;
+      for (var offset = 0; offset < 7; offset += 1) {
+        final day = w.addDays(offset);
+        if (pauseRanges.any((range) => range.contains(day))) {
+          pausedDays += 1;
+        }
+      }
+      if (pausedDays == 7) {
+        continue;
+      }
+      final adjustedTarget = math.min(habit.targetDaysPerWeek, 7 - pausedDays);
 
       if (w < wToday) {
-        if (count >= habit.targetDaysPerWeek) {
+        if (count >= adjustedTarget) {
           runningStreak += 1;
           if (runningStreak > longestStreak) {
             longestStreak = runningStreak;
@@ -250,7 +286,7 @@ abstract final class StreakEngine {
       } else {
         // Current in-progress ISO week (w == wToday).
         weeklyProgressCount = count;
-        if (count >= habit.targetDaysPerWeek) {
+        if (count >= adjustedTarget) {
           runningStreak += 1;
           if (runningStreak > longestStreak) {
             longestStreak = runningStreak;
@@ -266,7 +302,12 @@ abstract final class StreakEngine {
     }
 
     final StreakStatus streakStatus;
-    if (weeklyProgressCount >= habit.targetDaysPerWeek) {
+    final currentWeekAdjustedTarget = _adjustedWeeklyTarget(
+      weekMonday: wToday,
+      target: habit.targetDaysPerWeek,
+      pauseRanges: pauseRanges,
+    );
+    if (weeklyProgressCount >= currentWeekAdjustedTarget) {
       streakStatus = StreakStatus.active;
     } else if (runningStreak == 0 && weeklyProgressCount == 0) {
       streakStatus = StreakStatus.broken;
@@ -278,7 +319,11 @@ abstract final class StreakEngine {
     }
 
     final newlyApplied = appliedShields
-        .where((usage) => !existingCoveredDates.contains(usage.coveredDate))
+        .where(
+          (usage) => !existingCoveredKeys.contains(
+            '${usage.coveredDate.toIsoString()}|${usage.reason.wireValue}',
+          ),
+        )
         .toList(growable: false);
 
     return StreakEvaluationResult(
@@ -288,6 +333,7 @@ abstract final class StreakEngine {
         isCompletedToday: isCompletedToday,
         weeklyProgressCount: weeklyProgressCount,
         weeklyTarget: habit.targetDaysPerWeek,
+        effectiveWeeklyTarget: currentWeekAdjustedTarget,
         shieldsRemaining: shields,
         streakStatus: streakStatus,
         totalCheckIns: filteredDates.length,
@@ -297,5 +343,20 @@ abstract final class StreakEngine {
         newlyApplied,
       ),
     );
+  }
+
+  static int _adjustedWeeklyTarget({
+    required LocalDate weekMonday,
+    required int target,
+    required List<PauseRange> pauseRanges,
+  }) {
+    var pausedDays = 0;
+    for (var offset = 0; offset < 7; offset += 1) {
+      final date = weekMonday.addDays(offset);
+      if (pauseRanges.any((range) => range.contains(date))) {
+        pausedDays += 1;
+      }
+    }
+    return math.min(target, 7 - pausedDays);
   }
 }

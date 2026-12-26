@@ -85,6 +85,12 @@ final archivedHabitsProvider = StreamProvider<List<Habit>>((ref) {
   return ref.watch(habitRepositoryProvider).watchArchivedHabits();
 });
 
+/// Persisted archive intervals for a habit, mapped to local calendar dates.
+final pauseRangesForHabitProvider =
+    FutureProvider.family<List<PauseRange>, String>((ref, habitId) {
+      return ref.watch(habitRepositoryProvider).getPauseRanges(habitId);
+    });
+
 /// Streams a single non-deleted habit by `habitId`, or `null` if absent or
 /// soft-deleted.
 final habitByIdProvider = StreamProvider.family<Habit?, String>((ref, habitId) {
@@ -104,10 +110,18 @@ final activeHabitsWithStreaksProvider = FutureProvider<List<HabitWithStreak>>((
   final habits = await habitsFuture;
   final checkIns = await checkInsFuture;
   final shieldsByHabit = await shieldsFuture;
+  final pausesByHabit = <String, List<PauseRange>>{};
+  for (final habit in habits) {
+    pausesByHabit[habit.id] = await ref.watch(
+      pauseRangesForHabitProvider(habit.id).future,
+    );
+  }
 
   final checkInsByHabit = <String, List<CheckIn>>{};
   for (final checkIn in checkIns) {
-    checkInsByHabit.putIfAbsent(checkIn.habitId, () => <CheckIn>[]).add(checkIn);
+    checkInsByHabit
+        .putIfAbsent(checkIn.habitId, () => <CheckIn>[])
+        .add(checkIn);
   }
 
   return List<HabitWithStreak>.unmodifiable([
@@ -117,6 +131,7 @@ final activeHabitsWithStreaksProvider = FutureProvider<List<HabitWithStreak>>((
         checkIns: checkInsByHabit[habit.id] ?? const [],
         existingShieldUsages: shieldsByHabit[habit.id] ?? const [],
         today: today,
+        pauseRanges: pausesByHabit[habit.id] ?? const [],
       ),
   ]);
 });
@@ -130,6 +145,7 @@ final habitWithStreakProvider = FutureProvider.family<HabitWithStreak?, String>(
     final shieldsFuture = ref.watch(
       shieldUsagesForHabitProvider(habitId).future,
     );
+    final pausesFuture = ref.watch(pauseRangesForHabitProvider(habitId).future);
     final today = ref.watch(localDateClockProvider).todayLocalDate();
 
     final habit = await habitFuture;
@@ -139,12 +155,26 @@ final habitWithStreakProvider = FutureProvider.family<HabitWithStreak?, String>(
 
     final checkIns = await checkInsFuture;
     final existingShieldUsages = await shieldsFuture;
+    final pauseRanges = await pausesFuture;
+    final LocalDate effectiveToday;
+    if (habit.archivedAt == null) {
+      effectiveToday = today;
+    } else {
+      final latestOpenPause = pauseRanges
+          .where((range) => range.endDate == null)
+          .lastOrNull;
+      if (latestOpenPause == null) {
+        throw StateError('Archived habit ${habit.id} has no open pause period.');
+      }
+      effectiveToday = latestOpenPause.startDate;
+    }
 
     return _buildHabitWithStreak(
       habit: habit,
       checkIns: checkIns,
       existingShieldUsages: existingShieldUsages,
-      today: today,
+      today: effectiveToday,
+      pauseRanges: pauseRanges,
     );
   },
 );
@@ -154,6 +184,7 @@ HabitWithStreak _buildHabitWithStreak({
   required List<CheckIn> checkIns,
   required List<ShieldUsageRecord> existingShieldUsages,
   required LocalDate today,
+  List<PauseRange> pauseRanges = const [],
 }) {
   CheckIn? todayCheckIn;
   final dates = <LocalDate>[];
@@ -169,6 +200,7 @@ HabitWithStreak _buildHabitWithStreak({
     activeCheckInDates: dates,
     existingShieldUsages: existingShieldUsages,
     todayLocalDate: today,
+    pauseRanges: pauseRanges,
   );
 
   return HabitWithStreak(

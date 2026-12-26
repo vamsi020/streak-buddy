@@ -390,6 +390,80 @@ void main() {
       },
     );
 
+    test('archive freezes progression and restore resumes without pause penalty', () async {
+      final habit = await createDailyHabit();
+      for (var i = 0; i < 7; i++) {
+        if (i > 0) clock.advanceDays(1);
+        await controller.checkInToday(habitId: habit.id);
+      }
+
+      await habitRepository.archiveHabit(habit.id);
+      clock.advanceDays(10);
+      final archived = await controller.reconcileAllHabits();
+      expect(archived.evaluationsByHabitId, isEmpty);
+      expect(await db.select(db.shieldUsages).get(), isEmpty);
+
+      await habitRepository.unarchiveHabit(habit.id);
+      final restored = await controller.reconcileAllHabits();
+      final evaluation = restored.evaluationsByHabitId[habit.id]!;
+      expect(evaluation.snapshot.currentStreak, 7);
+      expect(evaluation.snapshot.shieldsRemaining, 2);
+      expect(evaluation.appliedShieldUsages, isEmpty);
+
+      await controller.checkInToday(habitId: habit.id);
+      final afterResume = await controller.reconcileAllHabits();
+      expect(afterResume.evaluationsByHabitId[habit.id]!.snapshot.currentStreak, 8);
+    });
+
+    test('cadence edits remove stale shield rows deterministically', () async {
+      final habit = await createDailyHabit();
+      await controller.checkInToday(habitId: habit.id);
+      clock.advanceDays(2);
+      await controller.reconcileAllHabits();
+      final original = (await db.select(db.shieldUsages).get()).single;
+      expect(original.reason, 'missed_day');
+
+      await habitRepository.updateHabit(
+        habit.id,
+        const UpdateHabitInput(
+          title: 'Morning Run',
+          iconKey: 'run',
+          colorKey: 'ember',
+          frequencyType: FrequencyType.weekly,
+          targetDaysPerWeek: 1,
+        ),
+      );
+      await controller.reconcileAllHabits();
+      expect(await db.select(db.shieldUsages).get(), isEmpty);
+      expect(
+        (await db.select(db.syncOutbox).get()).where(
+          (row) =>
+              row.entityType == 'shield_usage' && row.operation == 'delete',
+        ),
+        hasLength(1),
+      );
+    });
+
+    test('multiple archive cycles persist distinct pause ranges', () async {
+      final habit = await createDailyHabit();
+      await controller.checkInToday(habitId: habit.id);
+      await habitRepository.archiveHabit(habit.id);
+      clock.advanceDays(2);
+      await habitRepository.unarchiveHabit(habit.id);
+      await controller.checkInToday(habitId: habit.id);
+      await habitRepository.archiveHabit(habit.id);
+      clock.advanceDays(2);
+      await habitRepository.unarchiveHabit(habit.id);
+
+      final pauses = await habitRepository.getPauseRanges(habit.id);
+      expect(pauses, hasLength(2));
+      expect(pauses.first.endDate, isNotNull);
+      expect(pauses.last.endDate, isNotNull);
+      final reconciled = await controller.reconcileAllHabits();
+      expect(reconciled.evaluationsByHabitId[habit.id]!.snapshot.currentStreak, 2);
+      expect(await db.select(db.shieldUsages).get(), isEmpty);
+    });
+
     test(
       'BadgeRepository.persistNewUnlocks ignores already-unlocked and duplicate candidates',
       () async {

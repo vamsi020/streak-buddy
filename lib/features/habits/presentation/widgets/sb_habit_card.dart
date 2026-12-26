@@ -39,8 +39,10 @@ class SbHabitCard extends StatelessWidget {
     final streakText = '${snapshot.currentStreak} $streakUnit';
 
     final isWeekly = habit.frequencyType == FrequencyType.weekly;
-    final weeklySummary =
-        '${snapshot.weeklyProgressCount} / ${snapshot.weeklyTarget} days this week';
+    final weeklySummary = snapshot.effectiveWeeklyTarget == 0
+        ? 'Week paused'
+        : '${snapshot.weeklyProgressCount} / '
+              '${snapshot.effectiveWeeklyTarget} days this week';
 
     final cardSemantics = StringBuffer()
       ..write('${habit.title}, $streakText streak, status $statusLabel, ')
@@ -51,7 +53,10 @@ class SbHabitCard extends StatelessWidget {
       );
     if (isWeekly) {
       cardSemantics.write(
-        ', ${snapshot.weeklyProgressCount} of ${snapshot.weeklyTarget} days this week',
+        snapshot.effectiveWeeklyTarget == 0
+            ? ', week paused'
+            : ', ${snapshot.weeklyProgressCount} of '
+                  '${snapshot.effectiveWeeklyTarget} days this week',
       );
     }
     cardSemantics.write('. Open details.');
@@ -64,6 +69,7 @@ class SbHabitCard extends StatelessWidget {
             child: Semantics(
               button: true,
               label: cardSemantics.toString(),
+              onTap: onOpenDetail,
               child: ExcludeSemantics(
                 child: InkWell(
                   onTap: onOpenDetail,
@@ -138,10 +144,11 @@ class SbHabitCard extends StatelessWidget {
                                     radii.pill,
                                   ),
                                   child: LinearProgressIndicator(
-                                    value: snapshot.weeklyTarget <= 0
+                                    value: snapshot.effectiveWeeklyTarget <= 0
                                         ? 0
                                         : (snapshot.weeklyProgressCount /
-                                                  snapshot.weeklyTarget)
+                                                  snapshot
+                                                      .effectiveWeeklyTarget)
                                               .clamp(0.0, 1.0),
                                     minHeight: 6,
                                     backgroundColor: colors.surfaceSubtle,

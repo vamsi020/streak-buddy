@@ -5,10 +5,7 @@ import 'habits_table.dart';
 /// Daily check-in records keyed by `(habit_id, local_date)` for idempotent
 /// check-ins and Slice 2 union-of-dates cloud merge parity.
 @DataClassName('CheckInRow')
-@TableIndex(
-  name: 'idx_check_ins_habit_date',
-  columns: {#habitId, #localDate},
-)
+@TableIndex(name: 'idx_check_ins_habit_date', columns: {#habitId, #localDate})
 class CheckIns extends Table {
   @override
   String get tableName => 'check_ins';

@@ -118,7 +118,9 @@ Object? _canonicalizeValue(Object? value) {
           'Canonical JSON objects require String keys.',
         );
       }
-      entries.add(MapEntry<String, Object?>(key, _canonicalizeValue(entry.value)));
+      entries.add(
+        MapEntry<String, Object?>(key, _canonicalizeValue(entry.value)),
+      );
     }
     entries.sort((a, b) => a.key.compareTo(b.key));
     return <String, Object?>{
@@ -176,7 +178,9 @@ final class IdentityService {
     return future;
   }
 
-  Future<AnonymousIdentity> _runEnsureIdentity(void Function() onSettled) async {
+  Future<AnonymousIdentity> _runEnsureIdentity(
+    void Function() onSettled,
+  ) async {
     try {
       return await _ensureIdentityInternal();
     } finally {
@@ -190,15 +194,16 @@ final class IdentityService {
     final derived = await IdentityHandleGenerator.derive(publicKey.bytes);
 
     return _db.transaction(() async {
-      final existing =
-          await (_db.select(_db.identityProfiles)
-                ..where((tbl) => tbl.id.equals(localProfileId)))
-              .getSingleOrNull();
+      final existing = await (_db.select(
+        _db.identityProfiles,
+      )..where((tbl) => tbl.id.equals(localProfileId))).getSingleOrNull();
 
       if (existing == null) {
         final now = _clock.nowUtc();
         final nowIso = now.toIso8601String();
-        await _db.into(_db.identityProfiles).insert(
+        await _db
+            .into(_db.identityProfiles)
+            .insert(
               IdentityProfilesCompanion.insert(
                 id: localProfileId,
                 anonymousId: derived.anonymousId,
@@ -241,18 +246,18 @@ final class IdentityService {
           ? existing.disclosureAcknowledgedAt
           : null;
 
-      await (_db.update(_db.identityProfiles)
-            ..where((tbl) => tbl.id.equals(localProfileId)))
-          .write(
-            IdentityProfilesCompanion(
-              anonymousId: Value(derived.anonymousId),
-              publicKeyB64: Value(derived.publicKeyB64),
-              publicKeyFingerprint: Value(derived.publicKeyFingerprint),
-              displayHandle: Value(derived.displayHandle),
-              disclosureAcknowledgedAt: Value(preservedDisclosureIso),
-              updatedAt: Value(nowIso),
-            ),
-          );
+      await (_db.update(
+        _db.identityProfiles,
+      )..where((tbl) => tbl.id.equals(localProfileId))).write(
+        IdentityProfilesCompanion(
+          anonymousId: Value(derived.anonymousId),
+          publicKeyB64: Value(derived.publicKeyB64),
+          publicKeyFingerprint: Value(derived.publicKeyFingerprint),
+          displayHandle: Value(derived.displayHandle),
+          disclosureAcknowledgedAt: Value(preservedDisclosureIso),
+          updatedAt: Value(nowIso),
+        ),
+      );
 
       return AnonymousIdentity(
         anonymousId: derived.anonymousId,
@@ -274,14 +279,14 @@ final class IdentityService {
     final now = _clock.nowUtc();
     final nowIso = now.toIso8601String();
 
-    await (_db.update(_db.identityProfiles)
-          ..where((tbl) => tbl.id.equals(localProfileId)))
-        .write(
-          IdentityProfilesCompanion(
-            disclosureAcknowledgedAt: Value(nowIso),
-            updatedAt: Value(nowIso),
-          ),
-        );
+    await (_db.update(
+      _db.identityProfiles,
+    )..where((tbl) => tbl.id.equals(localProfileId))).write(
+      IdentityProfilesCompanion(
+        disclosureAcknowledgedAt: Value(nowIso),
+        updatedAt: Value(nowIso),
+      ),
+    );
 
     return AnonymousIdentity(
       anonymousId: current.anonymousId,
@@ -295,10 +300,13 @@ final class IdentityService {
   }
 
   /// Canonicalizes [payload] (recursive lexicographical key sort, compact
-  /// UTF-8 JSON) and signs its UTF-8 bytes with the device Ed25519 private key.
+  /// UTF-8 JSON) and signs its UTF-8 bytes with the persisted device identity.
+  /// This reuses or reconciles the secure-storage seed rather than creating an
+  /// alternate signer.
   Future<SignedPayload> signCanonicalPayload(
     Map<String, Object?> payload,
   ) async {
+    await ensureIdentity();
     final keyPair = await _loadOrCreateKeyPair();
     final publicKey = await keyPair.extractPublicKey();
     final payloadUtf8 = canonicalizeJson(payload);
@@ -356,7 +364,9 @@ final class IdentityService {
     return future;
   }
 
-  Future<SimpleKeyPair> _runLoadOrCreateKeyPair(void Function() onSettled) async {
+  Future<SimpleKeyPair> _runLoadOrCreateKeyPair(
+    void Function() onSettled,
+  ) async {
     try {
       return await _loadOrCreateKeyPairInternal();
     } finally {

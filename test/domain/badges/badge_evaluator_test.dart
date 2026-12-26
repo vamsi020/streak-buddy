@@ -17,6 +17,7 @@ StreakEvaluationResult _evalResult({
       isCompletedToday: currentStreak > 0,
       weeklyProgressCount: 0,
       weeklyTarget: 7,
+      effectiveWeeklyTarget: 7,
       shieldsRemaining: 1,
       streakStatus: currentStreak > 0
           ? StreakStatus.active

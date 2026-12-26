@@ -7,6 +7,7 @@ import '../../../core/clock/local_date_clock.dart';
 import '../../../core/database/app_database.dart';
 import '../../../domain/models/habit_models.dart';
 import '../../../domain/models/habit_validation.dart';
+import '../../../domain/models/local_date.dart';
 import '../../../domain/streak_engine/streak_engine.dart';
 
 /// Persisted habit entity returned by [HabitRepository].
@@ -247,6 +248,23 @@ class HabitRepository {
     return query.watch().map((rows) => rows.map(Habit.fromRow).toList());
   }
 
+  /// Returns persisted archive intervals as pure local-calendar pause ranges.
+  Future<List<PauseRange>> getPauseRanges(String habitId) async {
+    final rows =
+        await (_db.select(_db.habitPausePeriods)
+              ..where((p) => p.habitId.equals(habitId))
+              ..orderBy([(p) => OrderingTerm.asc(p.startedAt)]))
+            .get();
+    return rows
+        .map(
+          (row) => PauseRange(
+            startDate: LocalDate.parse(row.startDate),
+            endDate: row.endDate == null ? null : LocalDate.parse(row.endDate!),
+          ),
+        )
+        .toList(growable: false);
+  }
+
   /// Streams all non-deleted archived habits ordered by `archived_at DESC`.
   Stream<List<Habit>> watchArchivedHabits() {
     final query = _db.select(_db.habits)
@@ -271,9 +289,10 @@ class HabitRepository {
   /// Fetches a single non-deleted habit by [habitId], or `null` if absent or
   /// soft-deleted.
   Future<Habit?> getHabitById(String habitId) async {
-    final row = await (_db.select(
-      _db.habits,
-    )..where((h) => h.id.equals(habitId) & h.deletedAt.isNull())).getSingleOrNull();
+    final row =
+        await (_db.select(_db.habits)
+              ..where((h) => h.id.equals(habitId) & h.deletedAt.isNull()))
+            .getSingleOrNull();
     return row == null ? null : Habit.fromRow(row);
   }
 
@@ -322,22 +341,24 @@ class HabitRepository {
     );
 
     await _db.transaction(() async {
-      await _db.into(_db.habits).insert(
-        HabitsCompanion.insert(
-          id: habit.id,
-          title: habit.title,
-          description: Value(habit.description),
-          iconKey: habit.iconKey,
-          colorKey: habit.colorKey,
-          frequencyType: habit.frequencyType.wireValue,
-          targetDaysPerWeek: habit.targetDaysPerWeek,
-          restDaysPerWeek: habit.restDaysPerWeek,
-          initialShields: Value(habit.initialShields),
-          shieldsRemaining: Value(habit.shieldsRemaining),
-          createdAt: nowIso,
-          updatedAt: nowIso,
-        ),
-      );
+      await _db
+          .into(_db.habits)
+          .insert(
+            HabitsCompanion.insert(
+              id: habit.id,
+              title: habit.title,
+              description: Value(habit.description),
+              iconKey: habit.iconKey,
+              colorKey: habit.colorKey,
+              frequencyType: habit.frequencyType.wireValue,
+              targetDaysPerWeek: habit.targetDaysPerWeek,
+              restDaysPerWeek: habit.restDaysPerWeek,
+              initialShields: Value(habit.initialShields),
+              shieldsRemaining: Value(habit.shieldsRemaining),
+              createdAt: nowIso,
+              updatedAt: nowIso,
+            ),
+          );
       await _insertOutbox(
         entityId: habit.id,
         operation: 'upsert',
@@ -444,10 +465,35 @@ class HabitRepository {
       final nowIso = _clock.nowUtc().toUtc().toIso8601String();
 
       await (_db.update(_db.habits)..where((h) => h.id.equals(habitId))).write(
-        HabitsCompanion(
-          archivedAt: Value(nowIso),
-          updatedAt: Value(nowIso),
-        ),
+        HabitsCompanion(archivedAt: Value(nowIso), updatedAt: Value(nowIso)),
+      );
+      final pauseId = _uuid.v4();
+      final pauseStartDate = _clock.todayLocalDate().toIsoString();
+      await _db
+          .into(_db.habitPausePeriods)
+          .insert(
+            HabitPausePeriodsCompanion.insert(
+              id: pauseId,
+              habitId: habitId,
+              startDate: pauseStartDate,
+              startedAt: nowIso,
+              createdAt: nowIso,
+            ),
+          );
+      await _insertOutbox(
+        entityType: 'habit_pause_period',
+        entityId: pauseId,
+        operation: 'upsert',
+        payload: <String, Object?>{
+          'id': pauseId,
+          'habit_id': habitId,
+          'start_date': pauseStartDate,
+          'end_date': null,
+          'started_at': nowIso,
+          'ended_at': null,
+          'created_at': nowIso,
+        },
+        createdAtIso: nowIso,
       );
 
       final updatedRow = await (_db.select(
@@ -490,11 +536,48 @@ class HabitRepository {
 
       final nowIso = _clock.nowUtc().toUtc().toIso8601String();
 
+      final openPause =
+          await (_db.select(_db.habitPausePeriods)
+                ..where((p) => p.habitId.equals(habitId) & p.endedAt.isNull())
+                ..orderBy([(p) => OrderingTerm.desc(p.startedAt)])
+                ..limit(1))
+              .getSingleOrNull();
+      if (openPause == null) {
+        throw HabitStateException(
+          'pause_period_not_found',
+          'Archived habit "$habitId" has no open pause period.',
+        );
+      }
+
       await (_db.update(_db.habits)..where((h) => h.id.equals(habitId))).write(
         HabitsCompanion(
           archivedAt: const Value(null),
           updatedAt: Value(nowIso),
         ),
+      );
+      final endDate = _clock.todayLocalDate().toIsoString();
+      await (_db.update(
+        _db.habitPausePeriods,
+      )..where((p) => p.id.equals(openPause.id))).write(
+        HabitPausePeriodsCompanion(
+          endDate: Value(endDate),
+          endedAt: Value(nowIso),
+        ),
+      );
+      await _insertOutbox(
+        entityType: 'habit_pause_period',
+        entityId: openPause.id,
+        operation: 'upsert',
+        payload: <String, Object?>{
+          'id': openPause.id,
+          'habit_id': openPause.habitId,
+          'start_date': openPause.startDate,
+          'end_date': endDate,
+          'started_at': openPause.startedAt,
+          'ended_at': nowIso,
+          'created_at': openPause.createdAt,
+        },
+        createdAtIso: nowIso,
       );
 
       final updatedRow = await (_db.select(
@@ -534,10 +617,7 @@ class HabitRepository {
       final nowIso = _clock.nowUtc().toUtc().toIso8601String();
 
       await (_db.update(_db.habits)..where((h) => h.id.equals(habitId))).write(
-        HabitsCompanion(
-          deletedAt: Value(nowIso),
-          updatedAt: Value(nowIso),
-        ),
+        HabitsCompanion(deletedAt: Value(nowIso), updatedAt: Value(nowIso)),
       );
 
       final deletedRow = await (_db.select(
@@ -555,20 +635,23 @@ class HabitRepository {
   }
 
   Future<void> _insertOutbox({
+    String entityType = 'habit',
     required String entityId,
     required String operation,
     required Map<String, Object?> payload,
     required String createdAtIso,
   }) async {
-    await _db.into(_db.syncOutbox).insert(
-      SyncOutboxCompanion.insert(
-        id: _uuid.v4(),
-        entityType: 'habit',
-        entityId: entityId,
-        operation: operation,
-        payloadJson: jsonEncode(payload),
-        createdAt: createdAtIso,
-      ),
-    );
+    await _db
+        .into(_db.syncOutbox)
+        .insert(
+          SyncOutboxCompanion.insert(
+            id: _uuid.v4(),
+            entityType: entityType,
+            entityId: entityId,
+            operation: operation,
+            payloadJson: jsonEncode(payload),
+            createdAt: createdAtIso,
+          ),
+        );
   }
 }

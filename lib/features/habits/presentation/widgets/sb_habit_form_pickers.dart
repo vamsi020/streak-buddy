@@ -234,10 +234,7 @@ class SbWeeklyTargetSelector extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Target days per week',
-          style: textTheme.labelLarge,
-        ),
+        Text('Target days per week', style: textTheme.labelLarge),
         SizedBox(height: spacing.sm),
         Wrap(
           spacing: spacing.sm,
@@ -247,7 +244,9 @@ class SbWeeklyTargetSelector extends StatelessWidget {
               Builder(
                 builder: (context) {
                   final isSelected = day == targetDaysPerWeek;
-                  final label = day == 1 ? '1 day per week' : '$day days per week';
+                  final label = day == 1
+                      ? '1 day per week'
+                      : '$day days per week';
 
                   return Semantics(
                     button: true,

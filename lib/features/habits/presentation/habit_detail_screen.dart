@@ -23,10 +23,7 @@ import 'widgets/sb_note_bottom_sheet.dart';
 class HabitDetailScreen extends ConsumerStatefulWidget {
   final String habitId;
 
-  const HabitDetailScreen({
-    super.key,
-    required this.habitId,
-  });
+  const HabitDetailScreen({super.key, required this.habitId});
 
   @override
   ConsumerState<HabitDetailScreen> createState() => _HabitDetailScreenState();
@@ -72,11 +69,16 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(
-            content: Text('This habit is no longer active'),
-          ),
+          const SnackBar(content: Text('This habit is no longer active')),
         );
       ref.invalidate(habitWithStreakProvider(widget.habitId));
+    } catch (_) {
+      if (!mounted) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Could not update this check-in')),
+        );
     } finally {
       if (mounted) {
         setState(() => _isBusy = false);
@@ -114,9 +116,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
         ..showSnackBar(
           SnackBar(
             duration: const Duration(seconds: 3),
-            content: Text(
-              result.note == null ? 'Note cleared' : 'Note saved',
-            ),
+            content: Text(result.note == null ? 'Note cleared' : 'Note saved'),
           ),
         );
     } on HabitStateException {
@@ -124,11 +124,16 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(
-            content: Text('Could not update note for this habit'),
-          ),
+          const SnackBar(content: Text('Could not update note for this habit')),
         );
       ref.invalidate(habitWithStreakProvider(widget.habitId));
+    } catch (_) {
+      if (!mounted) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Could not save the note')),
+        );
     } finally {
       if (mounted) {
         setState(() => _isBusy = false);
@@ -151,6 +156,13 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
             duration: const Duration(seconds: 3),
             content: Text("Restored '${habit.title}' to Today"),
           ),
+        );
+    } catch (_) {
+      if (!mounted) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Could not restore this habit')),
         );
     } finally {
       if (mounted) {
@@ -461,14 +473,12 @@ class _HabitSummaryHeader extends StatelessWidget {
     final currentTile = SbMetricTile(
       label: 'Current Streak',
       value: '${snapshot.currentStreak} $currentUnit',
-      semanticValue:
-          'Current streak: ${snapshot.currentStreak} $currentUnit',
+      semanticValue: 'Current streak: ${snapshot.currentStreak} $currentUnit',
     );
     final longestTile = SbMetricTile(
       label: 'Longest Streak',
       value: '${snapshot.longestStreak} $longestUnit',
-      semanticValue:
-          'Longest streak: ${snapshot.longestStreak} $longestUnit',
+      semanticValue: 'Longest streak: ${snapshot.longestStreak} $longestUnit',
     );
     final shieldsTile = SbMetricTile(
       label: 'Shields Remaining',
@@ -512,10 +522,7 @@ class _HabitSummaryHeader extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          habit.title,
-                          style: textTheme.headlineMedium,
-                        ),
+                        Text(habit.title, style: textTheme.headlineMedium),
                         SizedBox(height: spacing.sm),
                         Wrap(
                           spacing: spacing.sm,
@@ -590,7 +597,7 @@ class _HabitSummaryHeader extends StatelessWidget {
           SizedBox(height: spacing.md),
           _WeeklyProgressCard(
             progressCount: snapshot.weeklyProgressCount,
-            targetCount: snapshot.weeklyTarget,
+            targetCount: snapshot.effectiveWeeklyTarget,
             restDaysPerWeek: habit.restDaysPerWeek,
             accent: accent,
           ),
@@ -686,7 +693,9 @@ class _WeeklyProgressCard extends StatelessWidget {
     final progress = targetCount <= 0
         ? 0.0
         : (progressCount / targetCount).clamp(0.0, 1.0);
-    final restLabel = restDaysPerWeek == 1
+    final restLabel = targetCount == 0
+        ? 'Paused'
+        : restDaysPerWeek == 1
         ? '1 rest day built in'
         : '$restDaysPerWeek rest days built in';
 
@@ -699,7 +708,9 @@ class _WeeklyProgressCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  '$progressCount / $targetCount days this week',
+                  targetCount == 0
+                      ? 'Week paused'
+                      : '$progressCount / $targetCount days this week',
                   style: textTheme.titleMedium?.copyWith(
                     fontFeatures: AppTheme.tabularFigures,
                   ),
@@ -763,10 +774,7 @@ class _TodayCheckInCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            "Today's check-in",
-            style: textTheme.titleMedium,
-          ),
+          Text("Today's check-in", style: textTheme.titleMedium),
           SizedBox(height: spacing.md),
           if (isCompleted)
             OutlinedButton.icon(
@@ -795,10 +803,7 @@ class _TodayCheckInCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (note != null && note.isNotEmpty) ...[
-                  Text(
-                    note,
-                    style: textTheme.bodyMedium,
-                  ),
+                  Text(note, style: textTheme.bodyMedium),
                   SizedBox(height: spacing.sm),
                 ] else ...[
                   Text(
@@ -836,10 +841,7 @@ class _ArchivedHabitBanner extends StatelessWidget {
   final bool isBusy;
   final VoidCallback onRestore;
 
-  const _ArchivedHabitBanner({
-    required this.isBusy,
-    required this.onRestore,
-  });
+  const _ArchivedHabitBanner({required this.isBusy, required this.onRestore});
 
   @override
   Widget build(BuildContext context) {
@@ -873,11 +875,7 @@ class SbHistoryRow extends StatelessWidget {
   final HabitHistoryEntry entry;
   final HabitAccentPalette accent;
 
-  const SbHistoryRow({
-    super.key,
-    required this.entry,
-    required this.accent,
-  });
+  const SbHistoryRow({super.key, required this.entry, required this.accent});
 
   @override
   Widget build(BuildContext context) {
@@ -1054,11 +1052,7 @@ class _EmptyHistoryCard extends StatelessWidget {
       padding: EdgeInsets.all(spacing.xl),
       child: Column(
         children: [
-          Icon(
-            Icons.history_rounded,
-            size: 32,
-            color: colors.textSecondary,
-          ),
+          Icon(Icons.history_rounded, size: 32, color: colors.textSecondary),
           SizedBox(height: spacing.sm),
           Text(
             'No check-ins yet',
@@ -1068,9 +1062,7 @@ class _EmptyHistoryCard extends StatelessWidget {
           SizedBox(height: spacing.xs),
           Text(
             "Tap 'Check in for today' above to start your streak.",
-            style: textTheme.bodySmall?.copyWith(
-              color: colors.textSecondary,
-            ),
+            style: textTheme.bodySmall?.copyWith(color: colors.textSecondary),
             textAlign: TextAlign.center,
           ),
         ],

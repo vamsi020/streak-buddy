@@ -132,24 +132,28 @@ class BadgeRepository {
           unlockedAt: nowUtc,
         );
 
-        await _db.into(_db.badgeUnlocks).insert(
-          BadgeUnlocksCompanion.insert(
-            badgeId: unlock.badgeId,
-            habitId: Value(unlock.habitId),
-            unlockedAt: nowIso,
-          ),
-        );
+        await _db
+            .into(_db.badgeUnlocks)
+            .insert(
+              BadgeUnlocksCompanion.insert(
+                badgeId: unlock.badgeId,
+                habitId: Value(unlock.habitId),
+                unlockedAt: nowIso,
+              ),
+            );
 
-        await _db.into(_db.syncOutbox).insert(
-          SyncOutboxCompanion.insert(
-            id: _uuid.v4(),
-            entityType: 'badge_unlock',
-            entityId: unlock.badgeId,
-            operation: 'upsert',
-            payloadJson: jsonEncode(unlock.toOutboxPayload()),
-            createdAt: nowIso,
-          ),
-        );
+        await _db
+            .into(_db.syncOutbox)
+            .insert(
+              SyncOutboxCompanion.insert(
+                id: _uuid.v4(),
+                entityType: 'badge_unlock',
+                entityId: unlock.badgeId,
+                operation: 'upsert',
+                payloadJson: jsonEncode(unlock.toOutboxPayload()),
+                createdAt: nowIso,
+              ),
+            );
 
         persisted.add(unlock);
       }

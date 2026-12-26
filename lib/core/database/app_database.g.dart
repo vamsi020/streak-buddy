@@ -1387,6 +1387,476 @@ class HabitsCompanion extends UpdateCompanion<HabitRow> {
   }
 }
 
+class $HabitPausePeriodsTable extends HabitPausePeriods
+    with TableInfo<$HabitPausePeriodsTable, HabitPausePeriod> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HabitPausePeriodsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _habitIdMeta = const VerificationMeta(
+    'habitId',
+  );
+  @override
+  late final GeneratedColumn<String> habitId = GeneratedColumn<String>(
+    'habit_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES habits (id)',
+    ),
+  );
+  static const VerificationMeta _startDateMeta = const VerificationMeta(
+    'startDate',
+  );
+  @override
+  late final GeneratedColumn<String> startDate = GeneratedColumn<String>(
+    'start_date',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _endDateMeta = const VerificationMeta(
+    'endDate',
+  );
+  @override
+  late final GeneratedColumn<String> endDate = GeneratedColumn<String>(
+    'end_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _startedAtMeta = const VerificationMeta(
+    'startedAt',
+  );
+  @override
+  late final GeneratedColumn<String> startedAt = GeneratedColumn<String>(
+    'started_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _endedAtMeta = const VerificationMeta(
+    'endedAt',
+  );
+  @override
+  late final GeneratedColumn<String> endedAt = GeneratedColumn<String>(
+    'ended_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<String> createdAt = GeneratedColumn<String>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    habitId,
+    startDate,
+    endDate,
+    startedAt,
+    endedAt,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'habit_pause_periods';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HabitPausePeriod> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('habit_id')) {
+      context.handle(
+        _habitIdMeta,
+        habitId.isAcceptableOrUnknown(data['habit_id']!, _habitIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_habitIdMeta);
+    }
+    if (data.containsKey('start_date')) {
+      context.handle(
+        _startDateMeta,
+        startDate.isAcceptableOrUnknown(data['start_date']!, _startDateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startDateMeta);
+    }
+    if (data.containsKey('end_date')) {
+      context.handle(
+        _endDateMeta,
+        endDate.isAcceptableOrUnknown(data['end_date']!, _endDateMeta),
+      );
+    }
+    if (data.containsKey('started_at')) {
+      context.handle(
+        _startedAtMeta,
+        startedAt.isAcceptableOrUnknown(data['started_at']!, _startedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startedAtMeta);
+    }
+    if (data.containsKey('ended_at')) {
+      context.handle(
+        _endedAtMeta,
+        endedAt.isAcceptableOrUnknown(data['ended_at']!, _endedAtMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  HabitPausePeriod map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HabitPausePeriod(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      habitId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}habit_id'],
+      )!,
+      startDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}start_date'],
+      )!,
+      endDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}end_date'],
+      ),
+      startedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}started_at'],
+      )!,
+      endedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ended_at'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $HabitPausePeriodsTable createAlias(String alias) {
+    return $HabitPausePeriodsTable(attachedDatabase, alias);
+  }
+}
+
+class HabitPausePeriod extends DataClass
+    implements Insertable<HabitPausePeriod> {
+  final String id;
+  final String habitId;
+  final String startDate;
+  final String? endDate;
+  final String startedAt;
+  final String? endedAt;
+  final String createdAt;
+  const HabitPausePeriod({
+    required this.id,
+    required this.habitId,
+    required this.startDate,
+    this.endDate,
+    required this.startedAt,
+    this.endedAt,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['habit_id'] = Variable<String>(habitId);
+    map['start_date'] = Variable<String>(startDate);
+    if (!nullToAbsent || endDate != null) {
+      map['end_date'] = Variable<String>(endDate);
+    }
+    map['started_at'] = Variable<String>(startedAt);
+    if (!nullToAbsent || endedAt != null) {
+      map['ended_at'] = Variable<String>(endedAt);
+    }
+    map['created_at'] = Variable<String>(createdAt);
+    return map;
+  }
+
+  HabitPausePeriodsCompanion toCompanion(bool nullToAbsent) {
+    return HabitPausePeriodsCompanion(
+      id: Value(id),
+      habitId: Value(habitId),
+      startDate: Value(startDate),
+      endDate: endDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(endDate),
+      startedAt: Value(startedAt),
+      endedAt: endedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(endedAt),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory HabitPausePeriod.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HabitPausePeriod(
+      id: serializer.fromJson<String>(json['id']),
+      habitId: serializer.fromJson<String>(json['habitId']),
+      startDate: serializer.fromJson<String>(json['startDate']),
+      endDate: serializer.fromJson<String?>(json['endDate']),
+      startedAt: serializer.fromJson<String>(json['startedAt']),
+      endedAt: serializer.fromJson<String?>(json['endedAt']),
+      createdAt: serializer.fromJson<String>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'habitId': serializer.toJson<String>(habitId),
+      'startDate': serializer.toJson<String>(startDate),
+      'endDate': serializer.toJson<String?>(endDate),
+      'startedAt': serializer.toJson<String>(startedAt),
+      'endedAt': serializer.toJson<String?>(endedAt),
+      'createdAt': serializer.toJson<String>(createdAt),
+    };
+  }
+
+  HabitPausePeriod copyWith({
+    String? id,
+    String? habitId,
+    String? startDate,
+    Value<String?> endDate = const Value.absent(),
+    String? startedAt,
+    Value<String?> endedAt = const Value.absent(),
+    String? createdAt,
+  }) => HabitPausePeriod(
+    id: id ?? this.id,
+    habitId: habitId ?? this.habitId,
+    startDate: startDate ?? this.startDate,
+    endDate: endDate.present ? endDate.value : this.endDate,
+    startedAt: startedAt ?? this.startedAt,
+    endedAt: endedAt.present ? endedAt.value : this.endedAt,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  HabitPausePeriod copyWithCompanion(HabitPausePeriodsCompanion data) {
+    return HabitPausePeriod(
+      id: data.id.present ? data.id.value : this.id,
+      habitId: data.habitId.present ? data.habitId.value : this.habitId,
+      startDate: data.startDate.present ? data.startDate.value : this.startDate,
+      endDate: data.endDate.present ? data.endDate.value : this.endDate,
+      startedAt: data.startedAt.present ? data.startedAt.value : this.startedAt,
+      endedAt: data.endedAt.present ? data.endedAt.value : this.endedAt,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HabitPausePeriod(')
+          ..write('id: $id, ')
+          ..write('habitId: $habitId, ')
+          ..write('startDate: $startDate, ')
+          ..write('endDate: $endDate, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('endedAt: $endedAt, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    habitId,
+    startDate,
+    endDate,
+    startedAt,
+    endedAt,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HabitPausePeriod &&
+          other.id == this.id &&
+          other.habitId == this.habitId &&
+          other.startDate == this.startDate &&
+          other.endDate == this.endDate &&
+          other.startedAt == this.startedAt &&
+          other.endedAt == this.endedAt &&
+          other.createdAt == this.createdAt);
+}
+
+class HabitPausePeriodsCompanion extends UpdateCompanion<HabitPausePeriod> {
+  final Value<String> id;
+  final Value<String> habitId;
+  final Value<String> startDate;
+  final Value<String?> endDate;
+  final Value<String> startedAt;
+  final Value<String?> endedAt;
+  final Value<String> createdAt;
+  final Value<int> rowid;
+  const HabitPausePeriodsCompanion({
+    this.id = const Value.absent(),
+    this.habitId = const Value.absent(),
+    this.startDate = const Value.absent(),
+    this.endDate = const Value.absent(),
+    this.startedAt = const Value.absent(),
+    this.endedAt = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  HabitPausePeriodsCompanion.insert({
+    required String id,
+    required String habitId,
+    required String startDate,
+    this.endDate = const Value.absent(),
+    required String startedAt,
+    this.endedAt = const Value.absent(),
+    required String createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       habitId = Value(habitId),
+       startDate = Value(startDate),
+       startedAt = Value(startedAt),
+       createdAt = Value(createdAt);
+  static Insertable<HabitPausePeriod> custom({
+    Expression<String>? id,
+    Expression<String>? habitId,
+    Expression<String>? startDate,
+    Expression<String>? endDate,
+    Expression<String>? startedAt,
+    Expression<String>? endedAt,
+    Expression<String>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (habitId != null) 'habit_id': habitId,
+      if (startDate != null) 'start_date': startDate,
+      if (endDate != null) 'end_date': endDate,
+      if (startedAt != null) 'started_at': startedAt,
+      if (endedAt != null) 'ended_at': endedAt,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  HabitPausePeriodsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? habitId,
+    Value<String>? startDate,
+    Value<String?>? endDate,
+    Value<String>? startedAt,
+    Value<String?>? endedAt,
+    Value<String>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return HabitPausePeriodsCompanion(
+      id: id ?? this.id,
+      habitId: habitId ?? this.habitId,
+      startDate: startDate ?? this.startDate,
+      endDate: endDate ?? this.endDate,
+      startedAt: startedAt ?? this.startedAt,
+      endedAt: endedAt ?? this.endedAt,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (habitId.present) {
+      map['habit_id'] = Variable<String>(habitId.value);
+    }
+    if (startDate.present) {
+      map['start_date'] = Variable<String>(startDate.value);
+    }
+    if (endDate.present) {
+      map['end_date'] = Variable<String>(endDate.value);
+    }
+    if (startedAt.present) {
+      map['started_at'] = Variable<String>(startedAt.value);
+    }
+    if (endedAt.present) {
+      map['ended_at'] = Variable<String>(endedAt.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<String>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HabitPausePeriodsCompanion(')
+          ..write('id: $id, ')
+          ..write('habitId: $habitId, ')
+          ..write('startDate: $startDate, ')
+          ..write('endDate: $endDate, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('endedAt: $endedAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $CheckInsTable extends CheckIns
     with TableInfo<$CheckInsTable, CheckInRow> {
   @override
@@ -2731,6 +3201,9 @@ class $SyncOutboxTable extends SyncOutbox
 
 class SyncOutboxRow extends DataClass implements Insertable<SyncOutboxRow> {
   final String id;
+
+  /// Local entity family, currently `habit` or `habit_pause_period`; this is
+  /// intentionally text so Slice 2 can add entity contracts without a SQL enum.
   final String entityType;
   final String entityId;
   final String operation;
@@ -3028,6 +3501,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this,
   );
   late final $HabitsTable habits = $HabitsTable(this);
+  late final $HabitPausePeriodsTable habitPausePeriods =
+      $HabitPausePeriodsTable(this);
   late final $CheckInsTable checkIns = $CheckInsTable(this);
   late final $ShieldUsagesTable shieldUsages = $ShieldUsagesTable(this);
   late final $BadgeUnlocksTable badgeUnlocks = $BadgeUnlocksTable(this);
@@ -3043,6 +3518,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     identityProfiles,
     habits,
+    habitPausePeriods,
     checkIns,
     shieldUsages,
     badgeUnlocks,
@@ -3378,6 +3854,27 @@ final class $$HabitsTableReferences
     extends BaseReferences<_$AppDatabase, $HabitsTable, HabitRow> {
   $$HabitsTableReferences(super.$_db, super.$_table, super.$_typedResult);
 
+  static MultiTypedResultKey<$HabitPausePeriodsTable, List<HabitPausePeriod>>
+  _habitPausePeriodsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.habitPausePeriods,
+        aliasName: 'habits__id__habit_pause_periods__habit_id',
+      );
+
+  $$HabitPausePeriodsTableProcessedTableManager get habitPausePeriodsRefs {
+    final manager = $$HabitPausePeriodsTableTableManager(
+      $_db,
+      $_db.habitPausePeriods,
+    ).filter((f) => f.habitId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _habitPausePeriodsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
   static MultiTypedResultKey<$CheckInsTable, List<CheckInRow>>
   _checkInsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
     db.checkIns,
@@ -3511,6 +4008,31 @@ class $$HabitsTableFilterComposer
     column: $table.deletedAt,
     builder: (column) => ColumnFilters(column),
   );
+
+  Expression<bool> habitPausePeriodsRefs(
+    Expression<bool> Function($$HabitPausePeriodsTableFilterComposer f) f,
+  ) {
+    final $$HabitPausePeriodsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.habitPausePeriods,
+      getReferencedColumn: (t) => t.habitId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HabitPausePeriodsTableFilterComposer(
+            $db: $db,
+            $table: $db.habitPausePeriods,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 
   Expression<bool> checkInsRefs(
     Expression<bool> Function($$CheckInsTableFilterComposer f) f,
@@ -3733,6 +4255,32 @@ class $$HabitsTableAnnotationComposer
   GeneratedColumn<String> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
 
+  Expression<T> habitPausePeriodsRefs<T extends Object>(
+    Expression<T> Function($$HabitPausePeriodsTableAnnotationComposer a) f,
+  ) {
+    final $$HabitPausePeriodsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.habitPausePeriods,
+          getReferencedColumn: (t) => t.habitId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$HabitPausePeriodsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.habitPausePeriods,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
   Expression<T> checkInsRefs<T extends Object>(
     Expression<T> Function($$CheckInsTableAnnotationComposer a) f,
   ) {
@@ -3823,6 +4371,7 @@ class $$HabitsTableTableManager
           (HabitRow, $$HabitsTableReferences),
           HabitRow,
           PrefetchHooks Function({
+            bool habitPausePeriodsRefs,
             bool checkInsRefs,
             bool shieldUsagesRefs,
             bool badgeUnlocksRefs,
@@ -3917,6 +4466,7 @@ class $$HabitsTableTableManager
               .toList(),
           prefetchHooksCallback:
               ({
+                habitPausePeriodsRefs = false,
                 checkInsRefs = false,
                 shieldUsagesRefs = false,
                 badgeUnlocksRefs = false,
@@ -3924,6 +4474,7 @@ class $$HabitsTableTableManager
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
+                    if (habitPausePeriodsRefs) db.habitPausePeriods,
                     if (checkInsRefs) db.checkIns,
                     if (shieldUsagesRefs) db.shieldUsages,
                     if (badgeUnlocksRefs) db.badgeUnlocks,
@@ -3931,6 +4482,26 @@ class $$HabitsTableTableManager
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
                     return [
+                      if (habitPausePeriodsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          HabitRow,
+                          $HabitsTable,
+                          HabitPausePeriod,
+                          $HabitPausePeriodsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$HabitsTableReferences
+                              ._habitPausePeriodsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$HabitsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).habitPausePeriodsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'habit_id',
+                          typedResults: items,
+                        ),
                       if (checkInsRefs)
                         await $_getPrefetchedDataByColumns<
                           HabitRow,
@@ -4012,10 +4583,378 @@ typedef $$HabitsTableProcessedTableManager =
       (HabitRow, $$HabitsTableReferences),
       HabitRow,
       PrefetchHooks Function({
+        bool habitPausePeriodsRefs,
         bool checkInsRefs,
         bool shieldUsagesRefs,
         bool badgeUnlocksRefs,
       })
+    >;
+typedef $$HabitPausePeriodsTableCreateCompanionBuilder =
+    HabitPausePeriodsCompanion Function({
+      required String id,
+      required String habitId,
+      required String startDate,
+      Value<String?> endDate,
+      required String startedAt,
+      Value<String?> endedAt,
+      required String createdAt,
+      Value<int> rowid,
+    });
+typedef $$HabitPausePeriodsTableUpdateCompanionBuilder =
+    HabitPausePeriodsCompanion Function({
+      Value<String> id,
+      Value<String> habitId,
+      Value<String> startDate,
+      Value<String?> endDate,
+      Value<String> startedAt,
+      Value<String?> endedAt,
+      Value<String> createdAt,
+      Value<int> rowid,
+    });
+
+final class $$HabitPausePeriodsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $HabitPausePeriodsTable,
+          HabitPausePeriod
+        > {
+  $$HabitPausePeriodsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $HabitsTable _habitIdTable(_$AppDatabase db) =>
+      db.habits.createAlias('habit_pause_periods__habit_id__habits__id');
+
+  $$HabitsTableProcessedTableManager get habitId {
+    final $_column = $_itemColumn<String>('habit_id')!;
+
+    final manager = $$HabitsTableTableManager(
+      $_db,
+      $_db.habits,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_habitIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$HabitPausePeriodsTableFilterComposer
+    extends Composer<_$AppDatabase, $HabitPausePeriodsTable> {
+  $$HabitPausePeriodsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get startDate => $composableBuilder(
+    column: $table.startDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get endDate => $composableBuilder(
+    column: $table.endDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get endedAt => $composableBuilder(
+    column: $table.endedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$HabitsTableFilterComposer get habitId {
+    final $$HabitsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.habitId,
+      referencedTable: $db.habits,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HabitsTableFilterComposer(
+            $db: $db,
+            $table: $db.habits,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$HabitPausePeriodsTableOrderingComposer
+    extends Composer<_$AppDatabase, $HabitPausePeriodsTable> {
+  $$HabitPausePeriodsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get startDate => $composableBuilder(
+    column: $table.startDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get endDate => $composableBuilder(
+    column: $table.endDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get endedAt => $composableBuilder(
+    column: $table.endedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$HabitsTableOrderingComposer get habitId {
+    final $$HabitsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.habitId,
+      referencedTable: $db.habits,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HabitsTableOrderingComposer(
+            $db: $db,
+            $table: $db.habits,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$HabitPausePeriodsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HabitPausePeriodsTable> {
+  $$HabitPausePeriodsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get startDate =>
+      $composableBuilder(column: $table.startDate, builder: (column) => column);
+
+  GeneratedColumn<String> get endDate =>
+      $composableBuilder(column: $table.endDate, builder: (column) => column);
+
+  GeneratedColumn<String> get startedAt =>
+      $composableBuilder(column: $table.startedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get endedAt =>
+      $composableBuilder(column: $table.endedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$HabitsTableAnnotationComposer get habitId {
+    final $$HabitsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.habitId,
+      referencedTable: $db.habits,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HabitsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.habits,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$HabitPausePeriodsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $HabitPausePeriodsTable,
+          HabitPausePeriod,
+          $$HabitPausePeriodsTableFilterComposer,
+          $$HabitPausePeriodsTableOrderingComposer,
+          $$HabitPausePeriodsTableAnnotationComposer,
+          $$HabitPausePeriodsTableCreateCompanionBuilder,
+          $$HabitPausePeriodsTableUpdateCompanionBuilder,
+          (HabitPausePeriod, $$HabitPausePeriodsTableReferences),
+          HabitPausePeriod,
+          PrefetchHooks Function({bool habitId})
+        > {
+  $$HabitPausePeriodsTableTableManager(
+    _$AppDatabase db,
+    $HabitPausePeriodsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HabitPausePeriodsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HabitPausePeriodsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$HabitPausePeriodsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> habitId = const Value.absent(),
+                Value<String> startDate = const Value.absent(),
+                Value<String?> endDate = const Value.absent(),
+                Value<String> startedAt = const Value.absent(),
+                Value<String?> endedAt = const Value.absent(),
+                Value<String> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HabitPausePeriodsCompanion(
+                id: id,
+                habitId: habitId,
+                startDate: startDate,
+                endDate: endDate,
+                startedAt: startedAt,
+                endedAt: endedAt,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String habitId,
+                required String startDate,
+                Value<String?> endDate = const Value.absent(),
+                required String startedAt,
+                Value<String?> endedAt = const Value.absent(),
+                required String createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => HabitPausePeriodsCompanion.insert(
+                id: id,
+                habitId: habitId,
+                startDate: startDate,
+                endDate: endDate,
+                startedAt: startedAt,
+                endedAt: endedAt,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$HabitPausePeriodsTable, HabitPausePeriod>(table),
+                  $$HabitPausePeriodsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({habitId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (habitId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.habitId,
+                        referencedTable: $$HabitPausePeriodsTableReferences
+                            ._habitIdTable(db),
+                        referencedColumn: $$HabitPausePeriodsTableReferences
+                            ._habitIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$HabitPausePeriodsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $HabitPausePeriodsTable,
+      HabitPausePeriod,
+      $$HabitPausePeriodsTableFilterComposer,
+      $$HabitPausePeriodsTableOrderingComposer,
+      $$HabitPausePeriodsTableAnnotationComposer,
+      $$HabitPausePeriodsTableCreateCompanionBuilder,
+      $$HabitPausePeriodsTableUpdateCompanionBuilder,
+      (HabitPausePeriod, $$HabitPausePeriodsTableReferences),
+      HabitPausePeriod,
+      PrefetchHooks Function({bool habitId})
     >;
 typedef $$CheckInsTableCreateCompanionBuilder = CheckInsCompanion Function({
   required String id,
@@ -5240,6 +6179,8 @@ class $AppDatabaseManager {
       $$IdentityProfilesTableTableManager(_db, _db.identityProfiles);
   $$HabitsTableTableManager get habits =>
       $$HabitsTableTableManager(_db, _db.habits);
+  $$HabitPausePeriodsTableTableManager get habitPausePeriods =>
+      $$HabitPausePeriodsTableTableManager(_db, _db.habitPausePeriods);
   $$CheckInsTableTableManager get checkIns =>
       $$CheckInsTableTableManager(_db, _db.checkIns);
   $$ShieldUsagesTableTableManager get shieldUsages =>

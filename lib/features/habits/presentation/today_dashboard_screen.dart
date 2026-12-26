@@ -64,8 +64,14 @@ class _TodayDashboardScreenState extends ConsumerState<TodayDashboardScreen>
         ref.invalidate(activeHabitsWithStreaksProvider);
       }
     } catch (_) {
-      // Stream error states are handled by the reactive providers; swallow
-      // non-fatal teardown or transient errors during background reconciliation.
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Could not refresh streaks. Please try again.'),
+          ),
+        );
     }
   }
 
@@ -84,7 +90,9 @@ class _TodayDashboardScreenState extends ConsumerState<TodayDashboardScreen>
         if (!mounted) return;
 
         final badgeNote = outcome.newlyUnlockedBadges.isNotEmpty
-            ? _formatUnlockedBadgeSummary(outcome.newlyUnlockedBadges.first.badgeId)
+            ? _formatUnlockedBadgeSummary(
+                outcome.newlyUnlockedBadges.first.badgeId,
+              )
             : null;
 
         messenger
@@ -117,9 +125,9 @@ class _TodayDashboardScreenState extends ConsumerState<TodayDashboardScreen>
                           );
                         },
                         style: TextButton.styleFrom(
-                          foregroundColor: Theme.of(
-                            context,
-                          ).colorScheme.inversePrimary,
+                          foregroundColor: Theme.of(context)
+                              .colorScheme
+                              .inversePrimary,
                         ),
                         child: const Text('Add note'),
                       ),
@@ -129,9 +137,9 @@ class _TodayDashboardScreenState extends ConsumerState<TodayDashboardScreen>
                           unawaited(_undoCheckIn(habitId));
                         },
                         style: TextButton.styleFrom(
-                          foregroundColor: Theme.of(
-                            context,
-                          ).colorScheme.inversePrimary,
+                          foregroundColor: Theme.of(context)
+                              .colorScheme
+                              .inversePrimary,
                         ),
                         child: const Text('Undo'),
                       ),
@@ -160,11 +168,16 @@ class _TodayDashboardScreenState extends ConsumerState<TodayDashboardScreen>
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(
-            content: Text('This habit is no longer active'),
-          ),
+          const SnackBar(content: Text('This habit is no longer active')),
         );
       ref.invalidate(activeHabitsWithStreaksProvider);
+    } catch (_) {
+      if (!mounted) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Could not update this check-in')),
+        );
     } finally {
       if (mounted) {
         setState(() => _busyHabitIds.remove(habitId));
@@ -189,6 +202,13 @@ class _TodayDashboardScreenState extends ConsumerState<TodayDashboardScreen>
     } on HabitStateException {
       if (!mounted) return;
       ref.invalidate(activeHabitsWithStreaksProvider);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Could not undo this check-in')),
+        );
     }
   }
 
@@ -214,9 +234,7 @@ class _TodayDashboardScreenState extends ConsumerState<TodayDashboardScreen>
         ..showSnackBar(
           SnackBar(
             duration: const Duration(seconds: 3),
-            content: Text(
-              result.note == null ? 'Note cleared' : 'Note saved',
-            ),
+            content: Text(result.note == null ? 'Note cleared' : 'Note saved'),
           ),
         );
     } on HabitStateException {
@@ -224,9 +242,14 @@ class _TodayDashboardScreenState extends ConsumerState<TodayDashboardScreen>
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(
-            content: Text('Could not update note for this habit'),
-          ),
+          const SnackBar(content: Text('Could not update note for this habit')),
+        );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Could not save the note')),
         );
     }
   }
@@ -250,17 +273,13 @@ class _TodayDashboardScreenState extends ConsumerState<TodayDashboardScreen>
 
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 72,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
             Semantics(
               header: true,
-              child: Text(
-                'Today',
-                style: textTheme.headlineMedium,
-              ),
+              child: Text('Today', style: textTheme.headlineMedium),
             ),
             Text(
               formatLocalDateHeader(today),
@@ -339,7 +358,8 @@ class _TodayDashboardScreenState extends ConsumerState<TodayDashboardScreen>
                       return SbHabitCard(
                         item: item,
                         isBusy: _busyHabitIds.contains(item.habit.id),
-                        onOpenDetail: () => context.push('/habits/${item.habit.id}'),
+                        onOpenDetail: () =>
+                            context.push('/habits/${item.habit.id}'),
                         onToggleCheckIn: () => _handleToggleCheckIn(item),
                       );
                     },
@@ -432,12 +452,7 @@ class _TodayEmptyState extends StatelessWidget {
 
     return Center(
       child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          spacing.xl,
-          spacing.xxl,
-          spacing.xl,
-          88,
-        ),
+        padding: EdgeInsets.fromLTRB(spacing.xl, spacing.xxl, spacing.xl, 88),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 440),
           child: SbSurfaceCard(

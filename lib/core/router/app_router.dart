@@ -40,6 +40,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     initialLocation: AppRoutes.today,
     refreshListenable: refreshNotifier,
+    errorBuilder: (context, state) => const _RouteNotFoundScreen(),
     redirect: (context, state) {
       final identityState = ref.read(identityControllerProvider);
       final isAcknowledged =
@@ -71,15 +72,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.habitDetail,
-        builder: (context, state) => HabitDetailScreen(
-          habitId: state.pathParameters['id']!,
-        ),
+        builder: (context, state) =>
+            HabitDetailScreen(habitId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: AppRoutes.editHabit,
-        builder: (context, state) => HabitFormScreen(
-          habitId: state.pathParameters['id'],
-        ),
+        builder: (context, state) =>
+            HabitFormScreen(habitId: state.pathParameters['id']),
       ),
       GoRoute(
         path: AppRoutes.badges,
@@ -98,6 +97,29 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   });
   return router;
 });
+
+class _RouteNotFoundScreen extends StatelessWidget {
+  const _RouteNotFoundScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('That page is not available.'),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: () => context.go(AppRoutes.today),
+              child: const Text('Back to Today'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 final class _RouterRefreshNotifier extends ChangeNotifier {
   void notify() => notifyListeners();
