@@ -40,49 +40,53 @@ void main() {
       expect(kWeeklyShieldEarnInterval, 2);
     });
 
-    test('returns broken snapshot and clamped initial shields on empty history', () {
-      final today = LocalDate(2026, 6, 10);
+    test(
+      'returns broken snapshot and clamped initial shields on empty history',
+      () {
+        final today = LocalDate(2026, 6, 10);
 
-      final result = StreakEngine.evaluate(
-        habit: _dailyHabit(initialShields: 1),
-        activeCheckInDates: const [],
-        existingShieldUsages: const [],
-        todayLocalDate: today,
-      );
+        final result = StreakEngine.evaluate(
+          habit: _dailyHabit(initialShields: 1),
+          activeCheckInDates: const [],
+          existingShieldUsages: const [],
+          todayLocalDate: today,
+        );
 
-      expect(
-        result.snapshot,
-        const StreakSnapshot(
-          currentStreak: 0,
-          longestStreak: 0,
-          isCompletedToday: false,
-          weeklyProgressCount: 0,
-          weeklyTarget: 7,
-          shieldsRemaining: 1,
-          streakStatus: StreakStatus.broken,
-          totalCheckIns: 0,
-        ),
-      );
-      expect(result.appliedShieldUsages, isEmpty);
-      expect(result.newlyAppliedShieldUsages, isEmpty);
+        expect(
+          result.snapshot,
+          const StreakSnapshot(
+            currentStreak: 0,
+            longestStreak: 0,
+            isCompletedToday: false,
+            weeklyProgressCount: 0,
+            weeklyTarget: 7,
+            effectiveWeeklyTarget: 7,
+            shieldsRemaining: 1,
+            streakStatus: StreakStatus.broken,
+            totalCheckIns: 0,
+          ),
+        );
+        expect(result.appliedShieldUsages, isEmpty);
+        expect(result.newlyAppliedShieldUsages, isEmpty);
 
-      // Clamp initialShields to 0..3.
-      final clampedHigh = StreakEngine.evaluate(
-        habit: _dailyHabit(initialShields: 9),
-        activeCheckInDates: const [],
-        existingShieldUsages: const [],
-        todayLocalDate: today,
-      );
-      expect(clampedHigh.snapshot.shieldsRemaining, 3);
+        // Clamp initialShields to 0..3.
+        final clampedHigh = StreakEngine.evaluate(
+          habit: _dailyHabit(initialShields: 9),
+          activeCheckInDates: const [],
+          existingShieldUsages: const [],
+          todayLocalDate: today,
+        );
+        expect(clampedHigh.snapshot.shieldsRemaining, 3);
 
-      final clampedLow = StreakEngine.evaluate(
-        habit: _dailyHabit(initialShields: -2),
-        activeCheckInDates: const [],
-        existingShieldUsages: const [],
-        todayLocalDate: today,
-      );
-      expect(clampedLow.snapshot.shieldsRemaining, 0);
-    });
+        final clampedLow = StreakEngine.evaluate(
+          habit: _dailyHabit(initialShields: -2),
+          activeCheckInDates: const [],
+          existingShieldUsages: const [],
+          todayLocalDate: today,
+        );
+        expect(clampedLow.snapshot.shieldsRemaining, 0);
+      },
+    );
   });
 
   group('StreakEngine — Daily habits', () {
@@ -247,33 +251,36 @@ void main() {
   });
 
   group('StreakEngine — Weekly habits', () {
-    test('completing target days in current ISO week sets streak 1 and active', () {
-      // Spec 001 Acceptance Scenario:
-      // targetDaysPerWeek == 4, check-ins Mon, Wed, Fri, Sat -> progress 4, streak 1, active.
-      final mon = LocalDate(2026, 6, 1);
-      final sat = LocalDate(2026, 6, 6);
+    test(
+      'completing target days in current ISO week sets streak 1 and active',
+      () {
+        // Spec 001 Acceptance Scenario:
+        // targetDaysPerWeek == 4, check-ins Mon, Wed, Fri, Sat -> progress 4, streak 1, active.
+        final mon = LocalDate(2026, 6, 1);
+        final sat = LocalDate(2026, 6, 6);
 
-      final result = StreakEngine.evaluate(
-        habit: _weeklyHabit(targetDaysPerWeek: 4),
-        activeCheckInDates: [
-          mon,
-          mon.addDays(2), // Wed
-          mon.addDays(4), // Fri
-          sat,
-        ],
-        existingShieldUsages: const [],
-        todayLocalDate: sat,
-      );
+        final result = StreakEngine.evaluate(
+          habit: _weeklyHabit(targetDaysPerWeek: 4),
+          activeCheckInDates: [
+            mon,
+            mon.addDays(2), // Wed
+            mon.addDays(4), // Fri
+            sat,
+          ],
+          existingShieldUsages: const [],
+          todayLocalDate: sat,
+        );
 
-      expect(result.snapshot.currentStreak, 1);
-      expect(result.snapshot.longestStreak, 1);
-      expect(result.snapshot.isCompletedToday, isTrue);
-      expect(result.snapshot.weeklyProgressCount, 4);
-      expect(result.snapshot.weeklyTarget, 4);
-      expect(result.snapshot.shieldsRemaining, 1);
-      expect(result.snapshot.streakStatus, StreakStatus.active);
-      expect(result.snapshot.totalCheckIns, 4);
-    });
+        expect(result.snapshot.currentStreak, 1);
+        expect(result.snapshot.longestStreak, 1);
+        expect(result.snapshot.isCompletedToday, isTrue);
+        expect(result.snapshot.weeklyProgressCount, 4);
+        expect(result.snapshot.weeklyTarget, 4);
+        expect(result.snapshot.shieldsRemaining, 1);
+        expect(result.snapshot.streakStatus, StreakStatus.active);
+        expect(result.snapshot.totalCheckIns, 4);
+      },
+    );
 
     test('supports all valid weekly targets 1..6', () {
       final mon = LocalDate(2026, 6, 1);
@@ -339,12 +346,7 @@ void main() {
 
       final result = StreakEngine.evaluate(
         habit: _weeklyHabit(targetDaysPerWeek: 3, initialShields: 1),
-        activeCheckInDates: [
-          w1,
-          w1.addDays(2),
-          w1.addDays(4),
-          w2,
-        ],
+        activeCheckInDates: [w1, w1.addDays(2), w1.addDays(4), w2],
         existingShieldUsages: const [],
         todayLocalDate: w2.addDays(2), // Wednesday
       );
@@ -357,41 +359,38 @@ void main() {
       expect(result.appliedShieldUsages, isEmpty);
     });
 
-    test(
-      'auto-consumes weekly shield on missed past week with coveredDate == weekMonday '
-      'and marks current week protected',
-      () {
-        // Week 1 (Mon 2026-06-01): target 2 met -> streak 1.
-        // Week 2 (Mon 2026-06-08): only 1 check-in -> missed week -> shield consumed!
-        // Week 3 (Mon 2026-06-15): today is Tue 2026-06-16, 0 check-ins yet -> protected.
-        final w1 = LocalDate(2026, 6, 1);
-        final w2 = LocalDate(2026, 6, 8);
-        final w3 = LocalDate(2026, 6, 15);
+    test('auto-consumes weekly shield on missed past week with coveredDate == weekMonday '
+        'and marks current week protected', () {
+      // Week 1 (Mon 2026-06-01): target 2 met -> streak 1.
+      // Week 2 (Mon 2026-06-08): only 1 check-in -> missed week -> shield consumed!
+      // Week 3 (Mon 2026-06-15): today is Tue 2026-06-16, 0 check-ins yet -> protected.
+      final w1 = LocalDate(2026, 6, 1);
+      final w2 = LocalDate(2026, 6, 8);
+      final w3 = LocalDate(2026, 6, 15);
 
-        final result = StreakEngine.evaluate(
-          habit: _weeklyHabit(targetDaysPerWeek: 2, initialShields: 1),
-          activeCheckInDates: [
-            w1,
-            w1.addDays(3),
-            w2.addDays(1), // only 1 in week 2
-          ],
-          existingShieldUsages: const [],
-          todayLocalDate: w3.addDays(1),
-        );
+      final result = StreakEngine.evaluate(
+        habit: _weeklyHabit(targetDaysPerWeek: 2, initialShields: 1),
+        activeCheckInDates: [
+          w1,
+          w1.addDays(3),
+          w2.addDays(1), // only 1 in week 2
+        ],
+        existingShieldUsages: const [],
+        todayLocalDate: w3.addDays(1),
+      );
 
-        expect(result.snapshot.currentStreak, 1);
-        expect(result.snapshot.longestStreak, 1);
-        expect(result.snapshot.weeklyProgressCount, 0);
-        expect(result.snapshot.shieldsRemaining, 0);
-        expect(result.snapshot.streakStatus, StreakStatus.protected);
-        expect(result.appliedShieldUsages, [
-          ShieldUsageRecord(
-            coveredDate: w2,
-            reason: ShieldUsageReason.missedWeek,
-          ),
-        ]);
-      },
-    );
+      expect(result.snapshot.currentStreak, 1);
+      expect(result.snapshot.longestStreak, 1);
+      expect(result.snapshot.weeklyProgressCount, 0);
+      expect(result.snapshot.shieldsRemaining, 0);
+      expect(result.snapshot.streakStatus, StreakStatus.protected);
+      expect(result.appliedShieldUsages, [
+        ShieldUsageRecord(
+          coveredDate: w2,
+          reason: ShieldUsageReason.missedWeek,
+        ),
+      ]);
+    });
 
     test('weekly streak breaks when shields are exhausted and current week has 0 check-ins', () {
       final w1 = LocalDate(2026, 6, 1);
@@ -425,79 +424,160 @@ void main() {
       );
     });
 
-    test('earns +1 shield every 2 consecutive completed target weeks up to cap 3', () {
-      final w1 = LocalDate(2026, 1, 5); // Monday
-      final checkIns = <LocalDate>[];
-      // 6 consecutive weeks, each with 2 check-ins (target 2).
-      // Starts at 1 shield -> earns at week 2 (2), week 4 (3), week 6 (capped at 3).
-      for (var week = 0; week < 6; week++) {
-        final monday = w1.addDays(week * 7);
-        checkIns.add(monday);
-        checkIns.add(monday.addDays(2));
-      }
+    test(
+      'earns +1 shield every 2 consecutive completed target weeks up to cap 3',
+      () {
+        final w1 = LocalDate(2026, 1, 5); // Monday
+        final checkIns = <LocalDate>[];
+        // 6 consecutive weeks, each with 2 check-ins (target 2).
+        // Starts at 1 shield -> earns at week 2 (2), week 4 (3), week 6 (capped at 3).
+        for (var week = 0; week < 6; week++) {
+          final monday = w1.addDays(week * 7);
+          checkIns.add(monday);
+          checkIns.add(monday.addDays(2));
+        }
 
-      final result = StreakEngine.evaluate(
-        habit: _weeklyHabit(targetDaysPerWeek: 2, initialShields: 1),
-        activeCheckInDates: checkIns,
-        existingShieldUsages: const [],
-        todayLocalDate: w1.addDays(5 * 7 + 4), // Friday of week 6
-      );
+        final result = StreakEngine.evaluate(
+          habit: _weeklyHabit(targetDaysPerWeek: 2, initialShields: 1),
+          activeCheckInDates: checkIns,
+          existingShieldUsages: const [],
+          todayLocalDate: w1.addDays(5 * 7 + 4), // Friday of week 6
+        );
 
-      expect(result.snapshot.currentStreak, 6);
-      expect(result.snapshot.longestStreak, 6);
-      expect(result.snapshot.shieldsRemaining, 3);
-      expect(result.snapshot.streakStatus, StreakStatus.active);
-    });
+        expect(result.snapshot.currentStreak, 6);
+        expect(result.snapshot.longestStreak, 6);
+        expect(result.snapshot.shieldsRemaining, 3);
+        expect(result.snapshot.streakStatus, StreakStatus.active);
+      },
+    );
   });
 
   group('StreakEngine — Delta shields, deduplication, future guard & performance', () {
-    test('computes newlyAppliedShieldUsages as delta against existingShieldUsages', () {
-      final day1 = LocalDate(2026, 6, 1);
-      final day2 = day1.addDays(1); // missed -> shield 1
-      final day3 = day1.addDays(2); // checked in
-      final day4 = day1.addDays(3); // missed -> shield 2
-      final day5 = day1.addDays(4); // today
+    test(
+      'computes newlyAppliedShieldUsages as delta against existingShieldUsages',
+      () {
+        final day1 = LocalDate(2026, 6, 1);
+        final day2 = day1.addDays(1); // missed -> shield 1
+        final day3 = day1.addDays(2); // checked in
+        final day4 = day1.addDays(3); // missed -> shield 2
+        final day5 = day1.addDays(4); // today
 
-      final existing = [
-        ShieldUsageRecord(
-          coveredDate: day2,
-          reason: ShieldUsageReason.missedDay,
-        ),
-      ];
+        final existing = [
+          ShieldUsageRecord(
+            coveredDate: day2,
+            reason: ShieldUsageReason.missedDay,
+          ),
+        ];
 
-      final result = StreakEngine.evaluate(
-        habit: _dailyHabit(initialShields: 2),
-        activeCheckInDates: [day1, day3],
-        existingShieldUsages: existing,
-        todayLocalDate: day5,
-      );
+        final result = StreakEngine.evaluate(
+          habit: _dailyHabit(initialShields: 2),
+          activeCheckInDates: [day1, day3],
+          existingShieldUsages: existing,
+          todayLocalDate: day5,
+        );
 
-      expect(result.appliedShieldUsages, [
-        ShieldUsageRecord(
-          coveredDate: day2,
-          reason: ShieldUsageReason.missedDay,
-        ),
-        ShieldUsageRecord(
-          coveredDate: day4,
-          reason: ShieldUsageReason.missedDay,
-        ),
-      ]);
-      expect(result.newlyAppliedShieldUsages, [
-        ShieldUsageRecord(
-          coveredDate: day4,
-          reason: ShieldUsageReason.missedDay,
-        ),
-      ]);
+        expect(result.appliedShieldUsages, [
+          ShieldUsageRecord(
+            coveredDate: day2,
+            reason: ShieldUsageReason.missedDay,
+          ),
+          ShieldUsageRecord(
+            coveredDate: day4,
+            reason: ShieldUsageReason.missedDay,
+          ),
+        ]);
+        expect(result.newlyAppliedShieldUsages, [
+          ShieldUsageRecord(
+            coveredDate: day4,
+            reason: ShieldUsageReason.missedDay,
+          ),
+        ]);
 
-      // Passing all applied shields as existing produces empty newlyApplied.
-      final rerun = StreakEngine.evaluate(
-        habit: _dailyHabit(initialShields: 2),
-        activeCheckInDates: [day1, day3],
-        existingShieldUsages: result.appliedShieldUsages,
-        todayLocalDate: day5,
-      );
-      expect(rerun.newlyAppliedShieldUsages, isEmpty);
-    });
+        // Passing all applied shields as existing produces empty newlyApplied.
+        final rerun = StreakEngine.evaluate(
+          habit: _dailyHabit(initialShields: 2),
+          activeCheckInDates: [day1, day3],
+          existingShieldUsages: result.appliedShieldUsages,
+          todayLocalDate: day5,
+        );
+        expect(rerun.newlyAppliedShieldUsages, isEmpty);
+      },
+    );
+
+    test(
+      'pause ranges freeze daily progression and repeated archive cycles',
+      () {
+        final start = LocalDate(2026, 6, 1);
+        final result = StreakEngine.evaluate(
+          habit: _dailyHabit(),
+          activeCheckInDates: [
+            ..._consecutiveDays(start, 7),
+            start.addDays(15),
+          ],
+          existingShieldUsages: const [],
+          pauseRanges: [
+            PauseRange(startDate: start.addDays(7), endDate: start.addDays(11)),
+            PauseRange(
+              startDate: start.addDays(12),
+              endDate: start.addDays(14),
+            ),
+          ],
+          todayLocalDate: start.addDays(15),
+        );
+
+        expect(result.snapshot.currentStreak, 8);
+        expect(result.snapshot.longestStreak, 8);
+        expect(result.snapshot.shieldsRemaining, 2);
+        expect(result.appliedShieldUsages, isEmpty);
+      },
+    );
+
+    test(
+      'weekly pause prorates partial weeks and exposes fully paused target',
+      () {
+        final monday = LocalDate(2026, 6, 1);
+        final fullyPaused = StreakEngine.evaluate(
+          habit: _weeklyHabit(targetDaysPerWeek: 3),
+          activeCheckInDates: [monday],
+          existingShieldUsages: const [],
+          pauseRanges: [
+            PauseRange(
+              startDate: monday.addDays(7),
+              endDate: monday.addDays(13),
+            ),
+          ],
+          todayLocalDate: monday.addDays(8),
+        );
+        expect(fullyPaused.snapshot.effectiveWeeklyTarget, 0);
+        expect(fullyPaused.snapshot.weeklyProgressCount, 0);
+
+        final result = StreakEngine.evaluate(
+          habit: _weeklyHabit(targetDaysPerWeek: 3),
+          activeCheckInDates: [
+            monday,
+            monday.addDays(1),
+            monday.addDays(2),
+            monday.addDays(14),
+            monday.addDays(15),
+          ],
+          existingShieldUsages: const [],
+          pauseRanges: [
+            PauseRange(
+              startDate: monday.addDays(7),
+              endDate: monday.addDays(13),
+            ),
+          ],
+          todayLocalDate: monday.addDays(20),
+        );
+
+        expect(result.snapshot.currentStreak, 1);
+        expect(result.snapshot.longestStreak, 1);
+        expect(result.snapshot.weeklyProgressCount, 2);
+        expect(result.snapshot.weeklyTarget, 3);
+        expect(result.snapshot.effectiveWeeklyTarget, 3);
+        expect(result.appliedShieldUsages, isEmpty);
+      },
+    );
 
     test('deduplicates duplicate check-in dates', () {
       final day1 = LocalDate(2026, 6, 1);
@@ -516,71 +596,82 @@ void main() {
       expect(result.snapshot.weeklyProgressCount, 2);
     });
 
-    test('ignores future check-in dates (> todayLocalDate) without throwing', () {
-      final today = LocalDate(2026, 6, 10);
-      final yesterday = today.addDays(-1);
-      final tomorrow = today.addDays(1);
+    test(
+      'ignores future check-in dates (> todayLocalDate) without throwing',
+      () {
+        final today = LocalDate(2026, 6, 10);
+        final yesterday = today.addDays(-1);
+        final tomorrow = today.addDays(1);
 
-      final mixed = StreakEngine.evaluate(
-        habit: _dailyHabit(),
-        activeCheckInDates: [yesterday, today, tomorrow],
-        existingShieldUsages: const [],
-        todayLocalDate: today,
-      );
+        final mixed = StreakEngine.evaluate(
+          habit: _dailyHabit(),
+          activeCheckInDates: [yesterday, today, tomorrow],
+          existingShieldUsages: const [],
+          todayLocalDate: today,
+        );
 
-      expect(mixed.snapshot.currentStreak, 2);
-      expect(mixed.snapshot.isCompletedToday, isTrue);
-      expect(mixed.snapshot.totalCheckIns, 2);
+        expect(mixed.snapshot.currentStreak, 2);
+        expect(mixed.snapshot.isCompletedToday, isTrue);
+        expect(mixed.snapshot.totalCheckIns, 2);
 
-      // Only future check-ins -> treated as empty history.
-      final onlyFuture = StreakEngine.evaluate(
-        habit: _dailyHabit(),
-        activeCheckInDates: [tomorrow, tomorrow.addDays(1)],
-        existingShieldUsages: const [],
-        todayLocalDate: today,
-      );
+        // Only future check-ins -> treated as empty history.
+        final onlyFuture = StreakEngine.evaluate(
+          habit: _dailyHabit(),
+          activeCheckInDates: [tomorrow, tomorrow.addDays(1)],
+          existingShieldUsages: const [],
+          todayLocalDate: today,
+        );
 
-      expect(onlyFuture.snapshot.currentStreak, 0);
-      expect(onlyFuture.snapshot.isCompletedToday, isFalse);
-      expect(onlyFuture.snapshot.totalCheckIns, 0);
-      expect(onlyFuture.snapshot.streakStatus, StreakStatus.broken);
-    });
+        expect(onlyFuture.snapshot.currentStreak, 0);
+        expect(onlyFuture.snapshot.isCompletedToday, isFalse);
+        expect(onlyFuture.snapshot.totalCheckIns, 0);
+        expect(onlyFuture.snapshot.streakStatus, StreakStatus.broken);
+      },
+    );
 
-    test('evaluates 400 days of daily history well under performance budget', () {
-      final start = LocalDate(2025, 1, 1);
-      final today = start.addDays(399);
-      // Skip every 15th day so shields are earned and consumed repeatedly.
-      final checkIns = <LocalDate>[
-        for (var i = 0; i < 400; i++)
-          if (i % 15 != 14) start.addDays(i),
-      ];
+    test(
+      'evaluates 400 days of daily history well under performance budget',
+      () {
+        final start = LocalDate(2025, 1, 1);
+        final today = start.addDays(399);
+        // Skip every 15th day so shields are earned and consumed repeatedly.
+        final checkIns = <LocalDate>[
+          for (var i = 0; i < 400; i++)
+            if (i % 15 != 14) start.addDays(i),
+        ];
 
-      // Warm up JIT once before measuring.
-      StreakEngine.evaluate(
-        habit: _dailyHabit(initialShields: 1),
-        activeCheckInDates: checkIns,
-        existingShieldUsages: const [],
-        todayLocalDate: today,
-      );
+        // Warm up JIT once before measuring.
+        StreakEngine.evaluate(
+          habit: _dailyHabit(initialShields: 1),
+          activeCheckInDates: checkIns,
+          existingShieldUsages: const [],
+          todayLocalDate: today,
+        );
 
-      final stopwatch = Stopwatch()..start();
-      final result = StreakEngine.evaluate(
-        habit: _dailyHabit(initialShields: 1),
-        activeCheckInDates: checkIns,
-        existingShieldUsages: const [],
-        todayLocalDate: today,
-      );
-      stopwatch.stop();
+        const iterations = 10;
+        final stopwatch = Stopwatch()..start();
+        late StreakEvaluationResult result;
+        for (var i = 0; i < iterations; i += 1) {
+          result = StreakEngine.evaluate(
+            habit: _dailyHabit(initialShields: 1),
+            activeCheckInDates: checkIns,
+            existingShieldUsages: const [],
+            todayLocalDate: today,
+          );
+        }
+        stopwatch.stop();
+        final averageMicroseconds = stopwatch.elapsedMicroseconds / iterations;
 
-      stdout.writeln(
-        'StreakEngine 400-day daily evaluation: '
-        '${stopwatch.elapsedMicroseconds} µs '
-        '(${(stopwatch.elapsedMicroseconds / 1000).toStringAsFixed(3)} ms)',
-      );
+        stdout.writeln(
+          'StreakEngine 400-day daily average evaluation: '
+          '${averageMicroseconds.toStringAsFixed(1)} µs '
+          '(${(averageMicroseconds / 1000).toStringAsFixed(3)} ms)',
+        );
 
-      expect(result.snapshot.totalCheckIns, checkIns.length);
-      expect(result.snapshot.currentStreak, greaterThan(300));
-      expect(stopwatch.elapsedMilliseconds, lessThan(50));
-    });
+        expect(result.snapshot.totalCheckIns, checkIns.length);
+        expect(result.snapshot.currentStreak, greaterThan(300));
+        expect(averageMicroseconds, lessThan(5000));
+      },
+    );
   });
 }

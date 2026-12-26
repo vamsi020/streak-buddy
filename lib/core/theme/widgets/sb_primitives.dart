@@ -36,19 +36,12 @@ class SbSurfaceCard extends StatelessWidget {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: borderRadius,
-        side: BorderSide(
-          color: borderColor ?? colors.borderHairline,
-          width: 1,
-        ),
+        side: BorderSide(color: borderColor ?? colors.borderHairline, width: 1),
       ),
       clipBehavior: Clip.antiAlias,
       child: onTap == null
           ? content
-          : InkWell(
-              onTap: onTap,
-              borderRadius: borderRadius,
-              child: content,
-            ),
+          : InkWell(onTap: onTap, borderRadius: borderRadius, child: content),
     );
   }
 }
@@ -58,20 +51,15 @@ class SbSurfaceCard extends StatelessWidget {
 class SbStatusChip extends StatelessWidget {
   final StreakStatus status;
 
-  const SbStatusChip({
-    super.key,
-    required this.status,
-  });
+  const SbStatusChip({super.key, required this.status});
 
   @override
   Widget build(BuildContext context) {
     final palette = context.sbColors.statusPalette(status);
     final spacing = context.sbSpacing;
     final radii = context.sbRadii;
-    final labelStyle = Theme.of(context).textTheme.labelMedium?.copyWith(
-      color: palette.foreground,
-      fontWeight: FontWeight.w600,
-    );
+    final labelStyle = Theme.of(context).textTheme.labelMedium
+        ?.copyWith(color: palette.foreground, fontWeight: FontWeight.w600);
 
     return Container(
       padding: EdgeInsets.symmetric(
@@ -92,9 +80,13 @@ class SbStatusChip extends StatelessWidget {
             semanticLabel: null,
           ),
           SizedBox(width: spacing.xs),
-          Text(
-            palette.label,
-            style: labelStyle,
+          Flexible(
+            child: Text(
+              palette.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: labelStyle,
+            ),
           ),
         ],
       ),
@@ -147,11 +139,7 @@ class SbShieldPill extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.shield_rounded,
-                size: 14,
-                color: fg,
-              ),
+              Icon(Icons.shield_rounded, size: 14, color: fg),
               SizedBox(width: spacing.xs),
               Text(
                 display,
@@ -207,11 +195,7 @@ class SbWarningBanner extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
-              icon,
-              color: colors.warning,
-              size: 24,
-            ),
+            Icon(icon, color: colors.warning, size: 24),
             SizedBox(width: spacing.md),
             Expanded(
               child: ExcludeSemantics(
@@ -249,6 +233,7 @@ class SbErrorBanner extends StatelessWidget {
   final String message;
   final VoidCallback? onRetry;
   final String retryLabel;
+  final FocusNode? retryFocusNode;
 
   const SbErrorBanner({
     super.key,
@@ -256,6 +241,7 @@ class SbErrorBanner extends StatelessWidget {
     required this.message,
     this.onRetry,
     this.retryLabel = 'Retry',
+    this.retryFocusNode,
   });
 
   @override
@@ -319,6 +305,7 @@ class SbErrorBanner extends StatelessWidget {
               Align(
                 alignment: Alignment.centerRight,
                 child: FilledButton.icon(
+                  focusNode: retryFocusNode,
                   onPressed: onRetry,
                   icon: const Icon(Icons.refresh_rounded),
                   label: Text(retryLabel),

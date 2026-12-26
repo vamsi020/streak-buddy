@@ -4,27 +4,51 @@ import 'package:drift_flutter/drift_flutter.dart';
 import 'tables/badge_unlocks_table.dart';
 import 'tables/check_ins_table.dart';
 import 'tables/habits_table.dart';
+import 'tables/habit_pause_periods_table.dart';
 import 'tables/identity_profile_table.dart';
 import 'tables/shield_usages_table.dart';
 import 'tables/sync_outbox_table.dart';
+import 'database_backup_policy.dart';
 
 export 'tables/badge_unlocks_table.dart';
 export 'tables/check_ins_table.dart';
 export 'tables/habits_table.dart';
+export 'tables/habit_pause_periods_table.dart';
 export 'tables/identity_profile_table.dart';
 export 'tables/shield_usages_table.dart';
 export 'tables/sync_outbox_table.dart';
 
 part 'app_database.g.dart';
 
+final RegExp _migrationIsoUtcPattern = RegExp(
+  r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$',
+);
+
+void _validateMigrationUtcTimestamp(
+  String value, {
+  required String column,
+  required String rowId,
+}) {
+  final parsed = DateTime.tryParse(value);
+  if (!_migrationIsoUtcPattern.hasMatch(value) ||
+      parsed == null ||
+      !parsed.isUtc) {
+    throw StateError(
+      'Migration failed: invalid ISO UTC timestamp in $column for row "$rowId": '
+      '"$value". Expected YYYY-MM-DDTHH:mm:ss[.fraction]Z.',
+    );
+  }
+}
+
 /// Single local SQLite database for Streak Buddy managed by Drift.
 ///
-/// Enforces `PRAGMA foreign_keys = ON` on every connection open and pins
-/// [schemaVersion] to `1` for Slice 1.
+/// Enforces `PRAGMA foreign_keys = ON` on every connection open and persists
+/// archive intervals so restoring a habit cannot penalize elapsed pause time.
 @DriftDatabase(
   tables: [
     IdentityProfiles,
     Habits,
+    HabitPausePeriods,
     CheckIns,
     ShieldUsages,
     BadgeUnlocks,
@@ -41,21 +65,106 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (Migrator m) async {
       await m.createAll();
     },
+    onUpgrade: (Migrator m, int from, int to) async {
+      await transaction(() async {
+        if (from < 2) {
+          final archivedRows = await customSelect(
+            'SELECT id, archived_at FROM habits WHERE archived_at IS NOT NULL',
+          ).get();
+          for (final row in archivedRows) {
+            _validateMigrationUtcTimestamp(
+              row.read<String>('archived_at'),
+              column: 'habits.archived_at',
+              rowId: row.read<String>('id'),
+            );
+          }
+
+          await m.createTable(habitPausePeriods);
+          for (final row in archivedRows) {
+            final archivedAt = row.read<String>('archived_at');
+            await into(habitPausePeriods).insert(
+              HabitPausePeriodsCompanion.insert(
+                id: 'migration-archive-${row.read<String>('id')}',
+                habitId: row.read<String>('id'),
+                startDate: archivedAt.substring(0, 10),
+                startedAt: archivedAt,
+                createdAt: archivedAt,
+              ),
+            );
+          }
+        } else if (from == 2) {
+          final pauseRows = await customSelect(
+            'SELECT id, started_at, ended_at FROM habit_pause_periods',
+          ).get();
+          for (final row in pauseRows) {
+            final rowId = row.read<String>('id');
+            _validateMigrationUtcTimestamp(
+              row.read<String>('started_at'),
+              column: 'habit_pause_periods.started_at',
+              rowId: rowId,
+            );
+            final endedAt = row.readNullable<String>('ended_at');
+            if (endedAt != null) {
+              _validateMigrationUtcTimestamp(
+                endedAt,
+                column: 'habit_pause_periods.ended_at',
+                rowId: rowId,
+              );
+            }
+          }
+
+          // Rebuild the populated table because SQLite cannot add a NOT NULL
+          // column without a default. All timestamps are validated above before
+          // any DDL or derived date substrings are written.
+          await customStatement('''
+            CREATE TABLE habit_pause_periods_v3 (
+              id TEXT NOT NULL PRIMARY KEY,
+              habit_id TEXT NOT NULL REFERENCES habits(id),
+              start_date TEXT NOT NULL,
+              end_date TEXT NULL,
+              started_at TEXT NOT NULL,
+              ended_at TEXT NULL,
+              created_at TEXT NOT NULL
+            )
+          ''');
+          await customStatement('''
+            INSERT INTO habit_pause_periods_v3
+              (id, habit_id, start_date, end_date, started_at, ended_at, created_at)
+            SELECT id, habit_id, substr(started_at, 1, 10),
+                   CASE WHEN ended_at IS NULL THEN NULL
+                        ELSE substr(ended_at, 1, 10) END,
+                   started_at, ended_at, created_at
+            FROM habit_pause_periods
+          ''');
+          await customStatement('DROP TABLE habit_pause_periods');
+          await customStatement(
+            'ALTER TABLE habit_pause_periods_v3 RENAME TO habit_pause_periods',
+          );
+        }
+      });
+    },
     beforeOpen: (OpeningDetails details) async {
       await customStatement('PRAGMA foreign_keys = ON');
+      if (details.hadUpgrade) {
+        await customStatement('PRAGMA optimize');
+      }
+      await excludeApplicationDataFromBackup();
     },
   );
 
   static QueryExecutor _openConnection() {
     return driftDatabase(
       name: 'streak_buddy',
+      native: DriftNativeOptions(
+        databasePath: () async => (await nativeDatabasePath())!,
+      ),
       // Used exclusively when running on Flutter Web (ignored on iOS/Android).
       // Assets live in web/sqlite3.wasm (sqlite3 3.9.4) and
       // web/drift_worker.js (drift 2.36.0).

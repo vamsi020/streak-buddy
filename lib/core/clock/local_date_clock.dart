@@ -27,12 +27,10 @@ final class FakeLocalDateClock implements LocalDateClock {
   LocalDate _today;
   DateTime _nowUtc;
 
-  FakeLocalDateClock({
-    required LocalDate today,
-    DateTime? nowUtc,
-  }) : _today = today,
-       _nowUtc = (nowUtc ?? DateTime.utc(today.year, today.month, today.day, 12))
-           .toUtc();
+  FakeLocalDateClock({required LocalDate today, DateTime? nowUtc})
+    : _today = today,
+      _nowUtc = (nowUtc ?? DateTime.utc(today.year, today.month, today.day, 12))
+          .toUtc();
 
   @override
   LocalDate todayLocalDate() => _today;

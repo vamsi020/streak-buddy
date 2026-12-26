@@ -37,10 +37,8 @@ abstract final class AppTheme {
   );
 
   /// Dark Material 3 theme ("Focused Momentum").
-  static ThemeData dark() => _buildTheme(
-    brightness: Brightness.dark,
-    colors: StreakBuddyColors.dark,
-  );
+  static ThemeData dark() =>
+      _buildTheme(brightness: Brightness.dark, colors: StreakBuddyColors.dark);
 
   /// Common tabular-figures text style helper for streaks, counters, and metrics.
   static const List<FontFeature> tabularFigures = [
@@ -293,11 +291,7 @@ abstract final class AppTheme {
           ),
         ),
       ),
-      extensions: <ThemeExtension<dynamic>>[
-        colors,
-        spacing,
-        radii,
-      ],
+      extensions: <ThemeExtension<dynamic>>[colors, spacing, radii],
     );
   }
 }

@@ -1,9 +1,55 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:streak_buddy/core/database/app_database.dart';
 
+Future<void> _createLegacyHabitSchema(
+  String path, {
+  required int version,
+}) async {
+  final legacy = _LegacyDatabase(
+    NativeDatabase(File(path), enableMigrations: false),
+  );
+  await legacy.executor.ensureOpen(legacy);
+  final executor = legacy.executor;
+  try {
+    await executor.runCustom('''CREATE TABLE habits (
+      id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL, description TEXT NULL,
+      icon_key TEXT NOT NULL, color_key TEXT NOT NULL, frequency_type TEXT NOT NULL,
+      target_days_per_week INTEGER NOT NULL, rest_days_per_week INTEGER NOT NULL,
+      initial_shields INTEGER NOT NULL DEFAULT 1,
+      shields_remaining INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL, archived_at TEXT NULL, deleted_at TEXT NULL
+    )''');
+    if (version >= 2) {
+      await executor.runCustom('''CREATE TABLE habit_pause_periods (
+        id TEXT NOT NULL PRIMARY KEY, habit_id TEXT NOT NULL REFERENCES habits(id),
+        started_at TEXT NOT NULL, ended_at TEXT NULL, created_at TEXT NOT NULL
+      )''');
+    }
+    await executor.runCustom('PRAGMA user_version = $version');
+  } finally {
+    await executor.close();
+  }
+}
+
+class _LegacyDatabase extends GeneratedDatabase {
+  _LegacyDatabase(super.executor);
+
+  @override
+  List<TableInfo<Table, dynamic>> get allTables => const [];
+
+  @override
+  List<DatabaseSchemaEntity> get allSchemaEntities => const [];
+
+  @override
+  int get schemaVersion => 1;
+}
+
 void main() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   late AppDatabase db;
 
   setUp(() {
@@ -18,7 +64,9 @@ void main() {
     String id = 'habit-1',
     String title = 'Morning Run',
   }) async {
-    await db.into(db.habits).insert(
+    await db
+        .into(db.habits)
+        .insert(
           HabitsCompanion.insert(
             id: id,
             title: title,
@@ -33,8 +81,155 @@ void main() {
         );
   }
 
-  group('AppDatabase schema v1', () {
-    test('creates all 6 tables and check_ins composite index', () async {
+  group('AppDatabase schema v3', () {
+    test('migrates v1 archived habits and is repeat-open safe', () async {
+      await db.close();
+      final dir = await Directory.systemTemp.createTemp('streak-v1-');
+      addTearDown(() => dir.delete(recursive: true));
+      final path = '${dir.path}/streak.sqlite';
+      await _createLegacyHabitSchema(path, version: 1);
+      final fixture = NativeDatabase(File(path), enableMigrations: false);
+      await fixture.ensureOpen(_LegacyDatabase(fixture));
+      await fixture.runCustom('''INSERT INTO habits VALUES
+        ('archived','Archived',NULL,'run','ember','daily',7,0,1,1,
+         '2026-01-01T00:00:00.000Z','2026-01-02T00:00:00.000Z',
+         '2026-01-10T23:30:00.000Z',NULL),
+        ('active','Active',NULL,'run','ember','daily',7,0,1,1,
+         '2026-01-01T00:00:00.000Z','2026-01-02T00:00:00.000Z',NULL,NULL)''');
+      await fixture.close();
+
+      db = AppDatabase.forTesting(NativeDatabase(File(path)));
+      expect(
+        await db.customSelect('PRAGMA user_version').getSingle(),
+        isNotNull,
+      );
+      expect(
+        (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
+          'user_version',
+        ),
+        3,
+      );
+      final columns = await db
+          .customSelect("PRAGMA table_info('habit_pause_periods')")
+          .get();
+      expect(
+        columns.map((c) => c.read<String>('name')),
+        containsAll(['start_date', 'end_date']),
+      );
+      final pauses = await db.select(db.habitPausePeriods).get();
+      expect(pauses, hasLength(1));
+      expect(pauses.single.habitId, 'archived');
+      expect(pauses.single.startDate, '2026-01-10');
+      expect(pauses.single.endDate, isNull);
+      expect((await db.select(db.habits).get()).length, 2);
+      await db.close();
+
+      db = AppDatabase.forTesting(NativeDatabase(File(path)));
+      expect(await db.select(db.habitPausePeriods).get(), hasLength(1));
+    });
+
+    test(
+      'migrates v2 pause audit timestamps to deterministic UTC dates',
+      () async {
+        await db.close();
+        final dir = await Directory.systemTemp.createTemp('streak-v2-');
+        addTearDown(() => dir.delete(recursive: true));
+        final path = '${dir.path}/streak.sqlite';
+        await _createLegacyHabitSchema(path, version: 2);
+        final fixture = NativeDatabase(File(path), enableMigrations: false);
+        await fixture.ensureOpen(_LegacyDatabase(fixture));
+        await fixture.runCustom('''INSERT INTO habits VALUES
+        ('archived','Archived',NULL,'run','ember','daily',7,0,1,1,
+         '2026-01-01T00:00:00.000Z','2026-01-02T00:00:00.000Z',NULL,NULL)''');
+        await fixture.runCustom('''INSERT INTO habit_pause_periods VALUES
+        ('pause','archived','2026-02-03T23:30:00.000Z',
+         '2026-02-05T01:00:00.000Z','2026-02-03T23:30:00.000Z')''');
+        await fixture.close();
+
+        db = AppDatabase.forTesting(NativeDatabase(File(path)));
+        final pause = await db.select(db.habitPausePeriods).getSingle();
+        expect(pause.startDate, '2026-02-03');
+        expect(pause.endDate, '2026-02-05');
+        expect(
+          (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
+            'user_version',
+          ),
+          3,
+        );
+      },
+    );
+    for (final version in [1, 2]) {
+      test(
+        'rejects malformed v$version timestamps without migrating schema',
+        () async {
+          await db.close();
+          final dir = await Directory.systemTemp.createTemp(
+            'streak-malformed-v$version-',
+          );
+          addTearDown(() => dir.delete(recursive: true));
+          final path = '${dir.path}/streak.sqlite';
+          await _createLegacyHabitSchema(path, version: version);
+          final fixture = NativeDatabase(File(path), enableMigrations: false);
+          await fixture.ensureOpen(_LegacyDatabase(fixture));
+          final archivedAt = version == 1 ? 'not-a-timestamp' : null;
+          await fixture.runCustom(
+            '''INSERT INTO habits VALUES
+          ('bad','Bad',NULL,'run','ember','daily',7,0,1,1,
+           '2026-01-01T00:00:00.000Z','2026-01-02T00:00:00.000Z',?,NULL)''',
+            [archivedAt],
+          );
+          if (version == 2) {
+            await fixture.runCustom('''INSERT INTO habit_pause_periods VALUES
+            ('bad-pause','bad','2026-02-03 23:30:00',NULL,
+             '2026-02-03T23:30:00.000Z')''');
+          }
+          await fixture.close();
+
+          db = AppDatabase.forTesting(NativeDatabase(File(path)));
+          await expectLater(
+            db.customSelect('SELECT 1').get(),
+            throwsA(
+              isA<StateError>().having(
+                (e) => e.message,
+                'message',
+                allOf(
+                  contains('Migration failed'),
+                  contains('invalid ISO UTC timestamp'),
+                ),
+              ),
+            ),
+          );
+          await db.close();
+
+          final untouched = NativeDatabase(File(path), enableMigrations: false);
+          await untouched.ensureOpen(_LegacyDatabase(untouched));
+          final userVersion = await untouched.runSelect(
+            'PRAGMA user_version',
+            [],
+          );
+          expect(userVersion.single.values.single, version);
+          final pauses = await untouched.runSelect(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'habit_pause_periods'",
+            [],
+          );
+          expect(pauses.length, version == 2 ? 1 : 0);
+          if (version == 2) {
+            final columns = await untouched.runSelect(
+              "PRAGMA table_info('habit_pause_periods')",
+              [],
+            );
+            expect(
+              columns.map((row) => row['name']),
+              isNot(contains('start_date')),
+            );
+          }
+          await untouched.close();
+          db = AppDatabase.forTesting(NativeDatabase.memory());
+        },
+      );
+    }
+
+    test('creates all 7 tables and check_ins composite index', () async {
       final tableRows = await db
           .customSelect(
             "SELECT name FROM sqlite_master WHERE type = 'table' "
@@ -42,13 +237,16 @@ void main() {
           )
           .get();
 
-      final tableNames = tableRows.map((row) => row.read<String>('name')).toSet();
+      final tableNames = tableRows
+          .map((row) => row.read<String>('name'))
+          .toSet();
 
       expect(
         tableNames,
         containsAll(<String>{
           'identity_profile',
           'habits',
+          'habit_pause_periods',
           'check_ins',
           'shield_usages',
           'badge_unlocks',
@@ -67,12 +265,16 @@ void main() {
     });
 
     test('enforces PRAGMA foreign_keys = ON', () async {
-      final pragmaRow = await db.customSelect('PRAGMA foreign_keys').getSingle();
+      final pragmaRow = await db
+          .customSelect('PRAGMA foreign_keys')
+          .getSingle();
       expect(pragmaRow.read<int>('foreign_keys'), 1);
 
       // Inserting a check-in referencing a non-existent habit must fail.
       await expectLater(
-        () => db.into(db.checkIns).insert(
+        () => db
+            .into(db.checkIns)
+            .insert(
               CheckInsCompanion.insert(
                 id: 'ci-orphan',
                 habitId: 'missing-habit',
@@ -86,7 +288,9 @@ void main() {
 
       // Inserting a shield usage referencing a non-existent habit must fail.
       await expectLater(
-        () => db.into(db.shieldUsages).insert(
+        () => db
+            .into(db.shieldUsages)
+            .insert(
               ShieldUsagesCompanion.insert(
                 id: 'su-orphan',
                 habitId: 'missing-habit',
@@ -100,7 +304,9 @@ void main() {
 
       // Inserting a badge unlock referencing a non-existent habit must fail.
       await expectLater(
-        () => db.into(db.badgeUnlocks).insert(
+        () => db
+            .into(db.badgeUnlocks)
+            .insert(
               BadgeUnlocksCompanion.insert(
                 badgeId: 'streak_3',
                 habitId: const Value('missing-habit'),
@@ -113,9 +319,9 @@ void main() {
 
     test('applies default values on habits and sync_outbox', () async {
       await insertHabit();
-      final habit = await (db.select(db.habits)
-            ..where((h) => h.id.equals('habit-1')))
-          .getSingle();
+      final habit = await (db.select(
+        db.habits,
+      )..where((h) => h.id.equals('habit-1'))).getSingle();
 
       expect(habit.initialShields, 1);
       expect(habit.shieldsRemaining, 1);
@@ -123,7 +329,9 @@ void main() {
       expect(habit.archivedAt, isNull);
       expect(habit.deletedAt, isNull);
 
-      await db.into(db.syncOutbox).insert(
+      await db
+          .into(db.syncOutbox)
+          .insert(
             SyncOutboxCompanion.insert(
               id: 'outbox-1',
               entityType: 'habit',
@@ -134,9 +342,9 @@ void main() {
             ),
           );
 
-      final outbox = await (db.select(db.syncOutbox)
-            ..where((o) => o.id.equals('outbox-1')))
-          .getSingle();
+      final outbox = await (db.select(
+        db.syncOutbox,
+      )..where((o) => o.id.equals('outbox-1'))).getSingle();
 
       expect(outbox.attempts, 0);
       expect(outbox.lastError, isNull);
@@ -146,7 +354,9 @@ void main() {
       await insertHabit(id: 'habit-1');
       await insertHabit(id: 'habit-2', title: 'Read 20 Pages');
 
-      await db.into(db.checkIns).insert(
+      await db
+          .into(db.checkIns)
+          .insert(
             CheckInsCompanion.insert(
               id: 'ci-1',
               habitId: 'habit-1',
@@ -158,7 +368,9 @@ void main() {
 
       // Duplicate (habit_id, local_date) must be rejected.
       await expectLater(
-        () => db.into(db.checkIns).insert(
+        () => db
+            .into(db.checkIns)
+            .insert(
               CheckInsCompanion.insert(
                 id: 'ci-2',
                 habitId: 'habit-1',
@@ -171,7 +383,9 @@ void main() {
       );
 
       // Same local_date for a different habit succeeds.
-      await db.into(db.checkIns).insert(
+      await db
+          .into(db.checkIns)
+          .insert(
             CheckInsCompanion.insert(
               id: 'ci-3',
               habitId: 'habit-2',
@@ -189,7 +403,9 @@ void main() {
       await insertHabit(id: 'habit-1');
       await insertHabit(id: 'habit-2', title: 'Meditate');
 
-      await db.into(db.shieldUsages).insert(
+      await db
+          .into(db.shieldUsages)
+          .insert(
             ShieldUsagesCompanion.insert(
               id: 'su-1',
               habitId: 'habit-1',
@@ -201,7 +417,9 @@ void main() {
 
       // Duplicate (habit_id, covered_date) must be rejected.
       await expectLater(
-        () => db.into(db.shieldUsages).insert(
+        () => db
+            .into(db.shieldUsages)
+            .insert(
               ShieldUsagesCompanion.insert(
                 id: 'su-2',
                 habitId: 'habit-1',
@@ -214,7 +432,9 @@ void main() {
       );
 
       // Same covered_date for a different habit succeeds.
-      await db.into(db.shieldUsages).insert(
+      await db
+          .into(db.shieldUsages)
+          .insert(
             ShieldUsagesCompanion.insert(
               id: 'su-3',
               habitId: 'habit-2',
@@ -228,39 +448,46 @@ void main() {
       expect(allUsages, hasLength(2));
     });
 
-    test('supports identity_profile singleton and nullable badge_unlocks.habit_id', () async {
-      await db.into(db.identityProfiles).insert(
-            IdentityProfilesCompanion.insert(
-              id: 'local',
-              anonymousId: 'anon_9f86d081884c7d65',
-              publicKeyB64: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
-              publicKeyFingerprint: '9F86-D081-884C-7D65',
-              displayHandle: 'Swift-Falcon-4A9F',
-              createdAt: '2026-01-01T08:00:00Z',
-              updatedAt: '2026-01-01T08:00:00Z',
-            ),
-          );
+    test(
+      'supports identity_profile singleton and nullable badge_unlocks.habit_id',
+      () async {
+        await db
+            .into(db.identityProfiles)
+            .insert(
+              IdentityProfilesCompanion.insert(
+                id: 'local',
+                anonymousId: 'anon_9f86d081884c7d65',
+                publicKeyB64: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+                publicKeyFingerprint: '9F86-D081-884C-7D65',
+                displayHandle: 'Swift-Falcon-4A9F',
+                createdAt: '2026-01-01T08:00:00Z',
+                updatedAt: '2026-01-01T08:00:00Z',
+              ),
+            );
 
-      final profile = await (db.select(db.identityProfiles)
-            ..where((p) => p.id.equals('local')))
-          .getSingle();
+        final profile = await (db.select(
+          db.identityProfiles,
+        )..where((p) => p.id.equals('local'))).getSingle();
 
-      expect(profile.anonymousId, 'anon_9f86d081884c7d65');
-      expect(profile.disclosureAcknowledgedAt, isNull);
+        expect(profile.anonymousId, 'anon_9f86d081884c7d65');
+        expect(profile.disclosureAcknowledgedAt, isNull);
 
-      // Global badge unlock without a specific habit_id succeeds.
-      await db.into(db.badgeUnlocks).insert(
-            BadgeUnlocksCompanion.insert(
-              badgeId: 'first_checkin',
-              unlockedAt: '2026-01-01T08:05:00Z',
-            ),
-          );
+        // Global badge unlock without a specific habit_id succeeds.
+        await db
+            .into(db.badgeUnlocks)
+            .insert(
+              BadgeUnlocksCompanion.insert(
+                badgeId: 'first_checkin',
+                unlockedAt: '2026-01-01T08:05:00Z',
+              ),
+            );
 
-      final badge = await (db.select(db.badgeUnlocks)
-            ..where((b) => b.badgeId.equals('first_checkin')))
-          .getSingle();
+        final badge = await (db.select(
+          db.badgeUnlocks,
+        )..where((b) => b.badgeId.equals('first_checkin'))).getSingle();
 
-      expect(badge.habitId, isNull);
-    });
+        expect(badge.habitId, isNull);
+      },
+    );
   });
 }

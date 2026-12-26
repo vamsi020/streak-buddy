@@ -67,6 +67,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             content: Text("Restored '${habit.title}' to Today"),
           ),
         );
+    } catch (_) {
+      if (!mounted) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Could not restore this habit')),
+        );
     } finally {
       if (mounted) {
         setState(() => _restoringHabitIds.remove(habit.id));
@@ -266,9 +273,7 @@ class SbIdentityCard extends StatelessWidget {
           SizedBox(height: spacing.lg),
           Text(
             'Anonymous ID',
-            style: textTheme.labelMedium?.copyWith(
-              color: colors.textSecondary,
-            ),
+            style: textTheme.labelMedium?.copyWith(color: colors.textSecondary),
           ),
           SizedBox(height: spacing.xs),
           Container(
@@ -293,9 +298,7 @@ class SbIdentityCard extends StatelessWidget {
           SizedBox(height: spacing.md),
           Text(
             'Public Key Fingerprint',
-            style: textTheme.labelMedium?.copyWith(
-              color: colors.textSecondary,
-            ),
+            style: textTheme.labelMedium?.copyWith(color: colors.textSecondary),
           ),
           SizedBox(height: spacing.xs),
           Semantics(
@@ -469,10 +472,7 @@ class _AppearanceCard extends StatelessWidget {
         children: [
           Semantics(
             header: true,
-            child: Text(
-              'Appearance',
-              style: textTheme.titleMedium,
-            ),
+            child: Text('Appearance', style: textTheme.titleMedium),
           ),
           SizedBox(height: spacing.md),
           SegmentedButton<ThemeMode>(
@@ -535,10 +535,7 @@ class _ArchivedHabitsSection extends StatelessWidget {
               Expanded(
                 child: Semantics(
                   header: true,
-                  child: Text(
-                    'Archived Habits',
-                    style: textTheme.titleMedium,
-                  ),
+                  child: Text('Archived Habits', style: textTheme.titleMedium),
                 ),
               ),
               if (loadedCount != null)

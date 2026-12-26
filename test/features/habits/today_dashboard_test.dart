@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show SemanticsAction;
 
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -131,6 +132,96 @@ void main() {
         expect(find.text('0 weeks'), findsOneWidget);
         expect(find.text('Start fresh'), findsNWidgets(2));
         expect(find.text('0 / 4 days this week'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(Duration.zero);
+      },
+    );
+
+    testWidgets(
+      'habit card semantics expose Open details action and 2x text has no overflow',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final container = await pumpApp(tester);
+        await container
+            .read(habitRepositoryProvider)
+            .createHabit(
+              const CreateHabitInput(
+                title: 'Long habit title that remains readable at larger text sizes',
+                iconKey: 'run',
+                colorKey: 'ember',
+                frequencyType: FrequencyType.weekly,
+                targetDaysPerWeek: 4,
+              ),
+            );
+        await tester.pumpAndSettle();
+        await tester.binding.setSurfaceSize(const Size(390, 844));
+
+        final handle = tester.ensureSemantics();
+        final semantics = tester.getSemantics(
+          find.text(
+            'Long habit title that remains readable at larger text sizes',
+          ),
+        );
+        expect(
+          semantics.getSemanticsData().hasAction(SemanticsAction.tap),
+          isTrue,
+        );
+        await tester.tap(
+          find.text(
+            'Long habit title that remains readable at larger text sizes',
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('History'), findsOneWidget);
+        handle.dispose();
+
+        await tester.binding.setSurfaceSize(null);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(Duration.zero);
+      },
+    );
+
+    testWidgets(
+      'dashboard remains overflow-free with 2x text scale and long titles',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await pumpApp(tester);
+        final repo = ProviderScope.containerOf(
+          tester.element(find.byType(MaterialApp)),
+        ).read(habitRepositoryProvider);
+        await repo.createHabit(
+          const CreateHabitInput(
+            title: 'Morning mobility sunlight hydration and recovery routine',
+            iconKey: 'run',
+            colorKey: 'ember',
+            frequencyType: FrequencyType.weekly,
+            targetDaysPerWeek: 4,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+            child: ProviderScope(
+              overrides: [
+                appDatabaseProvider.overrideWithValue(db),
+                secureKeyStoreProvider.overrideWithValue(keyStore),
+                localDateClockProvider.overrideWithValue(clock),
+              ],
+              child: const StreakBuddyApp(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
 
         await tester.pumpWidget(const SizedBox.shrink());

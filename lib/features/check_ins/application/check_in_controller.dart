@@ -76,10 +76,7 @@ class CheckInController {
 
   /// Checks in [habitId] for today, reconciles shields and `shields_remaining`,
   /// and unlocks any newly earned milestone badges atomically.
-  Future<CheckInOutcome> checkInToday({
-    required String habitId,
-    String? note,
-  }) {
+  Future<CheckInOutcome> checkInToday({required String habitId, String? note}) {
     return _db.transaction(() async {
       final checkIn = await _checkInRepository.checkInToday(
         habitId: habitId,
@@ -108,10 +105,7 @@ class CheckInController {
 
   /// Updates (or clears) the optional note on today's active check-in for
   /// [habitId].
-  Future<CheckIn> updateTodayNote({
-    required String habitId,
-    String? note,
-  }) {
+  Future<CheckIn> updateTodayNote({required String habitId, String? note}) {
     return _checkInRepository.updateTodayNote(habitId: habitId, note: note);
   }
 
@@ -130,7 +124,7 @@ class CheckInController {
 
       final habitRows = await (_db.select(
         _db.habits,
-      )..where((h) => h.deletedAt.isNull())).get();
+      )..where((h) => h.deletedAt.isNull() & h.archivedAt.isNull())).get();
 
       if (habitRows.isEmpty) {
         return const ReconcileResult(
@@ -171,50 +165,112 @@ class CheckInController {
 
       for (final row in habitRows) {
         final habit = Habit.fromRow(row);
+        final pauseRows = await (_db.select(
+          _db.habitPausePeriods,
+        )..where((p) => p.habitId.equals(habit.id))).get();
+        final pauseRanges = pauseRows
+            .map(
+              (row) => PauseRange(
+                startDate: LocalDate.parse(row.startDate),
+                endDate: row.endDate == null
+                    ? null
+                    : LocalDate.parse(row.endDate!),
+              ),
+            )
+            .toList(growable: false);
         final evaluation = StreakEngine.evaluate(
           habit: habit.toHabitConfig(),
           activeCheckInDates: checkInDatesByHabitId[habit.id] ?? const [],
           existingShieldUsages: existingShieldsByHabitId[habit.id] ?? const [],
           todayLocalDate: today,
+          pauseRanges: pauseRanges,
         );
         evaluationsByHabitId[habit.id] = evaluation;
+
+        final expectedShieldKeys = evaluation.appliedShieldUsages
+            .map(
+              (usage) =>
+                  '${usage.coveredDate.toIsoString()}|${usage.reason.wireValue}',
+            )
+            .toSet();
+        final staleRows = await (_db.select(
+          _db.shieldUsages,
+        )..where((s) => s.habitId.equals(habit.id))).get();
+        for (final stale in staleRows) {
+          final key = '${stale.coveredDate}|${stale.reason}';
+          if (expectedShieldKeys.contains(key)) continue;
+          await (_db.delete(
+            _db.shieldUsages,
+          )..where((s) => s.id.equals(stale.id))).go();
+          await _db
+              .into(_db.syncOutbox)
+              .insert(
+                SyncOutboxCompanion.insert(
+                  id: _uuid.v4(),
+                  entityType: 'shield_usage',
+                  entityId: stale.id,
+                  operation: 'delete',
+                  payloadJson: jsonEncode(<String, Object?>{
+                    'id': stale.id,
+                    'habit_id': stale.habitId,
+                    'covered_date': stale.coveredDate,
+                    'reason': stale.reason,
+                    'created_at': stale.createdAt,
+                  }),
+                  createdAt: nowIso,
+                ),
+              );
+          existingCoveredKeys.remove('${habit.id}|${stale.coveredDate}');
+        }
 
         if (evaluation.newlyAppliedShieldUsages.isNotEmpty) {
           final persistedForHabit = <ShieldUsageRecord>[];
           for (final usage in evaluation.newlyAppliedShieldUsages) {
             final coveredIso = usage.coveredDate.toIsoString();
             final key = '${habit.id}|$coveredIso';
-            if (!existingCoveredKeys.add(key)) {
+            final matchingExisting =
+                await (_db.select(_db.shieldUsages)..where(
+                      (s) =>
+                          s.habitId.equals(habit.id) &
+                          s.coveredDate.equals(coveredIso),
+                    ))
+                    .getSingleOrNull();
+            if (matchingExisting != null) {
               continue;
             }
+            existingCoveredKeys.add(key);
 
             final shieldId = _uuid.v4();
-            await _db.into(_db.shieldUsages).insert(
-              ShieldUsagesCompanion.insert(
-                id: shieldId,
-                habitId: habit.id,
-                coveredDate: coveredIso,
-                reason: usage.reason.wireValue,
-                createdAt: nowIso,
-              ),
-            );
+            await _db
+                .into(_db.shieldUsages)
+                .insert(
+                  ShieldUsagesCompanion.insert(
+                    id: shieldId,
+                    habitId: habit.id,
+                    coveredDate: coveredIso,
+                    reason: usage.reason.wireValue,
+                    createdAt: nowIso,
+                  ),
+                );
 
-            await _db.into(_db.syncOutbox).insert(
-              SyncOutboxCompanion.insert(
-                id: _uuid.v4(),
-                entityType: 'shield_usage',
-                entityId: shieldId,
-                operation: 'upsert',
-                payloadJson: jsonEncode(<String, Object?>{
-                  'id': shieldId,
-                  'habit_id': habit.id,
-                  'covered_date': coveredIso,
-                  'reason': usage.reason.wireValue,
-                  'created_at': nowIso,
-                }),
-                createdAt: nowIso,
-              ),
-            );
+            await _db
+                .into(_db.syncOutbox)
+                .insert(
+                  SyncOutboxCompanion.insert(
+                    id: _uuid.v4(),
+                    entityType: 'shield_usage',
+                    entityId: shieldId,
+                    operation: 'upsert',
+                    payloadJson: jsonEncode(<String, Object?>{
+                      'id': shieldId,
+                      'habit_id': habit.id,
+                      'covered_date': coveredIso,
+                      'reason': usage.reason.wireValue,
+                      'created_at': nowIso,
+                    }),
+                    createdAt: nowIso,
+                  ),
+                );
 
             persistedForHabit.add(usage);
           }
@@ -240,16 +296,18 @@ class CheckInController {
           )..where((h) => h.id.equals(habit.id))).getSingle();
           final updatedHabit = Habit.fromRow(updatedRow);
 
-          await _db.into(_db.syncOutbox).insert(
-            SyncOutboxCompanion.insert(
-              id: _uuid.v4(),
-              entityType: 'habit',
-              entityId: updatedHabit.id,
-              operation: 'upsert',
-              payloadJson: jsonEncode(updatedHabit.toOutboxPayload()),
-              createdAt: nowIso,
-            ),
-          );
+          await _db
+              .into(_db.syncOutbox)
+              .insert(
+                SyncOutboxCompanion.insert(
+                  id: _uuid.v4(),
+                  entityType: 'habit',
+                  entityId: updatedHabit.id,
+                  operation: 'upsert',
+                  payloadJson: jsonEncode(updatedHabit.toOutboxPayload()),
+                  createdAt: nowIso,
+                ),
+              );
         }
       }
 

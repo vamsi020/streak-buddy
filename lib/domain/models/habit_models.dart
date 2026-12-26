@@ -135,6 +135,29 @@ final class HabitConfig {
       'targetDaysPerWeek: $targetDaysPerWeek, initialShields: $initialShields)';
 }
 
+/// Inclusive local-calendar interval during which streak progression is frozen.
+///
+/// Callers persist and consume the explicit device-local calendar dates.
+final class PauseRange {
+  final LocalDate startDate;
+  final LocalDate? endDate;
+
+  const PauseRange({required this.startDate, this.endDate});
+
+  bool contains(LocalDate date) =>
+      date >= startDate && (endDate == null || date <= endDate!);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PauseRange &&
+          other.startDate == startDate &&
+          other.endDate == endDate);
+
+  @override
+  int get hashCode => Object.hash(startDate, endDate);
+}
+
 /// Record of a single streak shield consumed to protect a missed day or week.
 final class ShieldUsageRecord {
   /// The missed calendar date (`daily`) or ISO Monday of the missed week
@@ -144,10 +167,7 @@ final class ShieldUsageRecord {
   /// Whether this shield covered a missed day or a missed week.
   final ShieldUsageReason reason;
 
-  const ShieldUsageRecord({
-    required this.coveredDate,
-    required this.reason,
-  });
+  const ShieldUsageRecord({required this.coveredDate, required this.reason});
 
   @override
   bool operator ==(Object other) {
@@ -179,8 +199,11 @@ final class StreakSnapshot {
   /// Distinct active check-in days in `todayLocalDate`'s ISO week (`0..7`).
   final int weeklyProgressCount;
 
-  /// Target days per week (`habit.targetDaysPerWeek`).
+  /// Configured target days per week (`habit.targetDaysPerWeek`).
   final int weeklyTarget;
+
+  /// Target for the current week after paused calendar days are removed.
+  final int effectiveWeeklyTarget;
 
   /// Current available shield balance (`0..3`).
   final int shieldsRemaining;
@@ -197,6 +220,7 @@ final class StreakSnapshot {
     required this.isCompletedToday,
     required this.weeklyProgressCount,
     required this.weeklyTarget,
+    required this.effectiveWeeklyTarget,
     required this.shieldsRemaining,
     required this.streakStatus,
     required this.totalCheckIns,
@@ -211,6 +235,7 @@ final class StreakSnapshot {
             other.isCompletedToday == isCompletedToday &&
             other.weeklyProgressCount == weeklyProgressCount &&
             other.weeklyTarget == weeklyTarget &&
+            other.effectiveWeeklyTarget == effectiveWeeklyTarget &&
             other.shieldsRemaining == shieldsRemaining &&
             other.streakStatus == streakStatus &&
             other.totalCheckIns == totalCheckIns);
@@ -223,6 +248,7 @@ final class StreakSnapshot {
     isCompletedToday,
     weeklyProgressCount,
     weeklyTarget,
+    effectiveWeeklyTarget,
     shieldsRemaining,
     streakStatus,
     totalCheckIns,
@@ -233,7 +259,8 @@ final class StreakSnapshot {
       'StreakSnapshot(currentStreak: $currentStreak, '
       'longestStreak: $longestStreak, isCompletedToday: $isCompletedToday, '
       'weeklyProgressCount: $weeklyProgressCount, weeklyTarget: $weeklyTarget, '
-      'shieldsRemaining: $shieldsRemaining, streakStatus: $streakStatus, '
+      'effectiveWeeklyTarget: $effectiveWeeklyTarget, shieldsRemaining: $shieldsRemaining, '
+      'streakStatus: $streakStatus, '
       'totalCheckIns: $totalCheckIns)';
 }
 

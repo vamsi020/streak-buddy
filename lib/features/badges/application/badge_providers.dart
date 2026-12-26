@@ -11,10 +11,7 @@ final class BadgeWithStatus {
   final BadgeDefinition definition;
   final BadgeUnlock? unlock;
 
-  const BadgeWithStatus({
-    required this.definition,
-    required this.unlock,
-  });
+  const BadgeWithStatus({required this.definition, required this.unlock});
 
   /// Whether the user has unlocked this milestone badge.
   bool get isUnlocked => unlock != null;

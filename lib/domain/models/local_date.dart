@@ -21,9 +21,7 @@ final class LocalDate implements Comparable<LocalDate> {
   /// Gregorian calendar date or [year] is outside `1..9999`.
   LocalDate(this.year, this.month, this.day) {
     if (!isValidDate(year, month, day)) {
-      throw ArgumentError(
-        'Invalid calendar date: $year-$month-$day',
-      );
+      throw ArgumentError('Invalid calendar date: $year-$month-$day');
     }
   }
 
@@ -39,10 +37,7 @@ final class LocalDate implements Comparable<LocalDate> {
   factory LocalDate.parse(String isoDate) {
     final match = _isoDatePattern.firstMatch(isoDate);
     if (match == null) {
-      throw FormatException(
-        'Expected strict YYYY-MM-DD format',
-        isoDate,
-      );
+      throw FormatException('Expected strict YYYY-MM-DD format', isoDate);
     }
 
     final year = int.parse(match.group(1)!);
@@ -50,10 +45,7 @@ final class LocalDate implements Comparable<LocalDate> {
     final day = int.parse(match.group(3)!);
 
     if (!isValidDate(year, month, day)) {
-      throw FormatException(
-        'Invalid calendar date',
-        isoDate,
-      );
+      throw FormatException('Invalid calendar date', isoDate);
     }
 
     return LocalDate(year, month, day);

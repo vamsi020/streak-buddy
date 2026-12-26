@@ -9,6 +9,9 @@ class SyncOutbox extends Table {
 
   TextColumn get id => text()();
 
+  /// Local entity family: `habit`, `habit_pause_period`, `check_in`,
+  /// `shield_usage`, or `badge_unlock`; this is intentionally text so Slice 2
+  /// can add entity contracts without a SQL enum.
   TextColumn get entityType => text().named('entity_type')();
 
   TextColumn get entityId => text().named('entity_id')();
@@ -19,8 +22,7 @@ class SyncOutbox extends Table {
 
   TextColumn get createdAt => text().named('created_at')();
 
-  IntColumn get attempts =>
-      integer().withDefault(const Constant(0))();
+  IntColumn get attempts => integer().withDefault(const Constant(0))();
 
   TextColumn get lastError => text().named('last_error').nullable()();
 

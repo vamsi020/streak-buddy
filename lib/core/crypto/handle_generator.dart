@@ -57,7 +57,9 @@ String base64UrlNoPadEncode(List<int> bytes) {
 /// invalid base64url characters.
 Uint8List base64UrlNoPadDecode(String value) {
   if (value.isEmpty || value.contains('=')) {
-    throw const FormatException('Expected non-empty unpadded base64url string.');
+    throw const FormatException(
+      'Expected non-empty unpadded base64url string.',
+    );
   }
   return base64Url.decode(base64Url.normalize(value));
 }

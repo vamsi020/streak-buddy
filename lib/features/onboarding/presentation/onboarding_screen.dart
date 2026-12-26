@@ -22,6 +22,13 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   bool _disclosureAccepted = false;
   bool _isSubmitting = false;
+  final FocusNode _retryFocusNode = FocusNode();
+
+  @override
+  void dispose() {
+    _retryFocusNode.dispose();
+    super.dispose();
+  }
 
   Future<void> _handleStartTracking() async {
     if (!_disclosureAccepted || _isSubmitting) return;
@@ -34,6 +41,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     if (currentState.hasError ||
         !(currentState.asData?.value.isDisclosureAcknowledged ?? false)) {
       setState(() => _isSubmitting = false);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _retryFocusNode.requestFocus();
+      });
     }
   }
 
@@ -156,9 +166,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                             ),
                             SizedBox(height: spacing.md),
                             Semantics(
-                              hint: canSubmit
-                                  ? null
-                                  : 'Confirm the device-loss notice above to continue',
+                              hint: canSubmit ? null : 'Confirm the device-loss notice above to continue',
                               child: FilledButton(
                                 onPressed: canSubmit
                                     ? _handleStartTracking
@@ -233,6 +241,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         onRetry: () {
           ref.read(identityControllerProvider.notifier).retry();
         },
+        retryFocusNode: _retryFocusNode,
       ),
       data: (identity) => SbSurfaceCard(
         padding: EdgeInsets.all(spacing.lg),
@@ -260,10 +269,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     style: textTheme.labelMedium,
                   ),
                   SizedBox(height: spacing.xs),
-                  Text(
-                    identity.displayHandle,
-                    style: textTheme.titleLarge,
-                  ),
+                  Text(identity.displayHandle, style: textTheme.titleLarge),
                 ],
               ),
             ),

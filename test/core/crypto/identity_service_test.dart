@@ -31,423 +31,395 @@ void main() {
         today: LocalDate(2026, 12, 26),
         nowUtc: DateTime.utc(2026, 12, 26, 10, 30, 0),
       );
-      service = IdentityService(
-        database: db,
-        keyStore: keyStore,
-        clock: clock,
-      );
+      service = IdentityService(database: db, keyStore: keyStore, clock: clock);
     });
 
     tearDown(() async {
       await db.close();
     });
 
-    test(
-      'fresh install generates Ed25519 keypair, persists seed and profile with exact formats',
-      () async {
-        final identity = await service.ensureIdentity();
+    test('fresh install generates Ed25519 keypair, persists seed and profile with exact formats', () async {
+      final identity = await service.ensureIdentity();
 
-        // Seed stored in SecureKeyStore as unpadded base64url (32 bytes -> 43 chars).
-        final storedSeed = keyStore.storedSeed;
-        expect(storedSeed, isNotNull);
-        expect(storedSeed!.length, 43);
-        expect(storedSeed.contains('='), isFalse);
-        expect(base64UrlNoPadDecode(storedSeed).length, 32);
+      // Seed stored in SecureKeyStore as unpadded base64url (32 bytes -> 43 chars).
+      final storedSeed = keyStore.storedSeed;
+      expect(storedSeed, isNotNull);
+      expect(storedSeed!.length, 43);
+      expect(storedSeed.contains('='), isFalse);
+      expect(base64UrlNoPadDecode(storedSeed).length, 32);
 
-        // Public identifier format invariants per ADR 002 & Spec 001.
-        expect(
-          identity.anonymousId,
-          matches(RegExp(r'^anon_[0-9a-f]{16}$')),
-        );
-        expect(identity.anonymousId.length, 21);
+      // Public identifier format invariants per ADR 002 & Spec 001.
+      expect(identity.anonymousId, matches(RegExp(r'^anon_[0-9a-f]{16}$')));
+      expect(identity.anonymousId.length, 21);
 
-        expect(identity.publicKeyB64.length, 43);
-        expect(identity.publicKeyB64.contains('='), isFalse);
-        expect(base64UrlNoPadDecode(identity.publicKeyB64).length, 32);
+      expect(identity.publicKeyB64.length, 43);
+      expect(identity.publicKeyB64.contains('='), isFalse);
+      expect(base64UrlNoPadDecode(identity.publicKeyB64).length, 32);
 
-        expect(
-          identity.publicKeyFingerprint,
-          matches(RegExp(r'^[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$')),
-        );
-        expect(identity.publicKeyFingerprint.length, 19);
+      expect(
+        identity.publicKeyFingerprint,
+        matches(RegExp(r'^[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$')),
+      );
+      expect(identity.publicKeyFingerprint.length, 19);
 
-        expect(
-          identity.displayHandle,
-          matches(RegExp(r'^[A-Z][a-z]+-[A-Z][a-z]+-[0-9A-F]{4}$')),
-        );
-        final handleParts = identity.displayHandle.split('-');
-        expect(IdentityHandleGenerator.adjectives, contains(handleParts[0]));
-        expect(IdentityHandleGenerator.nouns, contains(handleParts[1]));
+      expect(
+        identity.displayHandle,
+        matches(RegExp(r'^[A-Z][a-z]+-[A-Z][a-z]+-[0-9A-F]{4}$')),
+      );
+      final handleParts = identity.displayHandle.split('-');
+      expect(IdentityHandleGenerator.adjectives, contains(handleParts[0]));
+      expect(IdentityHandleGenerator.nouns, contains(handleParts[1]));
 
-        expect(identity.disclosureAcknowledgedAt, isNull);
-        expect(identity.isDisclosureAcknowledged, isFalse);
-        expect(identity.createdAt, DateTime.utc(2026, 12, 26, 10, 30, 0));
-        expect(identity.updatedAt, DateTime.utc(2026, 12, 26, 10, 30, 0));
+      expect(identity.disclosureAcknowledgedAt, isNull);
+      expect(identity.isDisclosureAcknowledged, isFalse);
+      expect(identity.createdAt, DateTime.utc(2026, 12, 26, 10, 30, 0));
+      expect(identity.updatedAt, DateTime.utc(2026, 12, 26, 10, 30, 0));
 
-        // Verify singleton row in SQLite identity_profile table.
-        final rows = await db.select(db.identityProfiles).get();
-        expect(rows, hasLength(1));
-        final row = rows.single;
-        expect(row.id, 'local');
-        expect(row.anonymousId, identity.anonymousId);
-        expect(row.publicKeyB64, identity.publicKeyB64);
-        expect(row.publicKeyFingerprint, identity.publicKeyFingerprint);
-        expect(row.displayHandle, identity.displayHandle);
-        expect(row.disclosureAcknowledgedAt, isNull);
-      },
-    );
+      // Verify singleton row in SQLite identity_profile table.
+      final rows = await db.select(db.identityProfiles).get();
+      expect(rows, hasLength(1));
+      final row = rows.single;
+      expect(row.id, 'local');
+      expect(row.anonymousId, identity.anonymousId);
+      expect(row.publicKeyB64, identity.publicKeyB64);
+      expect(row.publicKeyFingerprint, identity.publicKeyFingerprint);
+      expect(row.displayHandle, identity.displayHandle);
+      expect(row.disclosureAcknowledgedAt, isNull);
+    });
 
-    test(
-      'subsequent ensureIdentity reloads existing keypair deterministically without regenerating',
-      () async {
-        final first = await service.ensureIdentity();
-        final firstSeed = keyStore.storedSeed;
+    test('subsequent ensureIdentity reloads existing keypair deterministically without regenerating', () async {
+      final first = await service.ensureIdentity();
+      final firstSeed = keyStore.storedSeed;
 
-        clock.setNowUtc(DateTime.utc(2026, 12, 27, 8, 0, 0));
-        final second = await service.ensureIdentity();
+      clock.setNowUtc(DateTime.utc(2026, 12, 27, 8, 0, 0));
+      final second = await service.ensureIdentity();
 
-        expect(keyStore.storedSeed, firstSeed);
-        expect(second, first);
-      },
-    );
+      expect(keyStore.storedSeed, firstSeed);
+      expect(second, first);
+    });
 
-    test(
-      'reconciles missing identity_profile row from existing secure-storage seed without regenerating key',
-      () async {
-        final first = await service.ensureIdentity();
-        final originalSeed = keyStore.storedSeed;
+    test('reconciles missing identity_profile row from existing secure-storage seed without regenerating key', () async {
+      final first = await service.ensureIdentity();
+      final originalSeed = keyStore.storedSeed;
 
-        // Simulate DB wipe/reset while secure storage still holds the key.
-        await db.delete(db.identityProfiles).go();
-        expect(await db.select(db.identityProfiles).get(), isEmpty);
+      // Simulate DB wipe/reset while secure storage still holds the key.
+      await db.delete(db.identityProfiles).go();
+      expect(await db.select(db.identityProfiles).get(), isEmpty);
 
-        clock.setNowUtc(DateTime.utc(2026, 12, 27, 9, 0, 0));
-        final reconciled = await service.ensureIdentity();
+      clock.setNowUtc(DateTime.utc(2026, 12, 27, 9, 0, 0));
+      final reconciled = await service.ensureIdentity();
 
-        expect(keyStore.storedSeed, originalSeed);
-        expect(reconciled.anonymousId, first.anonymousId);
-        expect(reconciled.publicKeyB64, first.publicKeyB64);
-        expect(reconciled.publicKeyFingerprint, first.publicKeyFingerprint);
-        expect(reconciled.displayHandle, first.displayHandle);
-        expect(reconciled.disclosureAcknowledgedAt, isNull);
-      },
-    );
+      expect(keyStore.storedSeed, originalSeed);
+      expect(reconciled.anonymousId, first.anonymousId);
+      expect(reconciled.publicKeyB64, first.publicKeyB64);
+      expect(reconciled.publicKeyFingerprint, first.publicKeyFingerprint);
+      expect(reconciled.displayHandle, first.displayHandle);
+      expect(reconciled.disclosureAcknowledgedAt, isNull);
+    });
 
-    test(
-      'reconciles mismatched identity_profile row when public key changes and resets disclosure',
-      () async {
-        final initial = await service.acknowledgeDeviceLossDisclosure();
-        expect(initial.isDisclosureAcknowledged, isTrue);
+    test('reconciles mismatched identity_profile row when public key changes and resets disclosure', () async {
+      final initial = await service.acknowledgeDeviceLossDisclosure();
+      expect(initial.isDisclosureAcknowledged, isTrue);
 
-        // Replace seed in secure storage with a different valid 32-byte seed.
-        final newKeyPair = await Ed25519().newKeyPair();
-        final newSeedB64 = base64UrlNoPadEncode(
-          await newKeyPair.extractPrivateKeyBytes(),
-        );
-        await keyStore.writeSeed(newSeedB64);
+      // Replace seed in secure storage with a different valid 32-byte seed.
+      final newKeyPair = await Ed25519().newKeyPair();
+      final newSeedB64 = base64UrlNoPadEncode(
+        await newKeyPair.extractPrivateKeyBytes(),
+      );
+      await keyStore.writeSeed(newSeedB64);
 
-        clock.setNowUtc(DateTime.utc(2026, 12, 28, 12, 0, 0));
-        final reconciled = await service.ensureIdentity();
+      clock.setNowUtc(DateTime.utc(2026, 12, 28, 12, 0, 0));
+      final reconciled = await service.ensureIdentity();
 
-        expect(keyStore.storedSeed, newSeedB64);
-        expect(reconciled.publicKeyB64, isNot(initial.publicKeyB64));
-        expect(reconciled.anonymousId, isNot(initial.anonymousId));
-        expect(reconciled.disclosureAcknowledgedAt, isNull);
-        expect(reconciled.isDisclosureAcknowledged, isFalse);
-      },
-    );
+      expect(keyStore.storedSeed, newSeedB64);
+      expect(reconciled.publicKeyB64, isNot(initial.publicKeyB64));
+      expect(reconciled.anonymousId, isNot(initial.anonymousId));
+      expect(reconciled.disclosureAcknowledgedAt, isNull);
+      expect(reconciled.isDisclosureAcknowledged, isFalse);
+    });
 
-    test(
-      'reconciles drifted metadata for the same public key while preserving disclosure acknowledgment',
-      () async {
-        final initial = await service.acknowledgeDeviceLossDisclosure();
-        final acknowledgedAt = initial.disclosureAcknowledgedAt;
+    test('reconciles drifted metadata for the same public key while preserving disclosure acknowledgment', () async {
+      final initial = await service.acknowledgeDeviceLossDisclosure();
+      final acknowledgedAt = initial.disclosureAcknowledgedAt;
 
-        // Corrupt display_handle in DB while keeping public_key_b64 intact.
-        await (db.update(db.identityProfiles)
-              ..where((t) => t.id.equals('local')))
-            .write(
-              const IdentityProfilesCompanion(
-                displayHandle: Value('Stale-Handle-0000'),
-              ),
-            );
+      // Corrupt display_handle in DB while keeping public_key_b64 intact.
+      await (db.update(
+        db.identityProfiles,
+      )..where((t) => t.id.equals('local'))).write(
+        const IdentityProfilesCompanion(
+          displayHandle: Value('Stale-Handle-0000'),
+        ),
+      );
 
-        clock.setNowUtc(DateTime.utc(2026, 12, 28, 14, 0, 0));
-        final reconciled = await service.ensureIdentity();
+      clock.setNowUtc(DateTime.utc(2026, 12, 28, 14, 0, 0));
+      final reconciled = await service.ensureIdentity();
 
-        expect(reconciled.displayHandle, initial.displayHandle);
-        expect(reconciled.publicKeyB64, initial.publicKeyB64);
-        expect(reconciled.disclosureAcknowledgedAt, acknowledgedAt);
-        expect(reconciled.isDisclosureAcknowledged, isTrue);
-      },
-    );
+      expect(reconciled.displayHandle, initial.displayHandle);
+      expect(reconciled.publicKeyB64, initial.publicKeyB64);
+      expect(reconciled.disclosureAcknowledgedAt, acknowledgedAt);
+      expect(reconciled.isDisclosureAcknowledged, isTrue);
+    });
 
-    test(
-      'acknowledgeDeviceLossDisclosure persists UTC timestamp and updates state',
-      () async {
-        await service.ensureIdentity();
+    test('acknowledgeDeviceLossDisclosure persists UTC timestamp and updates state', () async {
+      await service.ensureIdentity();
 
-        final ackTime = DateTime.utc(2026, 12, 26, 11, 45, 12);
-        clock.setNowUtc(ackTime);
+      final ackTime = DateTime.utc(2026, 12, 26, 11, 45, 12);
+      clock.setNowUtc(ackTime);
 
-        final acknowledged = await service.acknowledgeDeviceLossDisclosure();
+      final acknowledged = await service.acknowledgeDeviceLossDisclosure();
 
-        expect(acknowledged.isDisclosureAcknowledged, isTrue);
-        expect(acknowledged.disclosureAcknowledgedAt, ackTime);
-        expect(acknowledged.updatedAt, ackTime);
+      expect(acknowledged.isDisclosureAcknowledged, isTrue);
+      expect(acknowledged.disclosureAcknowledgedAt, ackTime);
+      expect(acknowledged.updatedAt, ackTime);
 
-        final row = await (db.select(db.identityProfiles)
-              ..where((t) => t.id.equals('local')))
-            .getSingle();
-        expect(row.disclosureAcknowledgedAt, ackTime.toIso8601String());
-        expect(row.updatedAt, ackTime.toIso8601String());
-      },
-    );
+      final row = await (db.select(
+        db.identityProfiles,
+      )..where((t) => t.id.equals('local'))).getSingle();
+      expect(row.disclosureAcknowledgedAt, ackTime.toIso8601String());
+      expect(row.updatedAt, ackTime.toIso8601String());
+    });
 
-    test(
-      'canonicalizeJson recursively sorts nested map keys while preserving list order',
-      () {
-        final payload = <String, Object?>{
-          'z': 1,
-          'a': <String, Object?>{
-            'd': true,
-            'b': <Object?>[
-              <String, Object?>{'y': 2, 'x': 1},
-              'second',
-              null,
-            ],
-            'c': 'hello',
-          },
-          'm': 'middle',
-        };
-
-        final canonical = canonicalizeJson(payload);
-        expect(
-          canonical,
-          '{"a":{"b":[{"x":1,"y":2},"second",null],"c":"hello","d":true},"m":"middle","z":1}',
-        );
-      },
-    );
-
-    test(
-      'signCanonicalPayload and verifyCanonicalPayload round-trip and reject tampering',
-      () async {
-        final identity = await service.ensureIdentity();
-
-        final payload = <String, Object?>{
-          'nonce': 'challenge-12345',
-          'anonymous_id': identity.anonymousId,
-          'meta': <String, Object?>{
-            'version': 1,
-            'client': 'flutter',
-          },
-          'items': <Object?>[
-            <String, Object?>{'b': 2, 'a': 1},
+    test('canonicalizeJson recursively sorts nested map keys while preserving list order', () {
+      final payload = <String, Object?>{
+        'z': 1,
+        'a': <String, Object?>{
+          'd': true,
+          'b': <Object?>[
+            <String, Object?>{'y': 2, 'x': 1},
+            'second',
+            null,
           ],
-        };
+          'c': 'hello',
+        },
+        'm': 'middle',
+      };
 
-        final signed = await service.signCanonicalPayload(payload);
-
-        expect(signed.publicKeyB64, identity.publicKeyB64);
-        expect(signed.signatureB64.contains('='), isFalse);
-        expect(base64UrlNoPadDecode(signed.signatureB64).length, 64);
-        expect(
-          signed.payloadUtf8,
-          '{"anonymous_id":"${identity.anonymousId}",'
-          '"items":[{"a":1,"b":2}],'
-          '"meta":{"client":"flutter","version":1},'
-          '"nonce":"challenge-12345"}',
-        );
-
-        // Valid signature verifies true.
-        expect(await service.verifyCanonicalPayload(signed), isTrue);
-
-        // Tampered payload verifies false.
-        final tamperedPayload = SignedPayload(
-          publicKeyB64: signed.publicKeyB64,
-          signatureB64: signed.signatureB64,
-          payloadUtf8: signed.payloadUtf8.replaceFirst('challenge-12345', 'challenge-12346'),
-        );
-        expect(await service.verifyCanonicalPayload(tamperedPayload), isFalse);
-
-        // Tampered signature verifies false.
-        final sigBytes = base64UrlNoPadDecode(signed.signatureB64);
-        sigBytes[0] ^= 0x01;
-        final tamperedSig = SignedPayload(
-          publicKeyB64: signed.publicKeyB64,
-          signatureB64: base64UrlNoPadEncode(sigBytes),
-          payloadUtf8: signed.payloadUtf8,
-        );
-        expect(await service.verifyCanonicalPayload(tamperedSig), isFalse);
-
-        // Valid unpadded public key from a second Ed25519 keypair is rejected
-        // by Ed25519 signature verification itself (not base64 validation).
-        final otherKeyPair = await Ed25519().newKeyPair();
-        final otherPublicKey = await otherKeyPair.extractPublicKey();
-        final otherPublicKeyB64 = base64UrlNoPadEncode(otherPublicKey.bytes);
-        expect(otherPublicKeyB64.contains('='), isFalse);
-        expect(
-          await service.verifyCanonicalPayload(
-            SignedPayload(
-              publicKeyB64: otherPublicKeyB64,
-              signatureB64: signed.signatureB64,
-              payloadUtf8: signed.payloadUtf8,
-            ),
-          ),
-          isFalse,
-        );
-
-        // Malformed / invalid base64 / padded / wrong length never throws, returns false.
-        expect(
-          await service.verifyCanonicalPayload(
-            SignedPayload(
-              publicKeyB64: 'not-valid-base64!!!',
-              signatureB64: signed.signatureB64,
-              payloadUtf8: signed.payloadUtf8,
-            ),
-          ),
-          isFalse,
-        );
-        expect(
-          await service.verifyCanonicalPayload(
-            SignedPayload(
-              publicKeyB64: base64Url.encode(List<int>.filled(32, 1)),
-              signatureB64: signed.signatureB64,
-              payloadUtf8: signed.payloadUtf8,
-            ),
-          ),
-          isFalse,
-        );
-        expect(
-          await service.verifyCanonicalPayload(
-            SignedPayload(
-              publicKeyB64: base64UrlNoPadEncode(List<int>.filled(16, 1)),
-              signatureB64: signed.signatureB64,
-              payloadUtf8: signed.payloadUtf8,
-            ),
-          ),
-          isFalse,
-        );
-      },
-    );
+      final canonical = canonicalizeJson(payload);
+      expect(
+        canonical,
+        '{"a":{"b":[{"x":1,"y":2},"second",null],"c":"hello","d":true},"m":"middle","z":1}',
+      );
+    });
 
     test(
-      'throws IdentityStorageException on secure storage read/write failure or corrupted seed',
+      'signCanonicalPayload creates the persisted identity on first use',
       () async {
-        keyStore.failOnRead = true;
-        await expectLater(
-          service.ensureIdentity(),
-          throwsA(isA<IdentityStorageException>()),
-        );
-
-        keyStore.failOnRead = false;
-        keyStore.failOnWrite = true;
-        await expectLater(
-          service.ensureIdentity(),
-          throwsA(isA<IdentityStorageException>()),
-        );
-
-        // Corrupted seed in storage.
-        keyStore.failOnWrite = false;
-        await keyStore.writeSeed('short');
-        await expectLater(
-          service.ensureIdentity(),
-          throwsA(isA<IdentityStorageException>()),
-        );
-      },
-    );
-
-    test(
-      'IdentityStorageException.toString() never leaks malformed stored seed material',
-      () async {
-        const malformedSeed = 'secretSeedMaterial_12345678901234567890123!';
-        await keyStore.writeSeed(malformedSeed);
-
-        await expectLater(
-          service.ensureIdentity(),
-          throwsA(
-            isA<IdentityStorageException>().having(
-              (e) => e.toString(),
-              'toString()',
-              isNot(contains(malformedSeed)),
-            ),
-          ),
-        );
-      },
-    );
-
-    test(
-      'empty string seed in secure storage throws IdentityStorageException without regenerating',
-      () async {
-        await keyStore.writeSeed('');
-
-        await expectLater(
-          service.ensureIdentity(),
-          throwsA(isA<IdentityStorageException>()),
-        );
-        expect(keyStore.storedSeed, '');
-      },
-    );
-
-    test(
-      'coalesces concurrent ensureIdentity calls on fresh install without key overwrite or DB conflict',
-      () async {
-        final results = await Future.wait<AnonymousIdentity>([
-          service.ensureIdentity(),
-          service.ensureIdentity(),
-        ]);
-
-        expect(results[0], results[1]);
-        expect(keyStore.storedSeed, isNotNull);
-
-        final rows = await db.select(db.identityProfiles).get();
-        expect(rows, hasLength(1));
-        expect(rows.single.anonymousId, results[0].anonymousId);
-        expect(rows.single.publicKeyB64, results[0].publicKeyB64);
-      },
-    );
-
-    test(
-      'fixed-seed golden vector matches independently computed SHA-256 bytes 0..7 and 8..11',
-      () async {
-        final fixedSeed = List<int>.generate(32, (i) => i);
-        await keyStore.writeSeed(base64UrlNoPadEncode(fixedSeed));
-
+        expect(keyStore.storedSeed, isNull);
+        final signed = await service.signCanonicalPayload(const {
+          'action': 'claim',
+        });
         final identity = await service.ensureIdentity();
-
-        // Independently derive public key and SHA-256 digest.
-        final keyPair = await Ed25519().newKeyPairFromSeed(fixedSeed);
-        final publicKeyBytes = (await keyPair.extractPublicKey()).bytes;
-        final digest = (await Sha256().hash(publicKeyBytes)).bytes;
-
-        String hexOf(List<int> bytes, {required bool upper}) {
-          final raw = bytes
-              .map((b) => b.toRadixString(16).padLeft(2, '0'))
-              .join();
-          return upper ? raw.toUpperCase() : raw;
-        }
-
-        final lowerBytes0To7 = hexOf(digest.sublist(0, 8), upper: false);
-        final upperBytes0To7 = lowerBytes0To7.toUpperCase();
-        final expectedAnonymousId = 'anon_$lowerBytes0To7';
-        final expectedFingerprint =
-            '${upperBytes0To7.substring(0, 4)}-'
-            '${upperBytes0To7.substring(4, 8)}-'
-            '${upperBytes0To7.substring(8, 12)}-'
-            '${upperBytes0To7.substring(12, 16)}';
-        final expectedAdjective =
-            IdentityHandleGenerator.adjectives[digest[8] % 64];
-        final expectedNoun = IdentityHandleGenerator.nouns[digest[9] % 64];
-        final expectedSuffix = hexOf(digest.sublist(10, 12), upper: true);
-        final expectedDisplayHandle =
-            '$expectedAdjective-$expectedNoun-$expectedSuffix';
-
-        expect(identity.publicKeyB64, base64UrlNoPadEncode(publicKeyBytes));
-        expect(identity.anonymousId, expectedAnonymousId);
-        expect(identity.publicKeyFingerprint, expectedFingerprint);
-        expect(identity.displayHandle, expectedDisplayHandle);
+        expect(signed.publicKeyB64, identity.publicKeyB64);
+        expect(keyStore.storedSeed, isNotNull);
+        expect(
+          (await db.select(db.identityProfiles).get()).single.publicKeyB64,
+          identity.publicKeyB64,
+        );
+        expect(await service.verifyCanonicalPayload(signed), isTrue);
       },
     );
+
+    test('signCanonicalPayload and verifyCanonicalPayload round-trip and reject tampering', () async {
+      final identity = await service.ensureIdentity();
+
+      final payload = <String, Object?>{
+        'nonce': 'challenge-12345',
+        'anonymous_id': identity.anonymousId,
+        'meta': <String, Object?>{'version': 1, 'client': 'flutter'},
+        'items': <Object?>[
+          <String, Object?>{'b': 2, 'a': 1},
+        ],
+      };
+
+      final signed = await service.signCanonicalPayload(payload);
+
+      expect(signed.publicKeyB64, identity.publicKeyB64);
+      expect(signed.signatureB64.contains('='), isFalse);
+      expect(base64UrlNoPadDecode(signed.signatureB64).length, 64);
+      expect(
+        signed.payloadUtf8,
+        '{"anonymous_id":"${identity.anonymousId}",'
+        '"items":[{"a":1,"b":2}],'
+        '"meta":{"client":"flutter","version":1},'
+        '"nonce":"challenge-12345"}',
+      );
+
+      // Valid signature verifies true.
+      expect(await service.verifyCanonicalPayload(signed), isTrue);
+
+      // Tampered payload verifies false.
+      final tamperedPayload = SignedPayload(
+        publicKeyB64: signed.publicKeyB64,
+        signatureB64: signed.signatureB64,
+        payloadUtf8: signed.payloadUtf8.replaceFirst(
+          'challenge-12345',
+          'challenge-12346',
+        ),
+      );
+      expect(await service.verifyCanonicalPayload(tamperedPayload), isFalse);
+
+      // Tampered signature verifies false.
+      final sigBytes = base64UrlNoPadDecode(signed.signatureB64);
+      sigBytes[0] ^= 0x01;
+      final tamperedSig = SignedPayload(
+        publicKeyB64: signed.publicKeyB64,
+        signatureB64: base64UrlNoPadEncode(sigBytes),
+        payloadUtf8: signed.payloadUtf8,
+      );
+      expect(await service.verifyCanonicalPayload(tamperedSig), isFalse);
+
+      // Valid unpadded public key from a second Ed25519 keypair is rejected
+      // by Ed25519 signature verification itself (not base64 validation).
+      final otherKeyPair = await Ed25519().newKeyPair();
+      final otherPublicKey = await otherKeyPair.extractPublicKey();
+      final otherPublicKeyB64 = base64UrlNoPadEncode(otherPublicKey.bytes);
+      expect(otherPublicKeyB64.contains('='), isFalse);
+      expect(
+        await service.verifyCanonicalPayload(
+          SignedPayload(
+            publicKeyB64: otherPublicKeyB64,
+            signatureB64: signed.signatureB64,
+            payloadUtf8: signed.payloadUtf8,
+          ),
+        ),
+        isFalse,
+      );
+
+      // Malformed / invalid base64 / padded / wrong length never throws, returns false.
+      expect(
+        await service.verifyCanonicalPayload(
+          SignedPayload(
+            publicKeyB64: 'not-valid-base64!!!',
+            signatureB64: signed.signatureB64,
+            payloadUtf8: signed.payloadUtf8,
+          ),
+        ),
+        isFalse,
+      );
+      expect(
+        await service.verifyCanonicalPayload(
+          SignedPayload(
+            publicKeyB64: base64Url.encode(List<int>.filled(32, 1)),
+            signatureB64: signed.signatureB64,
+            payloadUtf8: signed.payloadUtf8,
+          ),
+        ),
+        isFalse,
+      );
+      expect(
+        await service.verifyCanonicalPayload(
+          SignedPayload(
+            publicKeyB64: base64UrlNoPadEncode(List<int>.filled(16, 1)),
+            signatureB64: signed.signatureB64,
+            payloadUtf8: signed.payloadUtf8,
+          ),
+        ),
+        isFalse,
+      );
+    });
+
+    test('throws IdentityStorageException on secure storage read/write failure or corrupted seed', () async {
+      keyStore.failOnRead = true;
+      await expectLater(
+        service.ensureIdentity(),
+        throwsA(isA<IdentityStorageException>()),
+      );
+
+      keyStore.failOnRead = false;
+      keyStore.failOnWrite = true;
+      await expectLater(
+        service.ensureIdentity(),
+        throwsA(isA<IdentityStorageException>()),
+      );
+
+      // Corrupted seed in storage.
+      keyStore.failOnWrite = false;
+      await keyStore.writeSeed('short');
+      await expectLater(
+        service.ensureIdentity(),
+        throwsA(isA<IdentityStorageException>()),
+      );
+    });
+
+    test('IdentityStorageException.toString() never leaks malformed stored seed material', () async {
+      const malformedSeed = 'secretSeedMaterial_12345678901234567890123!';
+      await keyStore.writeSeed(malformedSeed);
+
+      await expectLater(
+        service.ensureIdentity(),
+        throwsA(
+          isA<IdentityStorageException>().having(
+            (e) => e.toString(),
+            'toString()',
+            isNot(contains(malformedSeed)),
+          ),
+        ),
+      );
+    });
+
+    test('empty string seed in secure storage throws IdentityStorageException without regenerating', () async {
+      await keyStore.writeSeed('');
+
+      await expectLater(
+        service.ensureIdentity(),
+        throwsA(isA<IdentityStorageException>()),
+      );
+      expect(keyStore.storedSeed, '');
+    });
+
+    test('coalesces concurrent ensureIdentity calls on fresh install without key overwrite or DB conflict', () async {
+      final results = await Future.wait<AnonymousIdentity>([
+        service.ensureIdentity(),
+        service.ensureIdentity(),
+      ]);
+
+      expect(results[0], results[1]);
+      expect(keyStore.storedSeed, isNotNull);
+
+      final rows = await db.select(db.identityProfiles).get();
+      expect(rows, hasLength(1));
+      expect(rows.single.anonymousId, results[0].anonymousId);
+      expect(rows.single.publicKeyB64, results[0].publicKeyB64);
+    });
+
+    test('fixed-seed golden vector matches independently computed SHA-256 bytes 0..7 and 8..11', () async {
+      final fixedSeed = List<int>.generate(32, (i) => i);
+      await keyStore.writeSeed(base64UrlNoPadEncode(fixedSeed));
+
+      final identity = await service.ensureIdentity();
+
+      // Independently derive public key and SHA-256 digest.
+      final keyPair = await Ed25519().newKeyPairFromSeed(fixedSeed);
+      final publicKeyBytes = (await keyPair.extractPublicKey()).bytes;
+      final digest = (await Sha256().hash(publicKeyBytes)).bytes;
+
+      String hexOf(List<int> bytes, {required bool upper}) {
+        final raw = bytes
+            .map((b) => b.toRadixString(16).padLeft(2, '0'))
+            .join();
+        return upper ? raw.toUpperCase() : raw;
+      }
+
+      final lowerBytes0To7 = hexOf(digest.sublist(0, 8), upper: false);
+      final upperBytes0To7 = lowerBytes0To7.toUpperCase();
+      final expectedAnonymousId = 'anon_$lowerBytes0To7';
+      final expectedFingerprint =
+          '${upperBytes0To7.substring(0, 4)}-'
+          '${upperBytes0To7.substring(4, 8)}-'
+          '${upperBytes0To7.substring(8, 12)}-'
+          '${upperBytes0To7.substring(12, 16)}';
+      final expectedAdjective =
+          IdentityHandleGenerator.adjectives[digest[8] % 64];
+      final expectedNoun = IdentityHandleGenerator.nouns[digest[9] % 64];
+      final expectedSuffix = hexOf(digest.sublist(10, 12), upper: true);
+      final expectedDisplayHandle =
+          '$expectedAdjective-$expectedNoun-$expectedSuffix';
+
+      expect(identity.publicKeyB64, base64UrlNoPadEncode(publicKeyBytes));
+      expect(identity.anonymousId, expectedAnonymousId);
+      expect(identity.publicKeyFingerprint, expectedFingerprint);
+      expect(identity.displayHandle, expectedDisplayHandle);
+    });
   });
 
   group('GoRouter Disclosure Guard', () {
@@ -585,10 +557,7 @@ void main() {
         await tester.pumpAndSettle();
 
         final router = container.read(appRouterProvider);
-        expect(
-          container.read(identityControllerProvider).hasError,
-          isTrue,
-        );
+        expect(container.read(identityControllerProvider).hasError, isTrue);
         expect(
           router.routerDelegate.currentConfiguration.uri.path,
           AppRoutes.onboarding,
@@ -607,10 +576,7 @@ void main() {
         await container.read(identityControllerProvider.notifier).retry();
         await tester.pumpAndSettle();
 
-        expect(
-          container.read(identityControllerProvider).hasValue,
-          isTrue,
-        );
+        expect(container.read(identityControllerProvider).hasValue, isTrue);
         // Still on /onboarding until disclosure is acknowledged.
         expect(
           router.routerDelegate.currentConfiguration.uri.path,

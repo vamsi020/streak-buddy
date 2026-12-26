@@ -28,17 +28,17 @@ Users want to start tracking daily and weekly habits immediately without creatin
 
 ## Data model and storage contract
 
-All persistent application state lives locally in SQLite managed by Drift (`lib/core/database/app_database.dart`, `schemaVersion = 1`), except the Ed25519 private key seed which lives exclusively in platform secure storage (`flutter_secure_storage`). See ADR 001 and ADR 002.
+All persistent application state lives locally in SQLite managed by Drift (`lib/core/database/app_database.dart`, `schemaVersion = 3`), except the Ed25519 private key seed which lives exclusively in platform secure storage (`flutter_secure_storage`). See ADR 001 and ADR 002.
 
 ### Platform Secure Storage (`flutter_secure_storage`)
 - **Key**: `streak_buddy.identity.ed25519_seed_v1`
 - **Value**: 32-byte Ed25519 private key seed encoded as base64url without padding (43 ASCII chars).
 - **Platform options**:
   - iOS: `IOSOptions(accessibility: KeychainAccessibility.first_unlock_this_device)`
-  - Android: `AndroidOptions(encryptedSharedPreferences: true)`
+  - Android: `AndroidOptions(resetOnError: false)` using native Android KeyStore AES-GCM defaults
 - **Invariant**: Private key seed is NEVER written to SQLite, `shared_preferences`, analytics, or logs.
 
-### SQLite Tables (Drift `schemaVersion = 1`)
+### SQLite Tables (Drift `schemaVersion = 3`)
 
 1. **`identity_profile`** (singleton row)
    - `id TEXT PRIMARY KEY` — fixed value `'local'`
@@ -77,7 +77,14 @@ All persistent application state lives locally in SQLite managed by Drift (`lib/
    - **Constraint**: `UNIQUE(habit_id, local_date)`
    - **Index**: `idx_check_ins_habit_date ON check_ins(habit_id, local_date)`
 
-4. **`shield_usages`**
+4. **`habit_pause_periods`**
+   - `id TEXT PRIMARY KEY`, `habit_id TEXT NOT NULL REFERENCES habits(id)`
+   - `start_date TEXT NOT NULL`, `end_date TEXT NULL` — inclusive device-local `YYYY-MM-DD` pause interval; `end_date = NULL` remains open while archived
+   - `started_at TEXT NOT NULL`, `ended_at TEXT NULL`, `created_at TEXT NOT NULL` — UTC audit timestamps
+   - Archive/restore captures `clock.todayLocalDate()` directly; dates are never re-derived from instants, so timezone travel does not change them. A same-day archive/restore covers and pauses that date while check-in remains blocked.
+   - v2->v3 rebuilds the populated table and deterministically backfills dates with UTC `.toIso8601` date substrings; malformed source audit dates fail migration clearly. v1->v3 creates the v3 table directly and backfills archived habits from `archived_at` date substrings.
+
+5. **`shield_usages`**
    - `id TEXT PRIMARY KEY` — client-generated UUID v4
    - `habit_id TEXT NOT NULL REFERENCES habits(id)`
    - `covered_date TEXT NOT NULL` — `YYYY-MM-DD` (the missed calendar date for `daily`; the ISO Monday date of the missed week for `weekly`)
@@ -85,12 +92,12 @@ All persistent application state lives locally in SQLite managed by Drift (`lib/
    - `created_at TEXT NOT NULL` — UTC ISO-8601 timestamp
    - **Constraint**: `UNIQUE(habit_id, covered_date)`
 
-5. **`badge_unlocks`**
+6. **`badge_unlocks`**
    - `badge_id TEXT PRIMARY KEY` — catalog key (`first_checkin`, `streak_3`, `streak_7`, `streak_14`, `streak_30`, `streak_100`, `shield_saver`)
    - `habit_id TEXT NULL REFERENCES habits(id)`
    - `unlocked_at TEXT NOT NULL` — UTC ISO-8601 timestamp
 
-6. **`sync_outbox`**
+7. **`sync_outbox`**
    - `id TEXT PRIMARY KEY` — client-generated UUID v4
    - `entity_type TEXT NOT NULL` — `'habit'` | `'check_in'` | `'shield_usage'` | `'badge_unlock'`
    - `entity_id TEXT NOT NULL` — entity primary key
@@ -135,6 +142,7 @@ Zero imports from `package:flutter`, `package:drift`, or platform plugins.
     - `bool isCompletedToday`
     - `int weeklyProgressCount` (distinct active check-in days in `todayLocalDate`'s ISO week, `0..7`)
     - `int weeklyTarget` (`habit.targetDaysPerWeek`)
+     - `int effectiveWeeklyTarget` (current ISO-week target after inclusive pause days are removed; `0` means “Week paused”)
     - `int shieldsRemaining` (`0..3`)
     - `StreakStatus streakStatus` (`active` | `atRisk` | `protected` | `broken`)
     - `int totalCheckIns`
@@ -295,6 +303,7 @@ Design tier: handoff
 - **Key Hygiene**: Ed25519 private key seed is stored exclusively in hardware-backed OS secure storage (`flutter_secure_storage`) and never logged via `debugPrint` / `print`.
 - **Dependency Boundaries**: `lib/domain/` must have zero imports from `package:flutter`, `package:drift`, or platform plugins (verified via static analysis / test suite).
 - **Performance**: `StreakEngine.evaluate` over 365+ days of check-in history completes in `< 5 ms` on mobile/VM; Today Dashboard stream updates within 1 frame (`< 16 ms`) on local check-in tap.
+- **Backup policy**: The native SQLite database and journal files are excluded from iOS backup after the database opens; native channel absence is degraded only for tests/unsupported embedders.
 - **Data Integrity**: All multi-table mutations (entity write + `sync_outbox` + shield persistence + badge unlock) execute inside SQLite transactions.
 
 ## Approach and alternatives

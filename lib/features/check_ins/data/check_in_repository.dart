@@ -188,10 +188,7 @@ class CheckInRepository {
   ///   violated.
   /// - Writes `sync_outbox` (`entity_type: 'check_in'`, `operation: 'upsert'`)
   ///   in the same Drift transaction.
-  Future<CheckIn> checkInToday({
-    required String habitId,
-    String? note,
-  }) async {
+  Future<CheckIn> checkInToday({required String habitId, String? note}) async {
     final validatedNote = HabitValidation.validateNote(note);
     final todayLocalDate = _clock.todayLocalDate();
     final todayIso = todayLocalDate.toIsoString();
@@ -199,11 +196,11 @@ class CheckInRepository {
     return _db.transaction(() async {
       await _requireActiveHabit(habitId);
 
-      final existingRow = await (_db.select(_db.checkIns)
-            ..where(
-              (c) => c.habitId.equals(habitId) & c.localDate.equals(todayIso),
-            ))
-          .getSingleOrNull();
+      final existingRow =
+          await (_db.select(_db.checkIns)..where(
+                (c) => c.habitId.equals(habitId) & c.localDate.equals(todayIso),
+              ))
+              .getSingleOrNull();
 
       final nowUtc = _clock.nowUtc().toUtc();
       final nowIso = nowUtc.toIso8601String();
@@ -220,16 +217,18 @@ class CheckInRepository {
           deletedAt: null,
         );
 
-        await _db.into(_db.checkIns).insert(
-          CheckInsCompanion.insert(
-            id: checkIn.id,
-            habitId: checkIn.habitId,
-            localDate: todayIso,
-            note: Value(checkIn.note),
-            createdAt: nowIso,
-            updatedAt: nowIso,
-          ),
-        );
+        await _db
+            .into(_db.checkIns)
+            .insert(
+              CheckInsCompanion.insert(
+                id: checkIn.id,
+                habitId: checkIn.habitId,
+                localDate: todayIso,
+                note: Value(checkIn.note),
+                createdAt: nowIso,
+                updatedAt: nowIso,
+              ),
+            );
 
         await _insertOutbox(
           entityId: checkIn.id,
@@ -306,14 +305,14 @@ class CheckInRepository {
     final todayIso = _clock.todayLocalDate().toIsoString();
 
     await _db.transaction(() async {
-      final existingRow = await (_db.select(_db.checkIns)
-            ..where(
-              (c) =>
-                  c.habitId.equals(habitId) &
-                  c.localDate.equals(todayIso) &
-                  c.deletedAt.isNull(),
-            ))
-          .getSingleOrNull();
+      final existingRow =
+          await (_db.select(_db.checkIns)..where(
+                (c) =>
+                    c.habitId.equals(habitId) &
+                    c.localDate.equals(todayIso) &
+                    c.deletedAt.isNull(),
+              ))
+              .getSingleOrNull();
 
       if (existingRow == null) {
         return;
@@ -324,10 +323,7 @@ class CheckInRepository {
       await (_db.update(
         _db.checkIns,
       )..where((c) => c.id.equals(existingRow.id))).write(
-        CheckInsCompanion(
-          deletedAt: Value(nowIso),
-          updatedAt: Value(nowIso),
-        ),
+        CheckInsCompanion(deletedAt: Value(nowIso), updatedAt: Value(nowIso)),
       );
 
       final deletedRow = await (_db.select(
@@ -362,14 +358,14 @@ class CheckInRepository {
     return _db.transaction(() async {
       await _requireActiveHabit(habitId);
 
-      final existingRow = await (_db.select(_db.checkIns)
-            ..where(
-              (c) =>
-                  c.habitId.equals(habitId) &
-                  c.localDate.equals(todayIso) &
-                  c.deletedAt.isNull(),
-            ))
-          .getSingleOrNull();
+      final existingRow =
+          await (_db.select(_db.checkIns)..where(
+                (c) =>
+                    c.habitId.equals(habitId) &
+                    c.localDate.equals(todayIso) &
+                    c.deletedAt.isNull(),
+              ))
+              .getSingleOrNull();
 
       if (existingRow == null) {
         throw HabitStateException(
@@ -383,10 +379,7 @@ class CheckInRepository {
       await (_db.update(
         _db.checkIns,
       )..where((c) => c.id.equals(existingRow.id))).write(
-        CheckInsCompanion(
-          note: Value(validatedNote),
-          updatedAt: Value(nowIso),
-        ),
+        CheckInsCompanion(note: Value(validatedNote), updatedAt: Value(nowIso)),
       );
 
       final updatedRow = await (_db.select(
@@ -426,15 +419,17 @@ class CheckInRepository {
     required Map<String, Object?> payload,
     required String createdAtIso,
   }) async {
-    await _db.into(_db.syncOutbox).insert(
-      SyncOutboxCompanion.insert(
-        id: _uuid.v4(),
-        entityType: 'check_in',
-        entityId: entityId,
-        operation: operation,
-        payloadJson: jsonEncode(payload),
-        createdAt: createdAtIso,
-      ),
-    );
+    await _db
+        .into(_db.syncOutbox)
+        .insert(
+          SyncOutboxCompanion.insert(
+            id: _uuid.v4(),
+            entityType: 'check_in',
+            entityId: entityId,
+            operation: operation,
+            payloadJson: jsonEncode(payload),
+            createdAt: createdAtIso,
+          ),
+        );
   }
 }
