@@ -1,0 +1,104 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../features/badges/presentation/badges_screen.dart';
+import '../../features/habits/presentation/habit_detail_screen.dart';
+import '../../features/habits/presentation/habit_form_screen.dart';
+import '../../features/habits/presentation/today_dashboard_screen.dart';
+import '../../features/onboarding/application/identity_providers.dart';
+import '../../features/onboarding/presentation/onboarding_screen.dart';
+import '../../features/profile/presentation/profile_screen.dart';
+import '../crypto/identity_service.dart';
+
+/// Canonical Slice 1 route paths.
+abstract final class AppRoutes {
+  static const String onboarding = '/onboarding';
+  static const String today = '/';
+  static const String newHabit = '/habits/new';
+  static const String habitDetail = '/habits/:id';
+  static const String editHabit = '/habits/:id/edit';
+  static const String badges = '/badges';
+  static const String profile = '/profile';
+}
+
+/// Provides the application [GoRouter] configured with the mandatory
+/// Device-Loss Disclosure redirect guard.
+///
+/// While [AnonymousIdentity.isDisclosureAcknowledged] is `false` (including
+/// loading and secure-storage error states), every route other than
+/// [AppRoutes.onboarding] redirects to [AppRoutes.onboarding]. Once
+/// acknowledged, [AppRoutes.onboarding] redirects to [AppRoutes.today].
+final appRouterProvider = Provider<GoRouter>((ref) {
+  final refreshNotifier = _RouterRefreshNotifier();
+
+  ref.listen<AsyncValue<AnonymousIdentity>>(
+    identityControllerProvider,
+    (_, _) => refreshNotifier.notify(),
+  );
+
+  final router = GoRouter(
+    initialLocation: AppRoutes.today,
+    refreshListenable: refreshNotifier,
+    redirect: (context, state) {
+      final identityState = ref.read(identityControllerProvider);
+      final isAcknowledged =
+          identityState.asData?.value.isDisclosureAcknowledged ?? false;
+      final location = state.matchedLocation;
+
+      if (!isAcknowledged) {
+        return location == AppRoutes.onboarding ? null : AppRoutes.onboarding;
+      }
+
+      if (location == AppRoutes.onboarding) {
+        return AppRoutes.today;
+      }
+
+      return null;
+    },
+    routes: [
+      GoRoute(
+        path: AppRoutes.onboarding,
+        builder: (context, state) => const OnboardingScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.today,
+        builder: (context, state) => const TodayDashboardScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.newHabit,
+        builder: (context, state) => const HabitFormScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.habitDetail,
+        builder: (context, state) => HabitDetailScreen(
+          habitId: state.pathParameters['id']!,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.editHabit,
+        builder: (context, state) => HabitFormScreen(
+          habitId: state.pathParameters['id'],
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.badges,
+        builder: (context, state) => const BadgesScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.profile,
+        builder: (context, state) => const ProfileScreen(),
+      ),
+    ],
+  );
+
+  ref.onDispose(() {
+    router.dispose();
+    refreshNotifier.dispose();
+  });
+  return router;
+});
+
+final class _RouterRefreshNotifier extends ChangeNotifier {
+  void notify() => notifyListeners();
+}
