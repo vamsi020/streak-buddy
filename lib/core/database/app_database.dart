@@ -54,6 +54,15 @@ class AppDatabase extends _$AppDatabase {
   );
 
   static QueryExecutor _openConnection() {
-    return driftDatabase(name: 'streak_buddy');
+    return driftDatabase(
+      name: 'streak_buddy',
+      // Used exclusively when running on Flutter Web (ignored on iOS/Android).
+      // Assets live in web/sqlite3.wasm (sqlite3 3.9.4) and
+      // web/drift_worker.js (drift 2.36.0).
+      web: DriftWebOptions(
+        sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+        driftWorker: Uri.parse('drift_worker.js'),
+      ),
+    );
   }
 }
