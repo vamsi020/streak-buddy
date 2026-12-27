@@ -1,10 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/crypto/identity_service.dart';
-import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/widgets/sb_primitives.dart';
 import '../../check_ins/application/check_in_controller.dart';
@@ -90,18 +88,49 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final themeMode = ref.watch(themeModeProvider);
     final spacing = context.sbSpacing;
 
+    final colors = context.sbColors;
+    final radii = context.sbRadii;
+    final textTheme = Theme.of(context).textTheme;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Profile & Privacy'),
         actions: [
-          TextButton.icon(
-            onPressed: () => context.push(AppRoutes.badges),
-            icon: const Icon(Icons.emoji_events_outlined, size: 20),
-            label: const Text('Badges'),
+          Padding(
+            padding: EdgeInsets.only(right: spacing.lg),
+            child: Center(
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.34,
+                child: Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: spacing.md,
+                    vertical: spacing.xs,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.surfaceSubtle,
+                    borderRadius: BorderRadius.circular(radii.pill),
+                    border: Border.all(color: colors.borderHairline, width: 1),
+                  ),
+                  child: Text(
+                    'ANONYMOUS',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.codeMono(
+                      textTheme,
+                      color: colors.textSecondary,
+                    ).copyWith(
+                      fontSize: textTheme.labelSmall?.fontSize,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
-          SizedBox(width: spacing.xs),
         ],
       ),
+      bottomNavigationBar: const SbBottomNav(currentIndex: 2),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -148,36 +177,59 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               onRetry: () => ref.invalidate(archivedHabitsProvider),
             );
 
+            final versionCaption = Padding(
+              padding: EdgeInsets.symmetric(vertical: spacing.sm),
+              child: Text(
+                'Streak Buddy · v1.0.0 (Offline Core)',
+                textAlign: TextAlign.center,
+                style: textTheme.labelSmall?.copyWith(
+                  color: colors.textSecondary,
+                ),
+              ),
+            );
+
             if (isWide) {
               return Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 960),
                   child: SingleChildScrollView(
-                    padding: EdgeInsets.all(spacing.lg),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    padding: EdgeInsets.fromLTRB(
+                      spacing.lg,
+                      spacing.lg,
+                      spacing.lg,
+                      spacing.xxl,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              identitySection,
-                              SizedBox(height: spacing.lg),
-                              slice2Section,
-                            ],
-                          ),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  identitySection,
+                                  SizedBox(height: spacing.lg),
+                                  slice2Section,
+                                ],
+                              ),
+                            ),
+                            SizedBox(width: spacing.xxl),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  appearanceSection,
+                                  SizedBox(height: spacing.lg),
+                                  archivedSection,
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                        SizedBox(width: spacing.xxl),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              appearanceSection,
-                              SizedBox(height: spacing.lg),
-                              archivedSection,
-                            ],
-                          ),
-                        ),
+                        SizedBox(height: spacing.lg),
+                        versionCaption,
                       ],
                     ),
                   ),
@@ -189,7 +241,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 640),
                 child: SingleChildScrollView(
-                  padding: EdgeInsets.all(spacing.lg),
+                  padding: EdgeInsets.fromLTRB(
+                    spacing.lg,
+                    spacing.lg,
+                    spacing.lg,
+                    spacing.xxl,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -197,10 +254,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       SizedBox(height: spacing.lg),
                       appearanceSection,
                       SizedBox(height: spacing.lg),
-                      slice2Section,
-                      SizedBox(height: spacing.lg),
                       archivedSection,
                       SizedBox(height: spacing.lg),
+                      slice2Section,
+                      SizedBox(height: spacing.md),
+                      versionCaption,
                     ],
                   ),
                 ),
@@ -232,6 +290,16 @@ class SbIdentityCard extends StatelessWidget {
     final radii = context.sbRadii;
     final textTheme = Theme.of(context).textTheme;
 
+    final initials = _handleInitials(identity.displayHandle);
+    final monoSectionStyle = AppTheme.codeMono(
+      textTheme,
+      color: colors.textSecondary,
+    ).copyWith(
+      fontSize: textTheme.labelSmall?.fontSize,
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0.6,
+    );
+
     return SbSurfaceCard(
       padding: EdgeInsets.all(spacing.lg),
       child: Column(
@@ -242,14 +310,21 @@ class SbIdentityCard extends StatelessWidget {
               Container(
                 width: 44,
                 height: 44,
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: colors.brandPrimaryContainer,
-                  borderRadius: BorderRadius.circular(radii.control),
+                  borderRadius: BorderRadius.circular(radii.iconBox),
+                  border: Border.all(
+                    color: colors.brandPrimary.withValues(alpha: 0.25),
+                    width: 1,
+                  ),
                 ),
-                child: Icon(
-                  Icons.fingerprint_rounded,
-                  color: colors.brandOnPrimaryContainer,
-                  size: 24,
+                child: Text(
+                  initials,
+                  style: textTheme.labelLarge?.copyWith(
+                    color: colors.brandOnPrimaryContainer,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               SizedBox(width: spacing.md),
@@ -258,14 +333,14 @@ class SbIdentityCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Anonymous Identity',
-                      style: textTheme.labelMedium?.copyWith(
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                    Text(
                       identity.displayHandle,
                       style: textTheme.headlineMedium,
+                    ),
+                    Text(
+                      'Local Ed25519 identity',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: colors.textSecondary,
+                      ),
                     ),
                   ],
                 ),
@@ -273,10 +348,7 @@ class SbIdentityCard extends StatelessWidget {
             ],
           ),
           SizedBox(height: spacing.lg),
-          Text(
-            'Anonymous ID',
-            style: textTheme.labelMedium?.copyWith(color: colors.textSecondary),
-          ),
+          Text('ANONYMOUS ID', style: monoSectionStyle),
           SizedBox(height: spacing.xs),
           Container(
             width: double.infinity,
@@ -287,6 +359,7 @@ class SbIdentityCard extends StatelessWidget {
             decoration: BoxDecoration(
               color: colors.surfaceSubtle,
               borderRadius: BorderRadius.circular(radii.control),
+              border: Border.all(color: colors.borderHairline, width: 1),
             ),
             child: Text(
               identity.anonymousId,
@@ -300,48 +373,49 @@ class SbIdentityCard extends StatelessWidget {
             ),
           ),
           SizedBox(height: spacing.md),
-          Text(
-            'Public Key Fingerprint',
-            style: textTheme.labelMedium?.copyWith(color: colors.textSecondary),
-          ),
-          SizedBox(height: spacing.xs),
-          Semantics(
-            label: 'Public key fingerprint: ${identity.publicKeyFingerprint}',
-            child: ExcludeSemantics(
-              child: Container(
-                width: double.infinity,
-                padding: EdgeInsets.symmetric(
-                  horizontal: spacing.md,
-                  vertical: spacing.sm,
-                ),
-                decoration: BoxDecoration(
-                  color: colors.surfaceSubtle,
-                  borderRadius: BorderRadius.circular(radii.control),
-                ),
-                child: Text(
-                  identity.publicKeyFingerprint,
-                  style: AppTheme.codeMono(
-                    textTheme,
-                    color: colors.textPrimary,
-                  ).copyWith(
-                    fontWeight: FontWeight.w600,
-                    fontFeatures: AppTheme.tabularFigures,
+          Container(
+            width: double.infinity,
+            padding: EdgeInsets.all(spacing.md),
+            decoration: BoxDecoration(
+              color: colors.surfaceSubtle,
+              borderRadius: BorderRadius.circular(radii.control),
+              border: Border.all(color: colors.borderHairline, width: 1),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('PUBLIC KEY FINGERPRINT', style: monoSectionStyle),
+                SizedBox(height: spacing.xs),
+                Semantics(
+                  label:
+                      'Public key fingerprint: ${identity.publicKeyFingerprint}',
+                  child: ExcludeSemantics(
+                    child: Text(
+                      identity.publicKeyFingerprint,
+                      style: AppTheme.codeMono(
+                        textTheme,
+                        color: colors.textPrimary,
+                      ).copyWith(
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: AppTheme.tabularFigures,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-          ),
-          SizedBox(height: spacing.lg),
-          SizedBox(
-            width: double.infinity,
-            child: Semantics(
-              button: true,
-              label: 'Copy public key fingerprint to clipboard',
-              child: FilledButton.tonalIcon(
-                onPressed: onCopyFingerprint,
-                icon: const Icon(Icons.copy_rounded, size: 18),
-                label: const Text('Copy Fingerprint'),
-              ),
+                SizedBox(height: spacing.md),
+                SizedBox(
+                  width: double.infinity,
+                  child: Semantics(
+                    button: true,
+                    label: 'Copy public key fingerprint to clipboard',
+                    child: FilledButton.tonalIcon(
+                      onPressed: onCopyFingerprint,
+                      icon: const Icon(Icons.copy_rounded, size: 18),
+                      label: const Text('Copy Fingerprint'),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -424,7 +498,7 @@ class SbUpcomingFeatureCard extends StatelessWidget {
                       ),
                     ),
                     child: Text(
-                      'Coming soon',
+                      'Slice 2',
                       style: textTheme.labelMedium?.copyWith(
                         color: colors.textSecondary,
                         fontWeight: FontWeight.w600,
@@ -466,6 +540,7 @@ class _AppearanceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.sbColors;
     final spacing = context.sbSpacing;
     final textTheme = Theme.of(context).textTheme;
 
@@ -476,7 +551,17 @@ class _AppearanceCard extends StatelessWidget {
         children: [
           Semantics(
             header: true,
-            child: Text('Appearance', style: textTheme.titleMedium),
+            child: Text(
+              'APPEARANCE',
+              style: AppTheme.codeMono(
+                textTheme,
+                color: colors.textSecondary,
+              ).copyWith(
+                fontSize: textTheme.labelSmall?.fontSize,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.6,
+              ),
+            ),
           ),
           SizedBox(height: spacing.md),
           SegmentedButton<ThemeMode>(
@@ -544,8 +629,8 @@ class _ArchivedHabitsSection extends StatelessWidget {
               ),
               if (loadedCount != null)
                 Text(
-                  '$loadedCount',
-                  style: textTheme.labelLarge?.copyWith(
+                  '$loadedCount archived',
+                  style: textTheme.labelMedium?.copyWith(
                     color: colors.textSecondary,
                     fontFeatures: AppTheme.tabularFigures,
                   ),
@@ -624,7 +709,7 @@ class SbArchivedHabitRow extends StatelessWidget {
           height: 40,
           decoration: BoxDecoration(
             color: accent.container,
-            borderRadius: BorderRadius.circular(radii.control),
+            borderRadius: BorderRadius.circular(radii.iconBox),
           ),
           child: Icon(
             HabitIcons.iconFor(habit.iconKey),
@@ -655,6 +740,17 @@ class SbArchivedHabitRow extends StatelessWidget {
         SizedBox(width: spacing.sm),
         OutlinedButton(
           onPressed: isRestoring ? null : onRestore,
+          style: OutlinedButton.styleFrom(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(radii.pill),
+            ),
+            foregroundColor: colors.brandOnPrimaryContainer,
+            backgroundColor: colors.brandPrimaryContainer,
+            side: BorderSide(
+              color: colors.brandPrimary.withValues(alpha: 0.35),
+              width: 1,
+            ),
+          ),
           child: const Text('Restore'),
         ),
       ],
@@ -677,6 +773,21 @@ class _ProfileCardSkeleton extends StatelessWidget {
       ),
     );
   }
+}
+
+String _handleInitials(String handle) {
+  final parts = handle
+      .split(RegExp(r'[-_\s]+'))
+      .where((p) => p.isNotEmpty)
+      .toList();
+  if (parts.length >= 2) {
+    return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+  }
+  final cleaned = handle.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
+  if (cleaned.length >= 2) {
+    return cleaned.substring(0, 2).toUpperCase();
+  }
+  return cleaned.isEmpty ? 'SB' : cleaned.toUpperCase();
 }
 
 String _formatShortDate(DateTime dt) {

@@ -115,7 +115,8 @@ void main() {
           router.routerDelegate.currentConfiguration.uri.path,
           AppRoutes.today,
         );
-        expect(find.text('Today'), findsOneWidget);
+        // Header "Today" + bottom nav "Today" tab.
+        expect(find.text('Today'), findsNWidgets(2));
 
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump(Duration.zero);

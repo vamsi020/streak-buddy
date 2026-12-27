@@ -28,6 +28,8 @@ class BadgesScreen extends ConsumerWidget {
         : loadedBadges.where((b) => b.isUnlocked).length;
     final totalCount = loadedBadges?.length ?? BadgeCatalog.all.length;
 
+    final radii = context.sbRadii;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Milestone Badges'),
@@ -37,16 +39,31 @@ class BadgesScreen extends ConsumerWidget {
               padding: EdgeInsets.only(right: spacing.lg),
               child: Center(
                 // Match Material's AppBar title text-scale clamp so the
-                // summary counter never overflows the action row at 2.0x.
+                // summary pill never overflows the action row at 2.0x.
                 child: MediaQuery.withClampedTextScaling(
                   maxScaleFactor: 1.34,
-                  child: Text(
-                    '$unlockedCount / $totalCount unlocked',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.labelLarge?.copyWith(
-                      color: colors.textSecondary,
-                      fontFeatures: AppTheme.tabularFigures,
+                  child: Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: spacing.md,
+                      vertical: spacing.xs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.warningContainer,
+                      borderRadius: BorderRadius.circular(radii.pill),
+                      border: Border.all(
+                        color: colors.warning.withValues(alpha: 0.3),
+                        width: 1,
+                      ),
+                    ),
+                    child: Text(
+                      '$unlockedCount / $totalCount unlocked',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.labelMedium?.copyWith(
+                        color: colors.onWarningContainer,
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: AppTheme.tabularFigures,
+                      ),
                     ),
                   ),
                 ),
@@ -54,6 +71,7 @@ class BadgesScreen extends ConsumerWidget {
             ),
         ],
       ),
+      bottomNavigationBar: const SbBottomNav(currentIndex: 1),
       body: SafeArea(
         child: badgesAsync.when(
           loading: () => _BadgesLoadingSkeleton(spacing: spacing),
@@ -94,7 +112,12 @@ class BadgesScreen extends ConsumerWidget {
                   child: ConstrainedBox(
                     constraints: BoxConstraints(maxWidth: maxWidth),
                     child: SingleChildScrollView(
-                      padding: EdgeInsets.all(spacing.lg),
+                      padding: EdgeInsets.fromLTRB(
+                        spacing.lg,
+                        spacing.lg,
+                        spacing.lg,
+                        spacing.xxl,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -162,6 +185,7 @@ class _BadgesProgressBanner extends StatelessWidget {
     final progress = totalCount <= 0
         ? 0.0
         : (unlockedCount / totalCount).clamp(0.0, 1.0);
+    final percent = (progress * 100).round();
 
     return SbSurfaceCard(
       padding: EdgeInsets.all(spacing.lg),
@@ -170,23 +194,24 @@ class _BadgesProgressBanner extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(
-                Icons.emoji_events_rounded,
-                color: colors.brandPrimary,
-                size: 24,
-              ),
-              SizedBox(width: spacing.sm),
               Expanded(
                 child: Text(
-                  '$unlockedCount / $totalCount unlocked',
-                  style: textTheme.titleLarge?.copyWith(
-                    fontFeatures: AppTheme.tabularFigures,
-                  ),
+                  'Milestone Progress',
+                  style: textTheme.titleMedium,
+                ),
+              ),
+              SizedBox(width: spacing.sm),
+              Text(
+                '$percent%',
+                style: textTheme.titleMedium?.copyWith(
+                  color: colors.brandPrimary,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: AppTheme.tabularFigures,
                 ),
               ),
             ],
           ),
-          SizedBox(height: spacing.sm),
+          SizedBox(height: spacing.md),
           ClipRRect(
             borderRadius: BorderRadius.circular(radii.pill),
             child: TweenAnimationBuilder<double>(
@@ -309,18 +334,18 @@ class SbBadgeCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: spacing.touchMin,
-                height: spacing.touchMin,
+                width: 44,
+                height: 44,
                 decoration: BoxDecoration(
                   color: accentContainer,
-                  borderRadius: BorderRadius.circular(radii.control),
+                  borderRadius: BorderRadius.circular(radii.iconBox),
                 ),
                 child: Icon(
                   isUnlocked
                       ? _badgeIconFor(definition.id)
                       : Icons.lock_outline_rounded,
                   color: accentForeground,
-                  size: 24,
+                  size: 22,
                 ),
               ),
               SizedBox(width: spacing.md),

@@ -88,11 +88,11 @@ class _IconTile extends StatelessWidget {
             width: spacing.touchMin,
             height: spacing.touchMin,
             decoration: BoxDecoration(
-              color: isSelected ? accent.container : colors.surfaceSubtle,
-              borderRadius: BorderRadius.circular(radii.control),
+              color: isSelected ? accent.container : colors.surfaceCard,
+              borderRadius: BorderRadius.circular(radii.iconBox),
               border: Border.all(
                 color: isSelected ? accent.accent : colors.borderHairline,
-                width: isSelected ? 2 : 1,
+                width: isSelected ? 1.5 : 1,
               ),
             ),
             child: Stack(
@@ -171,23 +171,35 @@ class SbColorPickerRow extends StatelessWidget {
                       curve: Curves.easeOutCubic,
                       width: spacing.touchMin,
                       height: spacing.touchMin,
+                      padding: EdgeInsets.all(isSelected ? 3 : 5),
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: palette.accent,
                         border: Border.all(
                           color: isSelected
-                              ? colors.textPrimary
-                              : colors.borderHairline,
-                          width: isSelected ? 2.5 : 1,
+                              ? palette.accent
+                              : Colors.transparent,
+                          width: 2,
                         ),
                       ),
-                      child: isSelected
-                          ? Icon(
-                              Icons.check_rounded,
-                              color: palette.onAccent,
-                              size: 22,
-                            )
-                          : null,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: palette.accent,
+                          border: isSelected
+                              ? null
+                              : Border.all(
+                                  color: colors.borderHairline,
+                                  width: 1,
+                                ),
+                        ),
+                        child: isSelected
+                            ? Icon(
+                                Icons.check_rounded,
+                                color: palette.onAccent,
+                                size: 20,
+                              )
+                            : null,
+                      ),
                     ),
                   ),
                 ),
@@ -231,10 +243,29 @@ class SbWeeklyTargetSelector extends StatelessWidget {
     final accent = colors.habitAccent(accentColorKey);
     final duration = context.sbDuration(const Duration(milliseconds: 120));
 
+    final protected = colors.statusProtected;
+    final readoutLabel = targetDaysPerWeek == 1
+        ? '1 day'
+        : '$targetDaysPerWeek days';
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Target days per week', style: textTheme.labelLarge),
+        Row(
+          children: [
+            Expanded(
+              child: Text('Target days per week', style: textTheme.labelLarge),
+            ),
+            SizedBox(width: spacing.sm),
+            Text(
+              readoutLabel,
+              style: textTheme.labelLarge?.copyWith(
+                color: accent.accent,
+                fontFeatures: AppTheme.tabularFigures,
+              ),
+            ),
+          ],
+        ),
         SizedBox(height: spacing.sm),
         Wrap(
           spacing: spacing.sm,
@@ -296,14 +327,42 @@ class SbWeeklyTargetSelector extends StatelessWidget {
               ),
           ],
         ),
-        SizedBox(height: spacing.sm),
+        SizedBox(height: spacing.md),
         Semantics(
           liveRegion: true,
-          child: Text(
-            formatWeeklyRestDayHelper(targetDaysPerWeek),
-            style: textTheme.bodySmall?.copyWith(
-              color: colors.textSecondary,
-              fontFeatures: AppTheme.tabularFigures,
+          child: Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: spacing.md,
+              vertical: spacing.xs,
+            ),
+            decoration: BoxDecoration(
+              color: protected.container,
+              borderRadius: BorderRadius.circular(radii.pill),
+              border: Border.all(
+                color: protected.foreground.withValues(alpha: 0.25),
+                width: 1,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.shield_rounded,
+                  size: 14,
+                  color: protected.foreground,
+                ),
+                SizedBox(width: spacing.xs),
+                Flexible(
+                  child: Text(
+                    formatWeeklyRestDayHelper(targetDaysPerWeek),
+                    style: textTheme.labelMedium?.copyWith(
+                      color: protected.foreground,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: AppTheme.tabularFigures,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),

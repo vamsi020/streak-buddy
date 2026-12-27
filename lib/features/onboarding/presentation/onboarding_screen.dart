@@ -85,32 +85,69 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Container(
-                                width: spacing.touchMin,
-                                height: spacing.touchMin,
-                                decoration: BoxDecoration(
-                                  color: colors.brandPrimaryContainer,
-                                  borderRadius: BorderRadius.circular(
-                                    radii.control,
+                              SizedBox(
+                                width: double.infinity,
+                                child: Wrap(
+                                  spacing: spacing.sm,
+                                  runSpacing: spacing.xs,
+                                  alignment: WrapAlignment.spaceBetween,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                  Container(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: spacing.md,
+                                      vertical: spacing.xs,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: colors.brandPrimaryContainer,
+                                      borderRadius: BorderRadius.circular(
+                                        radii.pill,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      'ZERO-PII IDENTITY',
+                                      style: textTheme.labelSmall?.copyWith(
+                                        color: colors.brandOnPrimaryContainer,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 0.6,
+                                      ),
+                                    ),
                                   ),
-                                ),
-                                child: Icon(
-                                  Icons.local_fire_department_rounded,
-                                  color: colors.brandOnPrimaryContainer,
-                                  size: 28,
-                                ),
+                                  Text(
+                                    'OFFLINE CORE',
+                                    style: AppTheme.codeMono(
+                                      textTheme,
+                                      color: colors.textSecondary,
+                                    ).copyWith(fontSize: 11),
+                                  ),
+                                ],
                               ),
-                              SizedBox(height: spacing.lg),
+                              ),
+                              SizedBox(height: spacing.xl),
                               Semantics(
                                 header: true,
-                                child: Text(
-                                  'Track streaks privately, completely offline',
-                                  style: textTheme.headlineMedium,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'No account.',
+                                      style: textTheme.displaySmall?.copyWith(
+                                        letterSpacing: -0.8,
+                                      ),
+                                    ),
+                                    Text(
+                                      'Just momentum.',
+                                      style: textTheme.displaySmall?.copyWith(
+                                        color: colors.brandPrimary,
+                                        letterSpacing: -0.8,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                               SizedBox(height: spacing.sm),
                               Text(
-                                'No account, email, or cloud required to start.',
+                                'Track streaks privately, completely offline',
                                 style: textTheme.bodyMedium?.copyWith(
                                   color: colors.textSecondary,
                                 ),
@@ -147,26 +184,38 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            CheckboxListTile(
-                              value: _disclosureAccepted,
-                              onChanged: hasIdentity && !_isSubmitting
-                                  ? (value) {
-                                      setState(() {
-                                        _disclosureAccepted = value ?? false;
-                                      });
-                                    }
-                                  : null,
-                              controlAffinity: ListTileControlAffinity.leading,
-                              contentPadding: EdgeInsets.zero,
-                              title: Text(
-                                'I understand my anonymous data is stored only '
-                                'on this device and cannot be recovered if lost',
-                                style: textTheme.bodyMedium,
+                            SbSurfaceCard(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: spacing.sm,
+                                vertical: spacing.xs,
+                              ),
+                              child: CheckboxListTile(
+                                value: _disclosureAccepted,
+                                onChanged: hasIdentity && !_isSubmitting
+                                    ? (value) {
+                                        setState(() {
+                                          _disclosureAccepted = value ?? false;
+                                        });
+                                      }
+                                    : null,
+                                controlAffinity:
+                                    ListTileControlAffinity.leading,
+                                contentPadding: EdgeInsets.zero,
+                                title: Text(
+                                  'I understand my anonymous data is stored '
+                                  'only on this device and cannot be recovered '
+                                  'if lost',
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: colors.textPrimary,
+                                  ),
+                                ),
                               ),
                             ),
                             SizedBox(height: spacing.md),
                             Semantics(
-                              hint: canSubmit ? null : 'Confirm the device-loss notice above to continue',
+                              hint: canSubmit
+                                  ? null
+                                  : 'Confirm the device-loss notice above to continue',
                               child: FilledButton(
                                 onPressed: canSubmit
                                     ? _handleStartTracking
@@ -181,6 +230,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                         ),
                                       )
                                     : const Text('Start Tracking Offline'),
+                              ),
+                            ),
+                            SizedBox(height: spacing.sm),
+                            Text(
+                              'Key stored in OS Keychain / Keystore',
+                              textAlign: TextAlign.center,
+                              style: textTheme.labelSmall?.copyWith(
+                                color: colors.textSecondary,
                               ),
                             ),
                           ],
@@ -243,39 +300,131 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         },
         retryFocusNode: _retryFocusNode,
       ),
-      data: (identity) => SbSurfaceCard(
-        padding: EdgeInsets.all(spacing.lg),
-        child: Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: colors.surfaceSubtle,
-                borderRadius: BorderRadius.circular(radii.control),
-              ),
-              child: Icon(
-                Icons.verified_user_outlined,
-                color: colors.brandPrimary,
-              ),
-            ),
-            SizedBox(width: spacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+      data: (identity) {
+        final initials = _handleInitials(identity.displayHandle);
+        return SbSurfaceCard(
+          padding: EdgeInsets.all(spacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
-                  Text(
-                    'Your device-bound anonymous handle',
-                    style: textTheme.labelMedium,
+                  Container(
+                    width: 44,
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: colors.brandPrimaryContainer,
+                      borderRadius: BorderRadius.circular(radii.iconBox),
+                    ),
+                    child: Text(
+                      initials,
+                      style: textTheme.labelLarge?.copyWith(
+                        color: colors.brandOnPrimaryContainer,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
-                  SizedBox(height: spacing.xs),
-                  Text(identity.displayHandle, style: textTheme.titleLarge),
+                  SizedBox(width: spacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          identity.displayHandle,
+                          style: textTheme.titleLarge,
+                        ),
+                        SizedBox(height: spacing.xs / 2),
+                        Text(
+                          'Anonymous device handle',
+                          style: textTheme.labelMedium?.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
-            ),
-          ],
-        ),
-      ),
+              SizedBox(height: spacing.md),
+              Container(
+                width: double.infinity,
+                padding: EdgeInsets.all(spacing.md),
+                decoration: BoxDecoration(
+                  color: colors.surfaceSubtle,
+                  borderRadius: BorderRadius.circular(radii.control),
+                  border: Border.all(color: colors.borderHairline, width: 1),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'KEY FINGERPRINT (ED25519)',
+                                style: textTheme.labelSmall?.copyWith(
+                                  color: colors.textSecondary,
+                                  letterSpacing: 0.4,
+                                ),
+                              ),
+                              SizedBox(height: spacing.xs),
+                              Text(
+                                identity.publicKeyFingerprint,
+                                style: AppTheme.codeMono(
+                                  textTheme,
+                                  color: colors.textPrimary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        SizedBox(width: spacing.sm),
+                        Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: spacing.sm,
+                            vertical: spacing.xs,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.statusActive.container,
+                            borderRadius: BorderRadius.circular(radii.pill),
+                          ),
+                          child: Text(
+                            'READY',
+                            style: textTheme.labelSmall?.copyWith(
+                              color: colors.statusActive.foreground,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
+  }
+
+  String _handleInitials(String handle) {
+    final parts = handle
+        .split('-')
+        .where((part) => part.isNotEmpty)
+        .toList(growable: false);
+    if (parts.length >= 2) {
+      return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+    }
+    if (handle.length >= 2) {
+      return handle.substring(0, 2).toUpperCase();
+    }
+    return handle.toUpperCase();
   }
 }

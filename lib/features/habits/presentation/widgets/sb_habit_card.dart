@@ -61,7 +61,16 @@ class SbHabitCard extends StatelessWidget {
     }
     cardSemantics.write('. Open details.');
 
+    final isCompleted = snapshot.isCompletedToday;
+    final isProtected = snapshot.streakStatus == StreakStatus.protected;
+    final cardBorderColor = isCompleted
+        ? accent.accent.withValues(alpha: 0.45)
+        : isProtected
+        ? colors.statusProtected.foreground.withValues(alpha: 0.35)
+        : colors.borderHairline;
+
     return SbSurfaceCard(
+      borderColor: cardBorderColor,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -79,9 +88,9 @@ class SbHabitCard extends StatelessWidget {
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(
                       spacing.lg,
-                      spacing.md,
+                      spacing.lg,
                       spacing.sm,
-                      spacing.md,
+                      spacing.lg,
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -91,12 +100,12 @@ class SbHabitCard extends StatelessWidget {
                           height: 44,
                           decoration: BoxDecoration(
                             color: accent.container,
-                            borderRadius: BorderRadius.circular(radii.control),
+                            borderRadius: BorderRadius.circular(radii.iconBox),
                           ),
                           child: Icon(
                             HabitIcons.iconFor(habit.iconKey),
                             color: accent.onContainer,
-                            size: 24,
+                            size: 22,
                           ),
                         ),
                         SizedBox(width: spacing.md),
@@ -111,7 +120,7 @@ class SbHabitCard extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: textTheme.titleMedium,
                               ),
-                              SizedBox(height: spacing.sm),
+                              SizedBox(height: spacing.xs),
                               Wrap(
                                 spacing: spacing.sm,
                                 runSpacing: spacing.xs,
@@ -120,7 +129,9 @@ class SbHabitCard extends StatelessWidget {
                                   Text(
                                     streakText,
                                     style: textTheme.labelLarge?.copyWith(
-                                      color: colors.textPrimary,
+                                      color: isCompleted
+                                          ? accent.onContainer
+                                          : colors.textSecondary,
                                       fontFeatures: AppTheme.tabularFigures,
                                     ),
                                   ),
@@ -170,12 +181,14 @@ class SbHabitCard extends StatelessWidget {
           ),
           SizedBox(width: spacing.md),
           Padding(
-            padding: EdgeInsets.only(right: spacing.md),
+            padding: EdgeInsets.only(right: spacing.lg),
             child: SbCheckInButton(
               habitTitle: habit.title,
-              isCompletedToday: snapshot.isCompletedToday,
+              isCompletedToday: isCompleted,
               accent: accent,
               isBusy: isBusy,
+              isAtRisk: snapshot.streakStatus == StreakStatus.atRisk,
+              isProtected: isProtected,
               onPressed: onToggleCheckIn,
             ),
           ),
@@ -185,13 +198,15 @@ class SbHabitCard extends StatelessWidget {
   }
 }
 
-/// Dedicated `>= 48x48dp` one-tap check-in toggle button kept physically
-/// separated from the habit card navigation tap area.
+/// Dedicated `>= 48x48dp` circular one-tap check-in toggle button kept
+/// physically separated from the habit card navigation tap area.
 class SbCheckInButton extends StatelessWidget {
   final String habitTitle;
   final bool isCompletedToday;
   final HabitAccentPalette accent;
   final bool isBusy;
+  final bool isAtRisk;
+  final bool isProtected;
   final VoidCallback onPressed;
 
   const SbCheckInButton({
@@ -201,6 +216,8 @@ class SbCheckInButton extends StatelessWidget {
     required this.accent,
     required this.isBusy,
     required this.onPressed,
+    this.isAtRisk = false,
+    this.isProtected = false,
   });
 
   @override
@@ -208,11 +225,41 @@ class SbCheckInButton extends StatelessWidget {
     final colors = context.sbColors;
     final spacing = context.sbSpacing;
     final radii = context.sbRadii;
-    final duration = context.sbDuration(const Duration(milliseconds: 120));
+    final duration = context.sbDuration(const Duration(milliseconds: 140));
 
     final semanticLabel = isCompletedToday
         ? "Undo today's check-in for $habitTitle"
         : 'Check in $habitTitle for today';
+
+    final fillColor = isCompletedToday
+        ? accent.accent
+        : isProtected
+        ? colors.statusProtected.container
+        : colors.surfaceSubtle;
+
+    final borderColor = isCompletedToday
+        ? accent.accent
+        : isAtRisk
+        ? colors.brandPrimary
+        : isProtected
+        ? colors.statusProtected.foreground.withValues(alpha: 0.4)
+        : colors.borderStrong;
+
+    final iconData = isCompletedToday
+        ? Icons.check_rounded
+        : isAtRisk
+        ? Icons.priority_high_rounded
+        : isProtected
+        ? Icons.shield_rounded
+        : Icons.check_rounded;
+
+    final iconColor = isCompletedToday
+        ? accent.onAccent
+        : isAtRisk
+        ? colors.brandPrimary
+        : isProtected
+        ? colors.statusProtected.foreground
+        : colors.textSecondary;
 
     return Semantics(
       button: true,
@@ -225,7 +272,7 @@ class SbCheckInButton extends StatelessWidget {
           onTap: isBusy ? null : onPressed,
           radius: spacing.touchMin / 2 + spacing.xs,
           containedInkWell: true,
-          borderRadius: BorderRadius.circular(radii.control),
+          borderRadius: BorderRadius.circular(radii.pill),
           child: ConstrainedBox(
             constraints: BoxConstraints(
               minWidth: spacing.touchMin,
@@ -237,20 +284,14 @@ class SbCheckInButton extends StatelessWidget {
               width: spacing.touchMin,
               height: spacing.touchMin,
               decoration: BoxDecoration(
-                color: isCompletedToday ? accent.accent : colors.surfaceSubtle,
-                borderRadius: BorderRadius.circular(radii.control),
+                color: fillColor,
+                shape: BoxShape.circle,
                 border: Border.all(
-                  color: isCompletedToday ? accent.accent : colors.borderStrong,
+                  color: borderColor,
                   width: isCompletedToday ? 2 : 1.5,
                 ),
               ),
-              child: Icon(
-                Icons.check_rounded,
-                size: 24,
-                color: isCompletedToday
-                    ? accent.onAccent
-                    : colors.textSecondary,
-              ),
+              child: Icon(iconData, size: 22, color: iconColor),
             ),
           ),
         ),
