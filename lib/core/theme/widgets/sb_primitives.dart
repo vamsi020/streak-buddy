@@ -3,8 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../domain/models/habit_models.dart';
 import '../app_theme.dart';
 
-/// Standardized flat card surface (`surfaceCard` fill, `16dp` radius, `1dp`
-/// `borderHairline`, `elevation: 0`) used across all Streak Buddy screens.
+/// Standardized flat card surface (`surfaceCard` fill, `18dp` radius via
+/// [StreakBuddyRadii.card], `1dp` `borderHairline`, `elevation: 0`) used across
+/// all Streak Buddy screens.
 class SbSurfaceCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry? padding;

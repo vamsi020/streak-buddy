@@ -3202,8 +3202,9 @@ class $SyncOutboxTable extends SyncOutbox
 class SyncOutboxRow extends DataClass implements Insertable<SyncOutboxRow> {
   final String id;
 
-  /// Local entity family, currently `habit` or `habit_pause_period`; this is
-  /// intentionally text so Slice 2 can add entity contracts without a SQL enum.
+  /// Local entity family: `habit`, `habit_pause_period`, `check_in`,
+  /// `shield_usage`, or `badge_unlock`; this is intentionally text so Slice 2
+  /// can add entity contracts without a SQL enum.
   final String entityType;
   final String entityId;
   final String operation;

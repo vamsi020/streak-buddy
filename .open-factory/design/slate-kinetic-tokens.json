@@ -1,0 +1,132 @@
+{
+  "name": "Slate Kinetic",
+  "version": "1.0.0",
+  "approvedAt": "2026-12-27",
+  "source": {
+    "tool": "penpot",
+    "fileId": "6dc54a08-32ae-8112-8009-288afd111cfa",
+    "pageName": "Refined - Slate Kinetic",
+    "pageId": "9297c3a8-3dfe-8025-8009-290b27f24c65",
+    "tokenSets": ["SlateKinetic-Dark", "SlateKinetic-Light"]
+  },
+  "themes": {
+    "dark": {
+      "bg": "#161920",
+      "surface": "#1E222B",
+      "elevated": "#262B37",
+      "border": "#313746",
+      "primary": "#FF6B3D",
+      "primarySoft": "#2E1E19",
+      "streak": "#F5B73B",
+      "streakSoft": "#2B2416",
+      "shield": "#4CC3F7",
+      "shieldSoft": "#162936",
+      "shieldBorder": "#274B63",
+      "success": "#34D399",
+      "successSoft": "#132B24",
+      "successBorder": "#215342",
+      "textPrimary": "#F3F4F6",
+      "textSecondary": "#A1A8B5",
+      "textMuted": "#6E7787",
+      "onAccent": "#161920"
+    },
+    "light": {
+      "bg": "#F6F7F9",
+      "surface": "#FFFFFF",
+      "elevated": "#EFF1F5",
+      "border": "#E2E6EC",
+      "primary": "#E85426",
+      "primarySoft": "#FDEEE8",
+      "streak": "#C9820B",
+      "streakSoft": "#FEF6E6",
+      "shield": "#0E7AA8",
+      "shieldSoft": "#EAF6FC",
+      "shieldBorder": "#BDE0F0",
+      "statusActiveForeground": "#0D5C40",
+      "statusAtRiskForeground": "#8C2D04",
+      "statusProtectedForeground": "#085475",
+      "success": "#14805A",
+      "successSoft": "#EAF7F2",
+      "successBorder": "#BCE3D3",
+      "textPrimary": "#161920",
+      "textSecondary": "#525A69",
+      "textMuted": "#858E9E",
+      "onAccent": "#161920"
+    }
+  },
+  "typography": {
+    "fontFallback": "platform-default (custom font assets deferred from pubspec.yaml for offline builds)",
+    "display": {
+      "family": "Space Grotesk",
+      "weights": [700],
+      "features": ["tabular-nums"],
+      "heroStreak": { "size": 58, "lineHeight": 58, "letterSpacing": -2.0 },
+      "screenTitle": { "size": 32, "lineHeight": 36, "letterSpacing": -0.8 },
+      "challengeTitle": { "size": 26, "lineHeight": 30, "letterSpacing": -0.6 }
+    },
+    "ui": {
+      "family": "DM Sans",
+      "weights": [400, 500, 600, 700],
+      "cardTitle": { "size": 15, "lineHeight": 20 },
+      "body": { "size": 14, "lineHeight": 20 },
+      "meta": { "size": 12, "lineHeight": 16 },
+      "navLabel": { "size": 10, "lineHeight": 12 }
+    },
+    "mono": {
+      "family": "Space Mono",
+      "weights": [400, 700],
+      "useFor": ["cryptographic_ids", "leaderboard_ranks", "day_counters", "status_bar"]
+    }
+  },
+  "spacing": {
+    "baseUnit": 4,
+    "xs": 4,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 20,
+    "xxl": 24,
+    "section": 28,
+    "screenHorizontal": 24
+  },
+  "radii": {
+    "card": 18,
+    "habitCard": 18,
+    "heroCard": 22,
+    "button": 14,
+    "input": 14,
+    "iconBox": 12,
+    "navBar": 20,
+    "pill": 999,
+    "checkIn": 999
+  },
+  "borders": {
+    "hairlineWidth": 1,
+    "interactiveOutlineWidth": 1.5
+  },
+  "elevation": {
+    "strategy": "hairline-and-surface-step",
+    "darkHeroGlow": { "color": "#F5B73B", "opacity": 0.08, "blur": 24, "offsetY": 4 },
+    "lightCardShadow": { "color": "#161920", "opacity": 0.04, "blur": 16, "offsetY": 4 }
+  },
+  "motion": {
+    "checkInScale": 0.94,
+    "durationMs": 140,
+    "haptic": "lightImpact"
+  },
+  "accessibility": {
+    "minHitTargetDp": 48,
+    "contrastNormalText": "4.5:1",
+    "contrastUiBorders": "3:1",
+    "statusAlwaysIconPlusText": true,
+    "respectDisableAnimations": true
+  },
+  "habitAccents": {
+    "ember": { "light": "#E85426", "dark": "#FF6B3D" },
+    "ocean": { "light": "#0E7AA8", "dark": "#4CC3F7" },
+    "forest": { "light": "#14805A", "dark": "#34D399" },
+    "sunset": { "light": "#C9820B", "dark": "#F5B73B" },
+    "violet": { "light": "#6D28D9", "dark": "#A78BFA" },
+    "slate": { "light": "#525A69", "dark": "#A1A8B5" }
+  }
+}
