@@ -1,10 +1,11 @@
 ---
 id: 001-offline-core-and-anonymous-identity
 title: Slice 1: Foundation & Offline-First Core
-status: in_progress
+status: done
 created: 2026-12-26T15:07:01.207Z
-updated: 2026-12-26T19:39:00.505Z
+updated: 2026-12-27T22:37:07.000Z
 issue: 1
+promoted: [context, domain:offline-core, domain:design-system]
 ---
 
 # Slice 1: Foundation & Offline-First Core
