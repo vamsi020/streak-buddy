@@ -465,5 +465,57 @@ void main() {
         await tester.pump(Duration.zero);
       },
     );
+
+    testWidgets(
+      'archive snackbar Undo survives the form pop and restores the habit',
+      (tester) async {
+        final container = await pumpApp(tester);
+        final repo = container.read(habitRepositoryProvider);
+        final router = container.read(appRouterProvider);
+        final habit = await repo.createHabit(
+          const CreateHabitInput(
+            title: 'Undoable Habit',
+            iconKey: 'book',
+            colorKey: 'ocean',
+            frequencyType: FrequencyType.daily,
+            targetDaysPerWeek: 7,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        unawaited(router.push('/habits/${habit.id}/edit'));
+        await tester.pumpAndSettle();
+        expect(find.text('Edit Habit'), findsOneWidget);
+
+        await tester.scrollUntilVisible(
+          find.text('Archive Habit'),
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(find.text('Archive Habit'));
+        await tester.pumpAndSettle();
+
+        // Form popped back to Today before Undo is tapped.
+        expect(
+          router.routerDelegate.currentConfiguration.uri.path,
+          AppRoutes.today,
+        );
+        expect((await repo.getHabitById(habit.id))?.isArchived, isTrue);
+        expect(find.text('Habit archived'), findsOneWidget);
+
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+
+        final restored = await repo.getHabitById(habit.id);
+        expect(restored, isNotNull);
+        expect(restored!.isArchived, isFalse);
+        expect(restored.isActive, isTrue);
+        expect(find.text("Restored 'Undoable Habit'"), findsOneWidget);
+        expect(find.text('Undoable Habit'), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(Duration.zero);
+      },
+    );
   });
 }

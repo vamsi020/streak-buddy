@@ -67,6 +67,41 @@ class AppDatabase extends _$AppDatabase {
   @override
   int get schemaVersion => 3;
 
+  Future<void> _validateHabitAuditTimestamps() async {
+    final rows = await customSelect(
+      'SELECT id, created_at, updated_at, archived_at, deleted_at FROM habits',
+    ).get();
+    for (final row in rows) {
+      final rowId = row.read<String>('id');
+      _validateMigrationUtcTimestamp(
+        row.read<String>('created_at'),
+        column: 'habits.created_at',
+        rowId: rowId,
+      );
+      _validateMigrationUtcTimestamp(
+        row.read<String>('updated_at'),
+        column: 'habits.updated_at',
+        rowId: rowId,
+      );
+      final archivedAt = row.readNullable<String>('archived_at');
+      if (archivedAt != null) {
+        _validateMigrationUtcTimestamp(
+          archivedAt,
+          column: 'habits.archived_at',
+          rowId: rowId,
+        );
+      }
+      final deletedAt = row.readNullable<String>('deleted_at');
+      if (deletedAt != null) {
+        _validateMigrationUtcTimestamp(
+          deletedAt,
+          column: 'habits.deleted_at',
+          rowId: rowId,
+        );
+      }
+    }
+  }
+
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (Migrator m) async {
@@ -74,17 +109,15 @@ class AppDatabase extends _$AppDatabase {
     },
     onUpgrade: (Migrator m, int from, int to) async {
       await transaction(() async {
+        // Validate every audit timestamp in pre-v3 rows before any DDL or
+        // derived date substrings are written so malformed data rolls back
+        // cleanly without partially migrating the schema.
+        await _validateHabitAuditTimestamps();
+
         if (from < 2) {
           final archivedRows = await customSelect(
             'SELECT id, archived_at FROM habits WHERE archived_at IS NOT NULL',
           ).get();
-          for (final row in archivedRows) {
-            _validateMigrationUtcTimestamp(
-              row.read<String>('archived_at'),
-              column: 'habits.archived_at',
-              rowId: row.read<String>('id'),
-            );
-          }
 
           await m.createTable(habitPausePeriods);
           for (final row in archivedRows) {
@@ -101,7 +134,7 @@ class AppDatabase extends _$AppDatabase {
           }
         } else if (from == 2) {
           final pauseRows = await customSelect(
-            'SELECT id, started_at, ended_at FROM habit_pause_periods',
+            'SELECT id, started_at, ended_at, created_at FROM habit_pause_periods',
           ).get();
           for (final row in pauseRows) {
             final rowId = row.read<String>('id');
@@ -118,6 +151,11 @@ class AppDatabase extends _$AppDatabase {
                 rowId: rowId,
               );
             }
+            _validateMigrationUtcTimestamp(
+              row.read<String>('created_at'),
+              column: 'habit_pause_periods.created_at',
+              rowId: rowId,
+            );
           }
 
           // Rebuild the populated table because SQLite cannot add a NOT NULL

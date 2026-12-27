@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/clock/clock_provider.dart';
+import '../../../core/clock/day_rollover_timer.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/widgets/sb_primitives.dart';
@@ -31,11 +32,17 @@ class TodayDashboardScreen extends ConsumerStatefulWidget {
 class _TodayDashboardScreenState extends ConsumerState<TodayDashboardScreen>
     with WidgetsBindingObserver {
   final Set<String> _busyHabitIds = <String>{};
+  DayRolloverTimer? _dayRolloverTimer;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _dayRolloverTimer = DayRolloverTimer(
+      clock: ref.read(localDateClockProvider),
+      onRollover: () =>
+          unawaited(_reconcileOnMountOrResume(invalidateDashboard: true)),
+    )..start();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_reconcileOnMountOrResume());
     });
@@ -43,6 +50,7 @@ class _TodayDashboardScreenState extends ConsumerState<TodayDashboardScreen>
 
   @override
   void dispose() {
+    _dayRolloverTimer?.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -341,7 +349,7 @@ class _TodayDashboardScreenState extends ConsumerState<TodayDashboardScreen>
               builder: (context, constraints) {
                 final isMultiColumn = constraints.maxWidth >= 600;
                 final horizontalPadding = spacing.lg;
-                final bottomPadding = 88.0;
+                final bottomPadding = spacing.fabClearance;
 
                 if (!isMultiColumn) {
                   return ListView.separated(
@@ -452,7 +460,12 @@ class _TodayEmptyState extends StatelessWidget {
 
     return Center(
       child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(spacing.xl, spacing.xxl, spacing.xl, 88),
+        padding: EdgeInsets.fromLTRB(
+          spacing.xl,
+          spacing.xxl,
+          spacing.xl,
+          spacing.fabClearance,
+        ),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 440),
           child: SbSurfaceCard(

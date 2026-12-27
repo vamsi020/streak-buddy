@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/clock/clock_provider.dart';
+import '../../../core/clock/day_rollover_timer.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/widgets/sb_primitives.dart';
@@ -29,8 +31,61 @@ class HabitDetailScreen extends ConsumerStatefulWidget {
   ConsumerState<HabitDetailScreen> createState() => _HabitDetailScreenState();
 }
 
-class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
+class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen>
+    with WidgetsBindingObserver {
   bool _isBusy = false;
+  DayRolloverTimer? _dayRolloverTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _dayRolloverTimer = DayRolloverTimer(
+      clock: ref.read(localDateClockProvider),
+      onRollover: () => unawaited(_refreshForCurrentDate()),
+    )..start();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_refreshForCurrentDate(invalidate: false));
+    });
+  }
+
+  @override
+  void dispose() {
+    _dayRolloverTimer?.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_refreshForCurrentDate());
+    }
+  }
+
+  /// Reconciles shields/badges and invalidates date-dependent detail providers
+  /// after app resume or a device-local midnight rollover.
+  Future<void> _refreshForCurrentDate({bool invalidate = true}) async {
+    if (!mounted) return;
+    try {
+      await ref.read(checkInControllerProvider).reconcileAllHabits();
+      if (!mounted) return;
+      if (invalidate) {
+        ref.invalidate(habitWithStreakProvider(widget.habitId));
+        ref.invalidate(checkInsForHabitProvider(widget.habitId));
+        ref.invalidate(shieldUsagesForHabitProvider(widget.habitId));
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Could not refresh streaks. Please try again.'),
+          ),
+        );
+    }
+  }
 
   Future<void> _handleToggleCheckIn(HabitWithStreak item) async {
     if (_isBusy) return;
@@ -144,11 +199,13 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
   Future<void> _handleRestoreHabit(Habit habit) async {
     if (_isBusy) return;
     setState(() => _isBusy = true);
+    final controller = ref.read(checkInControllerProvider);
     final messenger = ScaffoldMessenger.of(context);
 
     try {
-      await ref.read(habitRepositoryProvider).unarchiveHabit(habit.id);
+      await controller.unarchiveHabit(habitId: habit.id);
       if (!mounted) return;
+      ref.invalidate(habitWithStreakProvider(widget.habitId));
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
@@ -505,8 +562,8 @@ class _HabitSummaryHeader extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
-                    width: 48,
-                    height: 48,
+                    width: spacing.touchMin,
+                    height: spacing.touchMin,
                     decoration: BoxDecoration(
                       color: accent.container,
                       borderRadius: BorderRadius.circular(radii.control),
@@ -657,9 +714,8 @@ class SbMetricTile extends StatelessWidget {
                 SizedBox(height: spacing.xs),
                 Text(
                   caption!,
-                  style: textTheme.labelMedium?.copyWith(
+                  style: textTheme.labelSmall?.copyWith(
                     color: colors.textSecondary,
-                    fontSize: 11,
                   ),
                 ),
               ],
@@ -704,16 +760,18 @@ class _WeeklyProgressCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: spacing.sm,
+            runSpacing: spacing.xs,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Expanded(
-                child: Text(
-                  targetCount == 0
-                      ? 'Week paused'
-                      : '$progressCount / $targetCount days this week',
-                  style: textTheme.titleMedium?.copyWith(
-                    fontFeatures: AppTheme.tabularFigures,
-                  ),
+              Text(
+                targetCount == 0
+                    ? 'Week paused'
+                    : '$progressCount / $targetCount days this week',
+                style: textTheme.titleMedium?.copyWith(
+                  fontFeatures: AppTheme.tabularFigures,
                 ),
               ),
               Text(

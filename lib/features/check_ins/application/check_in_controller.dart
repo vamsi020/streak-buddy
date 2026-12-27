@@ -63,6 +63,7 @@ class CheckInController {
   final LocalDateClock _clock;
   final CheckInRepository _checkInRepository;
   final BadgeRepository _badgeRepository;
+  final HabitRepository _habitRepository;
   final Uuid _uuid;
 
   CheckInController({
@@ -70,25 +71,39 @@ class CheckInController {
     required this._clock,
     required this._checkInRepository,
     required this._badgeRepository,
+    required this._habitRepository,
     Uuid? uuid,
   }) : _db = database,
        _uuid = uuid ?? const Uuid();
 
-  /// Checks in [habitId] for today, reconciles shields and `shields_remaining`,
-  /// and unlocks any newly earned milestone badges atomically.
-  Future<CheckInOutcome> checkInToday({required String habitId, String? note}) {
-    return _db.transaction(() async {
-      final checkIn = await _checkInRepository.checkInToday(
-        habitId: habitId,
-        note: note,
-      );
-      final reconciled = await reconcileAllHabits();
-      return CheckInOutcome(
-        checkIn: checkIn,
-        evaluation: reconciled.evaluationsByHabitId[habitId]!,
-        newlyUnlockedBadges: reconciled.newlyUnlockedBadges,
-      );
-    });
+  /// Checks in [habitId] for today, then reconciles shields and
+  /// `shields_remaining` and unlocks any newly earned milestone badges.
+  ///
+  /// The check-in + its `sync_outbox` row commit in their own atomic
+  /// transaction first so reactive UI streams can emit the visible completion
+  /// state promptly; reconciliation then persists derived shield usage,
+  /// cached `shields_remaining`, and badge unlocks in its own transaction.
+  /// Reconciliation is idempotent and re-run on mount/resume, so a failed
+  /// reconciliation never loses the committed check-in.
+  Future<CheckInOutcome> checkInToday({
+    required String habitId,
+    String? note,
+  }) async {
+    final checkIn = await _checkInRepository.checkInToday(
+      habitId: habitId,
+      note: note,
+    );
+    // Yield through the microtask queue so Drift's reactive streams and
+    // dependent dashboard providers can emit the committed check-in before
+    // reconciliation starts. (Avoid Timer-based yields so widget tests under
+    // fake async never deadlock when awaiting this method directly.)
+    await Future<void>.microtask(() {});
+    final reconciled = await reconcileAllHabits();
+    return CheckInOutcome(
+      checkIn: checkIn,
+      evaluation: reconciled.evaluationsByHabitId[habitId]!,
+      newlyUnlockedBadges: reconciled.newlyUnlockedBadges,
+    );
   }
 
   /// Soft-deletes today's check-in for [habitId] and reconciles cached shield
@@ -109,6 +124,30 @@ class CheckInController {
     return _checkInRepository.updateTodayNote(habitId: habitId, note: note);
   }
 
+  /// Reconciles active habits as of the archive boundary, then archives
+  /// [habitId] atomically.
+  ///
+  /// Because [reconcileAllHabits] only evaluates active habits, pre-archive
+  /// shield consumption and badges must be persisted before the habit leaves
+  /// the active set.
+  Future<ReconcileResult> archiveHabit({required String habitId}) {
+    return _db.transaction(() async {
+      final preArchive = await reconcileAllHabits();
+      await _habitRepository.archiveHabit(habitId);
+      return preArchive;
+    });
+  }
+
+  /// Restores an archived habit and reconciles active streak state immediately
+  /// as of today so persisted `shield_usages`, `shields_remaining`, and badges
+  /// reflect the restored habit without waiting for another lifecycle event.
+  Future<ReconcileResult> unarchiveHabit({required String habitId}) {
+    return _db.transaction(() async {
+      await _habitRepository.unarchiveHabit(habitId);
+      return reconcileAllHabits();
+    });
+  }
+
   /// Evaluates [StreakEngine.evaluate] across all non-deleted habits as of
   /// `clock.todayLocalDate()`, persists any `newlyAppliedShieldUsages` into
   /// `shield_usages` + `sync_outbox`, updates `habits.shields_remaining` +
@@ -122,9 +161,14 @@ class CheckInController {
       final today = _clock.todayLocalDate();
       final nowIso = _clock.nowUtc().toUtc().toIso8601String();
 
-      final habitRows = await (_db.select(
-        _db.habits,
-      )..where((h) => h.deletedAt.isNull() & h.archivedAt.isNull())).get();
+      final habitRows =
+          await (_db.select(_db.habits)
+                ..where((h) => h.deletedAt.isNull() & h.archivedAt.isNull())
+                ..orderBy([
+                  (h) => OrderingTerm.asc(h.createdAt),
+                  (h) => OrderingTerm.asc(h.id),
+                ]))
+              .get();
 
       if (habitRows.isEmpty) {
         return const ReconcileResult(
@@ -145,9 +189,13 @@ class CheckInController {
       }
 
       final shieldRows = await _db.select(_db.shieldUsages).get();
+      final shieldRowsByHabitId = <String, List<ShieldUsageRow>>{};
       final existingShieldsByHabitId = <String, List<ShieldUsageRecord>>{};
       final existingCoveredKeys = <String>{};
       for (final row in shieldRows) {
+        shieldRowsByHabitId
+            .putIfAbsent(row.habitId, () => <ShieldUsageRow>[])
+            .add(row);
         existingCoveredKeys.add('${row.habitId}|${row.coveredDate}');
         existingShieldsByHabitId
             .putIfAbsent(row.habitId, () => <ShieldUsageRecord>[])
@@ -159,31 +207,38 @@ class CheckInController {
             );
       }
 
+      final pauseRows =
+          await (_db.select(_db.habitPausePeriods)..orderBy([
+                (p) => OrderingTerm.asc(p.startedAt),
+                (p) => OrderingTerm.asc(p.id),
+              ]))
+              .get();
+      final pauseRangesByHabitId = <String, List<PauseRange>>{};
+      for (final row in pauseRows) {
+        pauseRangesByHabitId
+            .putIfAbsent(row.habitId, () => <PauseRange>[])
+            .add(
+              PauseRange(
+                startDate: LocalDate.parse(row.startDate),
+                endDate: row.endDate == null
+                    ? null
+                    : LocalDate.parse(row.endDate!),
+              ),
+            );
+      }
+
       final evaluationsByHabitId = <String, StreakEvaluationResult>{};
       final newlyPersistedShieldsByHabitId =
           <String, List<ShieldUsageRecord>>{};
 
       for (final row in habitRows) {
         final habit = Habit.fromRow(row);
-        final pauseRows = await (_db.select(
-          _db.habitPausePeriods,
-        )..where((p) => p.habitId.equals(habit.id))).get();
-        final pauseRanges = pauseRows
-            .map(
-              (row) => PauseRange(
-                startDate: LocalDate.parse(row.startDate),
-                endDate: row.endDate == null
-                    ? null
-                    : LocalDate.parse(row.endDate!),
-              ),
-            )
-            .toList(growable: false);
         final evaluation = StreakEngine.evaluate(
           habit: habit.toHabitConfig(),
           activeCheckInDates: checkInDatesByHabitId[habit.id] ?? const [],
           existingShieldUsages: existingShieldsByHabitId[habit.id] ?? const [],
           todayLocalDate: today,
-          pauseRanges: pauseRanges,
+          pauseRanges: pauseRangesByHabitId[habit.id] ?? const [],
         );
         evaluationsByHabitId[habit.id] = evaluation;
 
@@ -193,9 +248,8 @@ class CheckInController {
                   '${usage.coveredDate.toIsoString()}|${usage.reason.wireValue}',
             )
             .toSet();
-        final staleRows = await (_db.select(
-          _db.shieldUsages,
-        )..where((s) => s.habitId.equals(habit.id))).get();
+        final staleRows =
+            shieldRowsByHabitId[habit.id] ?? const <ShieldUsageRow>[];
         for (final stale in staleRows) {
           final key = '${stale.coveredDate}|${stale.reason}';
           if (expectedShieldKeys.contains(key)) continue;
@@ -228,14 +282,7 @@ class CheckInController {
           for (final usage in evaluation.newlyAppliedShieldUsages) {
             final coveredIso = usage.coveredDate.toIsoString();
             final key = '${habit.id}|$coveredIso';
-            final matchingExisting =
-                await (_db.select(_db.shieldUsages)..where(
-                      (s) =>
-                          s.habitId.equals(habit.id) &
-                          s.coveredDate.equals(coveredIso),
-                    ))
-                    .getSingleOrNull();
-            if (matchingExisting != null) {
+            if (existingCoveredKeys.contains(key)) {
               continue;
             }
             existingCoveredKeys.add(key);
@@ -380,10 +427,15 @@ final allShieldUsagesProvider =
 /// [localDateClockProvider], [checkInRepositoryProvider], and
 /// [badgeRepositoryProvider].
 final checkInControllerProvider = Provider<CheckInController>((ref) {
+  final database = ref.watch(appDatabaseProvider);
+  final clock = ref.watch(localDateClockProvider);
   return CheckInController(
-    database: ref.watch(appDatabaseProvider),
-    clock: ref.watch(localDateClockProvider),
+    database: database,
+    clock: clock,
     checkInRepository: ref.watch(checkInRepositoryProvider),
     badgeRepository: ref.watch(badgeRepositoryProvider),
+    // Stateless repository wrapper over the same database/clock so this module
+    // does not create a circular provider import with habit_providers.dart.
+    habitRepository: HabitRepository(database: database, clock: clock),
   );
 });

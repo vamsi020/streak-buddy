@@ -45,6 +45,23 @@ abstract final class AppTheme {
     FontFeature.tabularFigures(),
   ];
 
+  /// Platform monospace fallback used for cryptographic identifiers
+  /// (`anonymous_id` and `public_key_fingerprint`) until custom fonts are
+  /// bundled.
+  static const String monospaceFontFamily = 'monospace';
+
+  /// Builds the `codeMono` style (14sp medium monospace, 0.5 letter spacing)
+  /// from the active [textTheme] for cryptographic IDs and fingerprints.
+  static TextStyle codeMono(TextTheme textTheme, {Color? color}) {
+    final base = textTheme.labelLarge ?? const TextStyle();
+    return base.copyWith(
+      fontFamily: monospaceFontFamily,
+      fontWeight: FontWeight.w500,
+      letterSpacing: 0.5,
+      color: color,
+    );
+  }
+
   static ThemeData _buildTheme({
     required Brightness brightness,
     required StreakBuddyColors colors,
@@ -141,6 +158,12 @@ abstract final class AppTheme {
         fontSize: 12,
         fontWeight: FontWeight.w500,
         height: 1.25,
+        color: colors.textSecondary,
+      ),
+      labelSmall: TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w500,
+        height: 1.3,
         color: colors.textSecondary,
       ),
     );

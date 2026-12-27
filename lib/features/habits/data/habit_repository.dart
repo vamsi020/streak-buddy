@@ -253,16 +253,36 @@ class HabitRepository {
     final rows =
         await (_db.select(_db.habitPausePeriods)
               ..where((p) => p.habitId.equals(habitId))
-              ..orderBy([(p) => OrderingTerm.asc(p.startedAt)]))
+              ..orderBy([
+                (p) => OrderingTerm.asc(p.startedAt),
+                (p) => OrderingTerm.asc(p.id),
+              ]))
             .get();
-    return rows
-        .map(
-          (row) => PauseRange(
-            startDate: LocalDate.parse(row.startDate),
-            endDate: row.endDate == null ? null : LocalDate.parse(row.endDate!),
-          ),
-        )
-        .toList(growable: false);
+    return rows.map(_toPauseRange).toList(growable: false);
+  }
+
+  /// Streams persisted archive intervals as pure local-calendar pause ranges
+  /// ordered by `started_at ASC`.
+  ///
+  /// Reactive so archiving/restoring immediately invalidates streak
+  /// evaluations that depend on pause intervals.
+  Stream<List<PauseRange>> watchPauseRanges(String habitId) {
+    final query = _db.select(_db.habitPausePeriods)
+      ..where((p) => p.habitId.equals(habitId))
+      ..orderBy([
+        (p) => OrderingTerm.asc(p.startedAt),
+        (p) => OrderingTerm.asc(p.id),
+      ]);
+    return query.watch().map(
+      (rows) => rows.map(_toPauseRange).toList(growable: false),
+    );
+  }
+
+  PauseRange _toPauseRange(HabitPausePeriod row) {
+    return PauseRange(
+      startDate: LocalDate.parse(row.startDate),
+      endDate: row.endDate == null ? null : LocalDate.parse(row.endDate!),
+    );
   }
 
   /// Streams all non-deleted archived habits ordered by `archived_at DESC`.
@@ -484,15 +504,15 @@ class HabitRepository {
         entityType: 'habit_pause_period',
         entityId: pauseId,
         operation: 'upsert',
-        payload: <String, Object?>{
-          'id': pauseId,
-          'habit_id': habitId,
-          'start_date': pauseStartDate,
-          'end_date': null,
-          'started_at': nowIso,
-          'ended_at': null,
-          'created_at': nowIso,
-        },
+        payload: _pauseOutboxPayload(
+          id: pauseId,
+          habitId: habitId,
+          startDate: pauseStartDate,
+          endDate: null,
+          startedAt: nowIso,
+          endedAt: null,
+          createdAt: nowIso,
+        ),
         createdAtIso: nowIso,
       );
 
@@ -568,15 +588,15 @@ class HabitRepository {
         entityType: 'habit_pause_period',
         entityId: openPause.id,
         operation: 'upsert',
-        payload: <String, Object?>{
-          'id': openPause.id,
-          'habit_id': openPause.habitId,
-          'start_date': openPause.startDate,
-          'end_date': endDate,
-          'started_at': openPause.startedAt,
-          'ended_at': nowIso,
-          'created_at': openPause.createdAt,
-        },
+        payload: _pauseOutboxPayload(
+          id: openPause.id,
+          habitId: openPause.habitId,
+          startDate: openPause.startDate,
+          endDate: endDate,
+          startedAt: openPause.startedAt,
+          endedAt: nowIso,
+          createdAt: openPause.createdAt,
+        ),
         createdAtIso: nowIso,
       );
 
@@ -594,8 +614,10 @@ class HabitRepository {
     });
   }
 
-  /// Soft-deletes a habit (`deleted_at = nowUtc`) and writes a `delete` entry
-  /// to `sync_outbox` atomically.
+  /// Soft-deletes a habit (`deleted_at = nowUtc`), closes any still-open
+  /// `habit_pause_periods` row (`end_date = todayLocalDate`, `ended_at =
+  /// nowUtc`), and writes the pause + habit `delete` `sync_outbox` entries
+  /// atomically.
   ///
   /// Preserves tombstone row and never revokes unlocked milestone badges.
   Future<void> softDeleteHabit(String habitId) async {
@@ -615,10 +637,46 @@ class HabitRepository {
       }
 
       final nowIso = _clock.nowUtc().toUtc().toIso8601String();
+      final endDate = _clock.todayLocalDate().toIsoString();
 
       await (_db.update(_db.habits)..where((h) => h.id.equals(habitId))).write(
         HabitsCompanion(deletedAt: Value(nowIso), updatedAt: Value(nowIso)),
       );
+
+      // A soft-deleted archived habit must not leave an open-ended pause
+      // interval behind; close it at the current local date so Slice 2 sync
+      // sees a bounded interval matching the tombstone.
+      final openPauses = await (_db.select(_db.habitPausePeriods)
+            ..where(
+              (p) => p.habitId.equals(habitId) & p.endedAt.isNull(),
+            )
+            ..orderBy([(p) => OrderingTerm.asc(p.id)]))
+          .get();
+      for (final pause in openPauses) {
+        await (_db.update(
+          _db.habitPausePeriods,
+        )..where((p) => p.id.equals(pause.id))).write(
+          HabitPausePeriodsCompanion(
+            endDate: Value(endDate),
+            endedAt: Value(nowIso),
+          ),
+        );
+        await _insertOutbox(
+          entityType: 'habit_pause_period',
+          entityId: pause.id,
+          operation: 'upsert',
+          payload: _pauseOutboxPayload(
+            id: pause.id,
+            habitId: pause.habitId,
+            startDate: pause.startDate,
+            endDate: endDate,
+            startedAt: pause.startedAt,
+            endedAt: nowIso,
+            createdAt: pause.createdAt,
+          ),
+          createdAtIso: nowIso,
+        );
+      }
 
       final deletedRow = await (_db.select(
         _db.habits,
@@ -632,6 +690,26 @@ class HabitRepository {
         createdAtIso: nowIso,
       );
     });
+  }
+
+  Map<String, Object?> _pauseOutboxPayload({
+    required String id,
+    required String habitId,
+    required String startDate,
+    required String? endDate,
+    required String startedAt,
+    required String? endedAt,
+    required String createdAt,
+  }) {
+    return <String, Object?>{
+      'id': id,
+      'habit_id': habitId,
+      'start_date': startDate,
+      'end_date': endDate,
+      'started_at': startedAt,
+      'ended_at': endedAt,
+      'created_at': createdAt,
+    };
   }
 
   Future<void> _insertOutbox({

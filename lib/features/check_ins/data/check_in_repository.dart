@@ -185,7 +185,7 @@ class CheckInRepository {
   ///   non-null [note] is supplied, updates `note` and `updated_at`.
   /// - If a soft-deleted row exists (previously undone today), resurrects the
   ///   same row (`deleted_at = NULL`) so `UNIQUE(habit_id, local_date)` is never
-  ///   violated.
+  ///   violated; a null/blank [note] preserves the row's previous note.
   /// - Writes `sync_outbox` (`entity_type: 'check_in'`, `operation: 'upsert'`)
   ///   in the same Drift transaction.
   Future<CheckIn> checkInToday({required String habitId, String? note}) async {
@@ -241,13 +241,16 @@ class CheckInRepository {
       }
 
       if (existingRow.deletedAt != null) {
-        // Resurrect previously undone check-in row for today.
+        // Resurrect previously undone check-in row for today. A null/blank
+        // note preserves any previously stored note instead of clobbering it.
         await (_db.update(
           _db.checkIns,
         )..where((c) => c.id.equals(existingRow.id))).write(
           CheckInsCompanion(
             deletedAt: const Value(null),
-            note: Value(validatedNote),
+            note: validatedNote == null
+                ? const Value.absent()
+                : Value(validatedNote),
             updatedAt: Value(nowIso),
           ),
         );

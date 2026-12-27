@@ -455,6 +455,109 @@ void main() {
         },
       );
 
+      test('watchPauseRanges streams live pause intervals across archive and unarchive', () async {
+        final habit = await repository.createHabit(
+          const CreateHabitInput(
+            title: 'Read',
+            iconKey: 'book',
+            colorKey: 'ocean',
+            frequencyType: FrequencyType.daily,
+            targetDaysPerWeek: 7,
+          ),
+        );
+
+        final emissions = <List<PauseRange>>[];
+        final sub = repository.watchPauseRanges(habit.id).listen(emissions.add);
+        addTearDown(sub.cancel);
+        await Future<void>.delayed(Duration.zero);
+        expect(emissions.last, isEmpty);
+
+        clock.setToday(
+          LocalDate(2026, 3, 11),
+          nowUtc: DateTime.utc(2026, 3, 11, 9, 30),
+        );
+        await repository.archiveHabit(habit.id);
+        await Future<void>.delayed(Duration.zero);
+        expect(emissions.last, [
+          PauseRange(
+            startDate: LocalDate(2026, 3, 11),
+            endDate: null,
+          ),
+        ]);
+
+        clock.setToday(
+          LocalDate(2026, 3, 13),
+          nowUtc: DateTime.utc(2026, 3, 13, 14),
+        );
+        await repository.unarchiveHabit(habit.id);
+        await Future<void>.delayed(Duration.zero);
+        expect(emissions.last, [
+          PauseRange(
+            startDate: LocalDate(2026, 3, 11),
+            endDate: LocalDate(2026, 3, 13),
+          ),
+        ]);
+      });
+
+      test(
+        'softDeleteHabit on an archived habit closes its open pause and emits '
+        'pause + habit delete outbox events atomically',
+        () async {
+          final habit = await repository.createHabit(
+            const CreateHabitInput(
+              title: 'Meditate',
+              iconKey: 'meditate',
+              colorKey: 'violet',
+              frequencyType: FrequencyType.daily,
+              targetDaysPerWeek: 7,
+            ),
+          );
+          clock.setToday(
+            LocalDate(2026, 3, 11),
+            nowUtc: DateTime.utc(2026, 3, 11, 9, 0),
+          );
+          await repository.archiveHabit(habit.id);
+          final openPause = await db.select(db.habitPausePeriods).getSingle();
+          expect(openPause.endDate, isNull);
+          expect(openPause.endedAt, isNull);
+
+          clock.setToday(
+            LocalDate(2026, 3, 12),
+            nowUtc: DateTime.utc(2026, 3, 12, 10, 15),
+          );
+          await repository.softDeleteHabit(habit.id);
+
+          final closedPause = await db.select(db.habitPausePeriods).getSingle();
+          expect(closedPause.id, openPause.id);
+          expect(closedPause.endDate, '2026-03-12');
+          expect(closedPause.endedAt, '2026-03-12T10:15:00.000Z');
+
+          final outbox = await db.select(db.syncOutbox).get();
+          final pauseOutbox = outbox.where(
+            (row) =>
+                row.entityType == 'habit_pause_period' &&
+                row.entityId == openPause.id,
+          );
+          expect(pauseOutbox, hasLength(2)); // open on archive + close on delete
+          final closeEvent = pauseOutbox.last;
+          expect(closeEvent.operation, 'upsert');
+          expect(jsonDecode(closeEvent.payloadJson), <String, Object?>{
+            'id': openPause.id,
+            'habit_id': habit.id,
+            'start_date': '2026-03-11',
+            'end_date': '2026-03-12',
+            'started_at': '2026-03-11T09:00:00.000Z',
+            'ended_at': '2026-03-12T10:15:00.000Z',
+            'created_at': '2026-03-11T09:00:00.000Z',
+          });
+
+          final deleteEvent = outbox.last;
+          expect(deleteEvent.entityType, 'habit');
+          expect(deleteEvent.entityId, habit.id);
+          expect(deleteEvent.operation, 'delete');
+        },
+      );
+
       test('softDeleteHabit writes tombstone, hides from streams, and appends delete outbox', () async {
         final habit = await repository.createHabit(
           const CreateHabitInput(

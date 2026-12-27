@@ -7,6 +7,7 @@ import '../../../core/crypto/identity_service.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/widgets/sb_primitives.dart';
+import '../../check_ins/application/check_in_controller.dart';
 import '../../habits/application/habit_providers.dart';
 import '../../habits/data/habit_repository.dart';
 import '../../onboarding/application/identity_providers.dart';
@@ -54,10 +55,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Future<void> _restoreHabit(Habit habit) async {
     if (_restoringHabitIds.contains(habit.id)) return;
     setState(() => _restoringHabitIds.add(habit.id));
+    final controller = ref.read(checkInControllerProvider);
     final messenger = ScaffoldMessenger.of(context);
 
     try {
-      await ref.read(habitRepositoryProvider).unarchiveHabit(habit.id);
+      await controller.unarchiveHabit(habitId: habit.id);
       if (!mounted) return;
       messenger
         ..hideCurrentSnackBar()
@@ -288,10 +290,12 @@ class SbIdentityCard extends StatelessWidget {
             ),
             child: Text(
               identity.anonymousId,
-              style: textTheme.bodySmall?.copyWith(
-                fontFamily: 'monospace',
+              style: AppTheme.codeMono(
+                textTheme,
                 color: colors.textPrimary,
-                fontSize: 14,
+              ).copyWith(
+                fontWeight: FontWeight.w400,
+                fontFeatures: AppTheme.tabularFigures,
               ),
             ),
           ),
@@ -316,11 +320,11 @@ class SbIdentityCard extends StatelessWidget {
                 ),
                 child: Text(
                   identity.publicKeyFingerprint,
-                  style: textTheme.bodyMedium?.copyWith(
-                    fontFamily: 'monospace',
+                  style: AppTheme.codeMono(
+                    textTheme,
+                    color: colors.textPrimary,
+                  ).copyWith(
                     fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                    letterSpacing: 0.4,
                     fontFeatures: AppTheme.tabularFigures,
                   ),
                 ),

@@ -85,10 +85,15 @@ final archivedHabitsProvider = StreamProvider<List<Habit>>((ref) {
   return ref.watch(habitRepositoryProvider).watchArchivedHabits();
 });
 
-/// Persisted archive intervals for a habit, mapped to local calendar dates.
+/// Reactive persisted archive intervals for a habit, mapped to local calendar
+/// dates.
+///
+/// Backed by [HabitRepository.watchPauseRanges] so archiving/unarchiving a
+/// habit immediately invalidates dependent streak evaluations instead of
+/// caching a stale pause list.
 final pauseRangesForHabitProvider =
-    FutureProvider.family<List<PauseRange>, String>((ref, habitId) {
-      return ref.watch(habitRepositoryProvider).getPauseRanges(habitId);
+    StreamProvider.family<List<PauseRange>, String>((ref, habitId) {
+      return ref.watch(habitRepositoryProvider).watchPauseRanges(habitId);
     });
 
 /// Streams a single non-deleted habit by `habitId`, or `null` if absent or
@@ -102,19 +107,53 @@ final habitByIdProvider = StreamProvider.family<Habit?, String>((ref, habitId) {
 final activeHabitsWithStreaksProvider = FutureProvider<List<HabitWithStreak>>((
   ref,
 ) async {
-  final habitsFuture = ref.watch(activeHabitsProvider.future);
-  final checkInsFuture = ref.watch(allActiveCheckInsProvider.future);
-  final shieldsFuture = ref.watch(allShieldUsagesProvider.future);
+  final habitsAsync = ref.watch(activeHabitsProvider);
+  final checkInsAsync = ref.watch(allActiveCheckInsProvider);
+  final shieldsAsync = ref.watch(allShieldUsagesProvider);
   final today = ref.watch(localDateClockProvider).todayLocalDate();
 
-  final habits = await habitsFuture;
-  final checkIns = await checkInsFuture;
-  final shieldsByHabit = await shieldsFuture;
+  final habitsData = habitsAsync.asData;
+  final List<Habit> habits;
+  if (habitsData != null) {
+    habits = habitsData.value;
+  } else {
+    habits = await ref.watch(activeHabitsProvider.future);
+  }
+
+  final checkInsData = checkInsAsync.asData;
+  final List<CheckIn> checkIns;
+  if (checkInsData != null) {
+    checkIns = checkInsData.value;
+  } else {
+    checkIns = await ref.watch(allActiveCheckInsProvider.future);
+  }
+
+  final shieldsData = shieldsAsync.asData;
+  final Map<String, List<ShieldUsageRecord>> shieldsByHabit;
+  if (shieldsData != null) {
+    shieldsByHabit = shieldsData.value;
+  } else {
+    shieldsByHabit = await ref.watch(allShieldUsagesProvider.future);
+  }
+
   final pausesByHabit = <String, List<PauseRange>>{};
+  final pendingPauseHabitIds = <String>[];
+  final pendingPauseFutures = <Future<List<PauseRange>>>[];
   for (final habit in habits) {
-    pausesByHabit[habit.id] = await ref.watch(
-      pauseRangesForHabitProvider(habit.id).future,
-    );
+    final pauseProvider = pauseRangesForHabitProvider(habit.id);
+    final pauseData = ref.watch(pauseProvider).asData;
+    if (pauseData != null) {
+      pausesByHabit[habit.id] = pauseData.value;
+    } else {
+      pendingPauseHabitIds.add(habit.id);
+      pendingPauseFutures.add(ref.watch(pauseProvider.future));
+    }
+  }
+  if (pendingPauseFutures.isNotEmpty) {
+    final loaded = await Future.wait(pendingPauseFutures);
+    for (var i = 0; i < pendingPauseHabitIds.length; i++) {
+      pausesByHabit[pendingPauseHabitIds[i]] = loaded[i];
+    }
   }
 
   final checkInsByHabit = <String, List<CheckIn>>{};
@@ -140,22 +179,50 @@ final activeHabitsWithStreaksProvider = FutureProvider<List<HabitWithStreak>>((
 /// active check-ins, and persisted shield usages with [StreakEngine.evaluate].
 final habitWithStreakProvider = FutureProvider.family<HabitWithStreak?, String>(
   (ref, habitId) async {
-    final habitFuture = ref.watch(habitByIdProvider(habitId).future);
-    final checkInsFuture = ref.watch(checkInsForHabitProvider(habitId).future);
-    final shieldsFuture = ref.watch(
-      shieldUsagesForHabitProvider(habitId).future,
-    );
-    final pausesFuture = ref.watch(pauseRangesForHabitProvider(habitId).future);
+    final habitAsync = ref.watch(habitByIdProvider(habitId));
+    final checkInsAsync = ref.watch(checkInsForHabitProvider(habitId));
+    final shieldsAsync = ref.watch(shieldUsagesForHabitProvider(habitId));
+    final pausesAsync = ref.watch(pauseRangesForHabitProvider(habitId));
     final today = ref.watch(localDateClockProvider).todayLocalDate();
 
-    final habit = await habitFuture;
+    final habitData = habitAsync.asData;
+    final Habit? habit;
+    if (habitData != null) {
+      habit = habitData.value;
+    } else {
+      habit = await ref.watch(habitByIdProvider(habitId).future);
+    }
     if (habit == null) {
       return null;
     }
 
-    final checkIns = await checkInsFuture;
-    final existingShieldUsages = await shieldsFuture;
-    final pauseRanges = await pausesFuture;
+    final checkInsData = checkInsAsync.asData;
+    final List<CheckIn> checkIns;
+    if (checkInsData != null) {
+      checkIns = checkInsData.value;
+    } else {
+      checkIns = await ref.watch(checkInsForHabitProvider(habitId).future);
+    }
+
+    final shieldsData = shieldsAsync.asData;
+    final List<ShieldUsageRecord> existingShieldUsages;
+    if (shieldsData != null) {
+      existingShieldUsages = shieldsData.value;
+    } else {
+      existingShieldUsages = await ref.watch(
+        shieldUsagesForHabitProvider(habitId).future,
+      );
+    }
+
+    final pausesData = pausesAsync.asData;
+    final List<PauseRange> pauseRanges;
+    if (pausesData != null) {
+      pauseRanges = pausesData.value;
+    } else {
+      pauseRanges = await ref.watch(
+        pauseRangesForHabitProvider(habitId).future,
+      );
+    }
     final LocalDate effectiveToday;
     if (habit.archivedAt == null) {
       effectiveToday = today;
@@ -163,10 +230,14 @@ final habitWithStreakProvider = FutureProvider.family<HabitWithStreak?, String>(
       final latestOpenPause = pauseRanges
           .where((range) => range.endDate == null)
           .lastOrNull;
-      if (latestOpenPause == null) {
-        throw StateError('Archived habit ${habit.id} has no open pause period.');
-      }
-      effectiveToday = latestOpenPause.startDate;
+      // Archived snapshots use the open pause's inclusive start_date as their
+      // stable evaluation date. The pause stream and habit stream update on
+      // the same archive transaction, so a transient/missing open pause falls
+      // back to the archived_at local calendar date instead of surfacing a
+      // transient StateError to the detail screen.
+      effectiveToday =
+          latestOpenPause?.startDate ??
+          LocalDate.fromDateTime(habit.archivedAt!.toLocal());
     }
 
     return _buildHabitWithStreak(

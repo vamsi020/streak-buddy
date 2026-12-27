@@ -29,8 +29,14 @@ abstract final class StreakEngine {
   /// - Dates strictly after [todayLocalDate] are ignored for streak-break and
   ///   check-in count evaluation (preventing westward timezone travel from
   ///   throwing or corrupting history).
+  /// - [pauseRanges] are inclusive local-calendar intervals exempt from
+  ///   penalties: a missed paused day/week never consumes a shield and never
+  ///   resets the streak, while check-ins on paused dates still count normally.
   /// - [StreakSnapshot.totalCheckIns] counts distinct active check-in dates on
   ///   or before [todayLocalDate].
+  /// - [StreakSnapshot.effectiveWeeklyTarget] is
+  ///   `min(weeklyTarget, 7 - pausedDaysInCurrentIsoWeek)` for both daily and
+  ///   weekly habits, including the empty-history return path.
   /// - [StreakEvaluationResult.newlyAppliedShieldUsages] contains the subset
   ///   of deterministically consumed shields whose `coveredDate` is absent from
   ///   [existingShieldUsages].
@@ -58,13 +64,11 @@ abstract final class StreakEngine {
     }
 
     final pauses = pauseRanges.toList(growable: false);
-    final effectiveTarget = habit.frequencyType == FrequencyType.weekly
-        ? _adjustedWeeklyTarget(
-            weekMonday: todayLocalDate.isoWeekMonday(),
-            target: habit.targetDaysPerWeek,
-            pauseRanges: pauses,
-          )
-        : habit.targetDaysPerWeek;
+    final effectiveTarget = _adjustedWeeklyTarget(
+      weekMonday: todayLocalDate.isoWeekMonday(),
+      target: habit.targetDaysPerWeek,
+      pauseRanges: pauses,
+    );
 
     if (filteredDates.isEmpty || earliestDate == null) {
       return StreakEvaluationResult(
@@ -103,6 +107,7 @@ abstract final class StreakEngine {
         initialShields: initialShields,
         existingCoveredKeys: existingCoveredKeys,
         pauseRanges: pauses,
+        effectiveWeeklyTarget: effectiveTarget,
       ),
       FrequencyType.weekly => _evaluateWeekly(
         habit: habit,
@@ -114,6 +119,7 @@ abstract final class StreakEngine {
         initialShields: initialShields,
         existingCoveredKeys: existingCoveredKeys,
         pauseRanges: pauses,
+        effectiveWeeklyTarget: effectiveTarget,
       ),
     };
   }
@@ -128,19 +134,26 @@ abstract final class StreakEngine {
     required int initialShields,
     required Set<String> existingCoveredKeys,
     required List<PauseRange> pauseRanges,
+    required int effectiveWeeklyTarget,
   }) {
     var shields = initialShields;
     var runningStreak = 0;
     var longestStreak = 0;
     var consecutiveSinceLastEarn = 0;
     var weeklyProgressCount = 0;
+    final hasPauses = pauseRanges.isNotEmpty;
 
     final appliedShields = <ShieldUsageRecord>[];
     final appliedShieldDates = <LocalDate>{};
 
     for (var d = earliestDate; d <= todayLocalDate; d = d.addDays(1)) {
       final hasCheckIn = filteredDates.contains(d);
-      if (!hasCheckIn && pauseRanges.any((range) => range.contains(d))) {
+      // Paused dates without a check-in are skipped entirely: no shield is
+      // consumed and the running streak / earn cadence stays frozen. A
+      // check-in on a paused date still counts normally (handled below).
+      if (!hasCheckIn &&
+          hasPauses &&
+          pauseRanges.any((range) => range.contains(d))) {
         continue;
       }
       if (hasCheckIn) {
@@ -202,7 +215,7 @@ abstract final class StreakEngine {
         isCompletedToday: isCompletedToday,
         weeklyProgressCount: weeklyProgressCount,
         weeklyTarget: habit.targetDaysPerWeek,
-        effectiveWeeklyTarget: habit.targetDaysPerWeek,
+        effectiveWeeklyTarget: effectiveWeeklyTarget,
         shieldsRemaining: shields,
         streakStatus: streakStatus,
         totalCheckIns: filteredDates.length,
@@ -224,6 +237,7 @@ abstract final class StreakEngine {
     required int initialShields,
     required Set<String> existingCoveredKeys,
     required List<PauseRange> pauseRanges,
+    required int effectiveWeeklyTarget,
   }) {
     // Bucket distinct active check-ins (all <= todayLocalDate) by ISO Monday.
     final countsByWeekMonday = <LocalDate, int>{};
@@ -238,6 +252,7 @@ abstract final class StreakEngine {
     var longestStreak = 0;
     var consecutiveWeeksSinceEarn = 0;
     var weeklyProgressCount = 0;
+    final hasPauses = pauseRanges.isNotEmpty;
 
     final appliedShields = <ShieldUsageRecord>[];
     final appliedShieldDates = <LocalDate>{};
@@ -245,18 +260,23 @@ abstract final class StreakEngine {
     for (var w = w0; w <= wToday; w = w.addDays(7)) {
       final count = countsByWeekMonday[w] ?? 0;
       var pausedDays = 0;
-      for (var offset = 0; offset < 7; offset += 1) {
-        final day = w.addDays(offset);
-        if (pauseRanges.any((range) => range.contains(day))) {
-          pausedDays += 1;
+      if (hasPauses) {
+        for (var offset = 0; offset < 7; offset += 1) {
+          final day = w.addDays(offset);
+          if (pauseRanges.any((range) => range.contains(day))) {
+            pausedDays += 1;
+          }
         }
       }
-      if (pausedDays == 7) {
-        continue;
-      }
-      final adjustedTarget = math.min(habit.targetDaysPerWeek, 7 - pausedDays);
 
       if (w < wToday) {
+        // A fully paused past week is frozen: it neither increments nor
+        // resets the streak, never consumes a shield, and never advances the
+        // shield-earn cadence.
+        if (pausedDays == 7) {
+          continue;
+        }
+        final adjustedTarget = math.min(habit.targetDaysPerWeek, 7 - pausedDays);
         if (count >= adjustedTarget) {
           runningStreak += 1;
           if (runningStreak > longestStreak) {
@@ -284,8 +304,16 @@ abstract final class StreakEngine {
           }
         }
       } else {
-        // Current in-progress ISO week (w == wToday).
+        // Current in-progress ISO week (w == wToday). Progress always reports
+        // the distinct active check-in count in the current ISO week, even
+        // when the week is fully paused.
         weeklyProgressCount = count;
+        if (pausedDays == 7) {
+          // Fully paused current week: freeze streak/shields/earn cadence.
+          // Status resolves to `active` below because effective target is 0.
+          continue;
+        }
+        final adjustedTarget = math.min(habit.targetDaysPerWeek, 7 - pausedDays);
         if (count >= adjustedTarget) {
           runningStreak += 1;
           if (runningStreak > longestStreak) {
@@ -302,12 +330,7 @@ abstract final class StreakEngine {
     }
 
     final StreakStatus streakStatus;
-    final currentWeekAdjustedTarget = _adjustedWeeklyTarget(
-      weekMonday: wToday,
-      target: habit.targetDaysPerWeek,
-      pauseRanges: pauseRanges,
-    );
-    if (weeklyProgressCount >= currentWeekAdjustedTarget) {
+    if (weeklyProgressCount >= effectiveWeeklyTarget) {
       streakStatus = StreakStatus.active;
     } else if (runningStreak == 0 && weeklyProgressCount == 0) {
       streakStatus = StreakStatus.broken;
@@ -333,7 +356,7 @@ abstract final class StreakEngine {
         isCompletedToday: isCompletedToday,
         weeklyProgressCount: weeklyProgressCount,
         weeklyTarget: habit.targetDaysPerWeek,
-        effectiveWeeklyTarget: currentWeekAdjustedTarget,
+        effectiveWeeklyTarget: effectiveWeeklyTarget,
         shieldsRemaining: shields,
         streakStatus: streakStatus,
         totalCheckIns: filteredDates.length,
