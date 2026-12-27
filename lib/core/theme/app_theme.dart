@@ -26,17 +26,17 @@ final themeModeProvider = NotifierProvider<ThemeModeController, ThemeMode>(
   ThemeModeController.new,
 );
 
-/// Builds the "Focused Momentum" Light and Dark Material 3 [ThemeData]
+/// Builds the "Slate Kinetic" Light and Dark Material 3 [ThemeData]
 /// instances with [StreakBuddyColors], [StreakBuddySpacing], and
 /// [StreakBuddyRadii] extensions registered.
 abstract final class AppTheme {
-  /// Light Material 3 theme ("Focused Momentum").
+  /// Light Material 3 theme ("Slate Kinetic").
   static ThemeData light() => _buildTheme(
     brightness: Brightness.light,
     colors: StreakBuddyColors.light,
   );
 
-  /// Dark Material 3 theme ("Focused Momentum").
+  /// Dark Material 3 theme ("Slate Kinetic").
   static ThemeData dark() =>
       _buildTheme(brightness: Brightness.dark, colors: StreakBuddyColors.dark);
 
@@ -241,15 +241,15 @@ abstract final class AppTheme {
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radii.control),
-          borderSide: BorderSide(color: colors.borderStrong, width: 1),
+          borderSide: BorderSide(color: colors.borderHairline, width: 1),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radii.control),
-          borderSide: BorderSide(color: colors.borderStrong, width: 1),
+          borderSide: BorderSide(color: colors.borderHairline, width: 1),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radii.control),
-          borderSide: BorderSide(color: colors.brandPrimary, width: 2),
+          borderSide: BorderSide(color: colors.brandPrimary, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radii.control),
@@ -257,7 +257,7 @@ abstract final class AppTheme {
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radii.control),
-          borderSide: BorderSide(color: colors.error, width: 2),
+          borderSide: BorderSide(color: colors.error, width: 1.5),
         ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(

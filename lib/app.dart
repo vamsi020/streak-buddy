@@ -5,7 +5,7 @@ import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 
 /// Root Flutter widget for Streak Buddy wired to Riverpod, GoRouter, and the
-/// "Focused Momentum" Light & Dark Material 3 themes.
+/// "Slate Kinetic" Light & Dark Material 3 themes.
 class StreakBuddyApp extends ConsumerWidget {
   const StreakBuddyApp({super.key});
 

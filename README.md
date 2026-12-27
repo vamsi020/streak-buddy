@@ -6,7 +6,7 @@ Cross-platform social streak and activity tracking app built with **Flutter** an
 - **Offline-first local persistence:** Drift (SQLite) schema v3 with client-generated UUID v4 keys, `YYYY-MM-DD` local-date check-in uniqueness, soft-delete tombstones, a `habit_pause_periods` table for local-date archive intervals, and transactional `sync_outbox` events for habits and pause periods ready for Slice 2 cloud sync. Android backup is disabled; iOS excludes only the exact SQLite database file and its `-wal`/`-shm` sidecars from iCloud backup.
 - **Zero-PII anonymous identity:** Device-bound Ed25519 keypair stored in OS secure storage (`flutter_secure_storage`), deterministic anonymous handle/ID/fingerprint, canonical JSON payload signing, and mandatory Device-Loss Disclosure Gate.
 - **Flexible habits & deterministic streaks:** Daily and weekly (`1..6` days/week with rest days) habits, auto-consumed & replenishable streak shields (start `1`, max `3`), pure-Dart `StreakEngine`, and 7 monotonic milestone badges.
-- **Material 3 UI ("Focused Momentum"):** Light, Dark, and System themes with accessible contrast, `>= 48x48dp` touch targets, and tabular numerals.
+- **Material 3 UI ("Slate Kinetic"):** Light, Dark, and System themes with accessible contrast, `>= 48x48dp` touch targets, and tabular numerals.
 
 Upcoming slices:
 - **Slice 2:** Supabase schema + RLS, background sync queue, atomic Claim Account migration, Public vs. Anonymous visibility tiers, photo proof uploads.
@@ -38,6 +38,18 @@ Web support is isolated cleanly under `web/` for fast interactive UI testing in 
 ```bash
 flutter run -d chrome
 ```
+
+### Mobile Preview via ngrok
+
+To open the web build on your phone over cellular, run:
+
+```bash
+./scripts/dev-mobile.sh
+```
+
+This starts Flutter's web server on `127.0.0.1:8080` and exposes it at your configured ngrok domain (`NGROK_DOMAIN=<your-domain>.ngrok-free.dev ./scripts/dev-mobile.sh`; optionally override `WEB_PORT` or `WEB_HOST`). If an ngrok tunnel for that domain is already running on port 4040, it is reused; otherwise the script starts one and stops it on exit.
+
+> **Note:** On the ngrok free tier, the first visit may show an ngrok interstitial page — tap “Visit Site” to continue. The tunnel is publicly reachable while running.
 
 > **Note:** On web, `flutter_secure_storage` uses browser Web Crypto / `localStorage` instead of hardware-backed iOS Keychain / Android Keystore. Always verify hardware enclave behavior on iOS/Android before release.
 
