@@ -7,7 +7,23 @@
     "fileId": "6dc54a08-32ae-8112-8009-288afd111cfa",
     "pageName": "Refined - Slate Kinetic",
     "pageId": "9297c3a8-3dfe-8025-8009-290b27f24c65",
-    "tokenSets": ["SlateKinetic-Dark", "SlateKinetic-Light"]
+    "tokenSets": ["SlateKinetic-Dark", "SlateKinetic-Light"],
+    "slice1ScreensPage": {
+      "pageName": "Refined - Slate Kinetic (Slice 1)",
+      "pageId": "9297c3a8-3dfe-8025-8009-29b4c138f04a",
+      "boards": [
+        {
+          "name": "Slate Kinetic Slice 1 — Onboarding, Habit Form & Detail",
+          "id": "9297c3a8-3dfe-8025-8009-29b4f0bbf888",
+          "screens": ["Onboarding (Dark)", "Habit Form (Dark)", "Habit Detail (Dark)", "Onboarding (Light)", "Habit Form (Light)", "Habit Detail (Light)"]
+        },
+        {
+          "name": "Slate Kinetic Slice 1 — Badges & Profile",
+          "id": "9297c3a8-3dfe-8025-8009-29b528cc8d2f",
+          "screens": ["Badges (Dark)", "Badges (Light)", "Profile (Dark)", "Profile (Light)"]
+        }
+      ]
+    }
   },
   "themes": {
     "dark": {

@@ -11,7 +11,8 @@ Governs Streak Buddy's cross-platform Flutter visual language (**"Slate Kinetic"
 
 ## Contracts
 - **Penpot-First Design Gate:** Before writing or modifying Flutter UI code for new screens or visual redesigns, agents must explore, refine, and visually inspect the design in **Penpot** (via the Penpot MCP server), export PNG previews, and obtain explicit user approval. Canonical token handoff: `.open-factory/design/slate-kinetic-tokens.json`.
-  - **Approved Penpot Source:** File `6dc54a08-32ae-8112-8009-288afd111cfa`, page `Refined - Slate Kinetic` (`9297c3a8-3dfe-8025-8009-290b27f24c65`), token sets `SlateKinetic-Dark` & `SlateKinetic-Light`.
+  - **Approved Penpot Source:** File `6dc54a08-32ae-8112-8009-288afd111cfa`, page `Refined - Slate Kinetic` (`9297c3a8-3dfe-8025-8009-290b27f24c65`, Today & Squad Dark/Light), token sets `SlateKinetic-Dark` & `SlateKinetic-Light`.
+  - **Slice 1 Extension (Pending User Approval for Flutter Implementation):** Page `Refined - Slate Kinetic (Slice 1)` (`9297c3a8-3dfe-8025-8009-29b4c138f04a`) — Board 1 `Slate Kinetic Slice 1 — Onboarding, Habit Form & Detail` (`9297c3a8-3dfe-8025-8009-29b4f0bbf888`) and Board 2 `Slate Kinetic Slice 1 — Badges & Profile` (`9297c3a8-3dfe-8025-8009-29b528cc8d2f`).
 - **Framework & Theme Architecture:** Flutter Material 3 (`ThemeData(useMaterial3: true)`) with `ThemeExtension<StreakBuddyColors>`, `StreakBuddySpacing`, and `StreakBuddyRadii` in `lib/core/theme/`, derived from and extending `.open-factory/design/slate-kinetic-tokens.json` (Slate Kinetic v1.0). The extensions normalize approved tokens for runtime use (e.g., `bg`→`surfaceCanvas`, `elevated`→`surfaceSubtle`, `primarySoft`→`brandPrimaryContainer`) and add component-needed semantic tokens (warning colors, streak status palettes, `fabClearance: 88`, `touchMin: 48`) that are not all present verbatim in the JSON handoff.
 - **Theme Mode Control:** Supports Light, Dark, and System modes, with an in-app `SegmentedButton` switcher (`System` / `Light` / `Dark`, defaulting to `System`) on `/profile`.
 - **Visual Direction ("Slate Kinetic" — Modern, Airy, Dual-Theme):**
@@ -45,7 +46,7 @@ Governs Streak Buddy's cross-platform Flutter visual language (**"Slate Kinetic"
 
 ## Pitfalls
 - Penpot MCP exports of `shapeId: "page"` can zoom into a clipped corner; always export specific board IDs for visual inspection.
-- In Penpot, prefer `DM Sans` over `Inter` for pills/icons with Unicode symbols to avoid missing-glyph tofu boxes, and use explicit widths on pill boards instead of auto-width flex sizing.
+- In Penpot, prefer `DM Sans` over `Inter` for pills/icons with Unicode symbols to avoid missing-glyph tofu boxes, and use explicit widths on pill boards instead of auto-width flex sizing. For checkmarks (`✓`), prefer inline SVG vector paths (`penpot.createShapeFromSvg`) so checkboxes and history dots never render as tofu boxes across fonts/renderers.
 - Avoid fixed-height habit cards that clip 60-char titles or break at `2.0x` font scale.
 - Avoid overlapping the habit card tap target with the trailing one-tap check-in button without `>= 12dp` separation.
 - Never render interactive-looking dead buttons for Slice 2 upcoming features.
