@@ -260,7 +260,7 @@ class SbWeeklyTargetSelector extends StatelessWidget {
             Text(
               readoutLabel,
               style: textTheme.labelLarge?.copyWith(
-                color: accent.accent,
+                color: accent.onContainer,
                 fontFeatures: AppTheme.tabularFigures,
               ),
             ),

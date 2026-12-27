@@ -688,7 +688,7 @@ class _WeekStrip extends StatelessWidget {
                   labels[i],
                   style: textTheme.labelSmall?.copyWith(
                     color: i == todayIndex
-                        ? colors.brandPrimary
+                        ? colors.brandOnPrimaryContainer
                         : colors.textSecondary,
                     fontWeight: i == todayIndex
                         ? FontWeight.w700
