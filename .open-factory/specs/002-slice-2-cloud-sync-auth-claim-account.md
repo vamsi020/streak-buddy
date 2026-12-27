@@ -1,9 +1,10 @@
 ---
 id: 002-slice-2-cloud-sync-auth-claim-account
 title: Slice 2: Cloud Sync, Auth & Claim Account
-status: draft
+status: approved
 created: 2026-12-27T21:02:36.324Z
-updated: 2026-12-27T22:41:06.586Z
+updated: 2026-12-27T22:47:42.854Z
+issue: 8
 ---
 ## Problem
 Streak Buddy Slice 1 is deliberately local-only: the app works without network access or an account, stores an Ed25519 device identity in OS secure storage, and records all mutations in a transactional Drift `sync_outbox` table, but nothing drains that outbox. A user who loses their device, uninstalls the app, or clears app storage permanently loses all habits, check-ins, shields, and badges. Users also cannot move their history to a second device, cannot optionally opt into a recoverable account, and cannot choose a pseudonymous public visibility tier for future social features.
