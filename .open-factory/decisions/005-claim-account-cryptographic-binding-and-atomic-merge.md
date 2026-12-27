@@ -1,7 +1,7 @@
 ---
 id: 005-claim-account-cryptographic-binding-and-atomic-merge
 title: Claim Account Cryptographic Binding and Atomic Merge
-status: proposed
+status: accepted
 source: documented
 date: 2026-12-27
 ---

@@ -1,7 +1,7 @@
 ---
 id: 004-supabase-sync-protocol-with-rls-and-rpc-only-writes
 title: Supabase Sync Protocol with RLS and RPC-Only Writes
-status: proposed
+status: accepted
 source: documented
 date: 2026-12-27
 ---
