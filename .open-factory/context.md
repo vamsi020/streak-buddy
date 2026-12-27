@@ -5,7 +5,7 @@ Cross-platform activity tracking and social streak application combining flexibl
 
 ## Target MVP Stack
 - **Mobile Client**: Flutter (Dart) — single cross-platform codebase (iOS & Android)
-- **Local Storage & Sync**: Drift (SQLite) + platform secure storage (iOS Keychain / Android Keystore) for local cryptographic keys + background sync queue
+- **Local Storage & Sync**: Drift (SQLite; Slice 1 schema v3) + platform secure storage (iOS Keychain / Android Keystore via `flutter_secure_storage` v11 native AES-GCM defaults, not `EncryptedSharedPreferences`) for local cryptographic keys + background sync queue
 - **Backend (BaaS)**: Supabase (All-in-One)
   - **Database**: PostgreSQL + JSONB
   - **API & Security**: PostgREST + Row Level Security (RLS) — no custom middleware for MVP

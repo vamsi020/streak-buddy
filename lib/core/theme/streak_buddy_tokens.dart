@@ -476,6 +476,9 @@ final class StreakBuddySpacing extends ThemeExtension<StreakBuddySpacing> {
   final double xxxl;
   final double touchMin;
 
+  /// Bottom scroll clearance reserving room for the extended FAB (`88dp`).
+  final double fabClearance;
+
   const StreakBuddySpacing({
     required this.xs,
     required this.sm,
@@ -485,6 +488,7 @@ final class StreakBuddySpacing extends ThemeExtension<StreakBuddySpacing> {
     required this.xxl,
     required this.xxxl,
     required this.touchMin,
+    required this.fabClearance,
   });
 
   /// Canonical 4dp-grid spacing scale.
@@ -497,6 +501,7 @@ final class StreakBuddySpacing extends ThemeExtension<StreakBuddySpacing> {
     xxl: 24,
     xxxl: 32,
     touchMin: 48,
+    fabClearance: 88,
   );
 
   @override
@@ -509,6 +514,7 @@ final class StreakBuddySpacing extends ThemeExtension<StreakBuddySpacing> {
     double? xxl,
     double? xxxl,
     double? touchMin,
+    double? fabClearance,
   }) {
     return StreakBuddySpacing(
       xs: xs ?? this.xs,
@@ -519,6 +525,7 @@ final class StreakBuddySpacing extends ThemeExtension<StreakBuddySpacing> {
       xxl: xxl ?? this.xxl,
       xxxl: xxxl ?? this.xxxl,
       touchMin: touchMin ?? this.touchMin,
+      fabClearance: fabClearance ?? this.fabClearance,
     );
   }
 
@@ -534,6 +541,7 @@ final class StreakBuddySpacing extends ThemeExtension<StreakBuddySpacing> {
       xxl: lerpDouble(xxl, other.xxl, t)!,
       xxxl: lerpDouble(xxxl, other.xxxl, t)!,
       touchMin: lerpDouble(touchMin, other.touchMin, t)!,
+      fabClearance: lerpDouble(fabClearance, other.fabClearance, t)!,
     );
   }
 }

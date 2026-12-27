@@ -41,6 +41,7 @@ void main() {
       clock: clock,
       checkInRepository: checkInRepository,
       badgeRepository: badgeRepository,
+      habitRepository: habitRepository,
     );
   });
 
@@ -130,6 +131,48 @@ void main() {
             .toList();
         expect(checkInOutbox, hasLength(2));
         expect(checkInOutbox.last.operation, 'upsert');
+      },
+    );
+
+    test(
+      'checkInToday resurrection preserves previous note when note is null/blank and updates when supplied',
+      () async {
+        final habit = await createDailyHabit();
+
+        final original = await checkInRepository.checkInToday(
+          habitId: habit.id,
+          note: 'Keep this reflection',
+        );
+        await checkInRepository.undoCheckInToday(habitId: habit.id);
+
+        clock.setNowUtc(DateTime.utc(2026, 4, 1, 9, 15, 0));
+        final resurrectedNull = await checkInRepository.checkInToday(
+          habitId: habit.id,
+        );
+        expect(resurrectedNull.id, original.id);
+        expect(resurrectedNull.isDeleted, isFalse);
+        expect(resurrectedNull.note, 'Keep this reflection');
+
+        await checkInRepository.undoCheckInToday(habitId: habit.id);
+        clock.setNowUtc(DateTime.utc(2026, 4, 1, 9, 20, 0));
+        final resurrectedBlank = await checkInRepository.checkInToday(
+          habitId: habit.id,
+          note: '   ',
+        );
+        expect(resurrectedBlank.note, 'Keep this reflection');
+
+        await checkInRepository.undoCheckInToday(habitId: habit.id);
+        clock.setNowUtc(DateTime.utc(2026, 4, 1, 9, 25, 0));
+        final resurrectedWithNote = await checkInRepository.checkInToday(
+          habitId: habit.id,
+          note: 'Replacement note',
+        );
+        expect(resurrectedWithNote.id, original.id);
+        expect(resurrectedWithNote.note, 'Replacement note');
+        expect(
+          (await db.select(db.checkIns).get()).single.note,
+          'Replacement note',
+        );
       },
     );
 
@@ -397,23 +440,121 @@ void main() {
         await controller.checkInToday(habitId: habit.id);
       }
 
-      await habitRepository.archiveHabit(habit.id);
+      await controller.archiveHabit(habitId: habit.id);
       clock.advanceDays(10);
       final archived = await controller.reconcileAllHabits();
       expect(archived.evaluationsByHabitId, isEmpty);
       expect(await db.select(db.shieldUsages).get(), isEmpty);
 
-      await habitRepository.unarchiveHabit(habit.id);
-      final restored = await controller.reconcileAllHabits();
+      final restored = await controller.unarchiveHabit(habitId: habit.id);
       final evaluation = restored.evaluationsByHabitId[habit.id]!;
       expect(evaluation.snapshot.currentStreak, 7);
       expect(evaluation.snapshot.shieldsRemaining, 2);
       expect(evaluation.appliedShieldUsages, isEmpty);
+      final restoredHabit = await habitRepository.getHabitById(habit.id);
+      expect(restoredHabit!.shieldsRemaining, 2);
 
       await controller.checkInToday(habitId: habit.id);
       final afterResume = await controller.reconcileAllHabits();
       expect(afterResume.evaluationsByHabitId[habit.id]!.snapshot.currentStreak, 8);
     });
+
+    test(
+      'archiveHabit persists pre-archive shield usage and badges at the archive boundary',
+      () async {
+        final habit = await createDailyHabit();
+        for (var i = 0; i < 4; i++) {
+          if (i > 0) clock.advanceDays(1);
+          await controller.checkInToday(habitId: habit.id);
+        }
+        // Day 5 (2026-04-05) is missed; archive on day 6 (2026-04-06).
+        clock.advanceDays(2);
+        final archiveResult = await controller.archiveHabit(habitId: habit.id);
+
+        final day5 = LocalDate(2026, 4, 5);
+        expect(
+          archiveResult.newlyPersistedShieldsByHabitId[habit.id],
+          [
+            ShieldUsageRecord(
+              coveredDate: day5,
+              reason: ShieldUsageReason.missedDay,
+            ),
+          ],
+        );
+        expect(
+          archiveResult.newlyUnlockedBadges.map((b) => b.badgeId),
+          contains(BadgeCatalog.shieldSaver),
+        );
+
+        final archivedHabit = await habitRepository.getHabitById(habit.id);
+        expect(archivedHabit!.isArchived, isTrue);
+        expect(archivedHabit.shieldsRemaining, 0);
+
+        final persistedShields = await checkInRepository
+            .watchShieldUsagesForHabit(habit.id)
+            .first;
+        expect(persistedShields, [
+          ShieldUsageRecord(
+            coveredDate: day5,
+            reason: ShieldUsageReason.missedDay,
+          ),
+        ]);
+        expect(
+          (await db.select(db.badgeUnlocks).get()).map((b) => b.badgeId),
+          containsAll([
+            BadgeCatalog.firstCheckIn,
+            BadgeCatalog.streak3,
+            BadgeCatalog.shieldSaver,
+          ]),
+        );
+
+        // unarchiveHabit reconciles immediately as of the restore date.
+        clock.advanceDays(3);
+        final restored = await controller.unarchiveHabit(habitId: habit.id);
+        expect(restored.evaluationsByHabitId.containsKey(habit.id), isTrue);
+        expect(
+          restored.evaluationsByHabitId[habit.id]!.snapshot.currentStreak,
+          4,
+        );
+        expect(
+          restored.evaluationsByHabitId[habit.id]!.snapshot.shieldsRemaining,
+          0,
+        );
+        expect(
+          (await habitRepository.getHabitById(habit.id))!.shieldsRemaining,
+          0,
+        );
+      },
+    );
+
+    test(
+      'sync_outbox emits only the five documented entity types across all '
+      'core write flows',
+      () async {
+        const documentedEntityTypes = <String>{
+          'habit',
+          'check_in',
+          'shield_usage',
+          'badge_unlock',
+          'habit_pause_period',
+        };
+
+        final habit = await createDailyHabit();
+        for (var i = 0; i < 7; i++) {
+          if (i > 0) clock.advanceDays(1);
+          await controller.checkInToday(habitId: habit.id);
+        }
+        clock.advanceDays(2); // miss a day -> shield_usage + shield_saver badge
+        await controller.reconcileAllHabits();
+        await controller.archiveHabit(habitId: habit.id);
+        await controller.unarchiveHabit(habitId: habit.id);
+
+        final outboxRows = await db.select(db.syncOutbox).get();
+        final emittedTypes = outboxRows.map((r) => r.entityType).toSet();
+        expect(emittedTypes, documentedEntityTypes);
+        expect(documentedEntityTypes, hasLength(5));
+      },
+    );
 
     test('cadence edits remove stale shield rows deterministically', () async {
       final habit = await createDailyHabit();

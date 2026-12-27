@@ -36,11 +36,18 @@ class BadgesScreen extends ConsumerWidget {
             Padding(
               padding: EdgeInsets.only(right: spacing.lg),
               child: Center(
-                child: Text(
-                  '$unlockedCount / $totalCount unlocked',
-                  style: textTheme.labelLarge?.copyWith(
-                    color: colors.textSecondary,
-                    fontFeatures: AppTheme.tabularFigures,
+                // Match Material's AppBar title text-scale clamp so the
+                // summary counter never overflows the action row at 2.0x.
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.34,
+                  child: Text(
+                    '$unlockedCount / $totalCount unlocked',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.labelLarge?.copyWith(
+                      color: colors.textSecondary,
+                      fontFeatures: AppTheme.tabularFigures,
+                    ),
                   ),
                 ),
               ),
@@ -302,8 +309,8 @@ class SbBadgeCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 48,
-                height: 48,
+                width: spacing.touchMin,
+                height: spacing.touchMin,
                 decoration: BoxDecoration(
                   color: accentContainer,
                   borderRadius: BorderRadius.circular(radii.control),

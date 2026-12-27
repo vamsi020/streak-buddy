@@ -3,7 +3,7 @@
 Cross-platform social streak and activity tracking app built with **Flutter** and **Supabase** (offline-first, privacy-first, zero-PII anonymous mode).
 
 ## Current Status — Slice 1: Foundation & Offline-First Core
-- **Offline-first local persistence:** Drift (SQLite) schema v3 with client-generated UUID v4 keys, `YYYY-MM-DD` local-date check-in uniqueness, soft-delete tombstones, a `habit_pause_periods` table for local-date archive intervals, and transactional `sync_outbox` events for habits and pause periods ready for Slice 2 cloud sync. Android backup is disabled; iOS excludes only the exact SQLite database file and its `-wal`/`-shm` sidecars from iCloud backup.
+- **Offline-first local persistence:** Drift (SQLite) schema v3 with client-generated UUID v4 keys for user-authored syncable entities, `YYYY-MM-DD` local-date check-in uniqueness, soft-delete tombstones, a `habit_pause_periods` table for local-date archive intervals, and a transactional `sync_outbox` emitting `habit`, `check_in`, `shield_usage`, `badge_unlock`, and `habit_pause_period` events ready for Slice 2 cloud sync. Android backup is disabled; iOS excludes the dedicated `<Documents>/streak_buddy/` database directory (covering `streak_buddy.sqlite` plus `-journal`, `-wal`, and `-shm` sidecars created at any time) from iCloud backup.
 - **Zero-PII anonymous identity:** Device-bound Ed25519 keypair stored in OS secure storage (`flutter_secure_storage`), deterministic anonymous handle/ID/fingerprint, canonical JSON payload signing, and mandatory Device-Loss Disclosure Gate.
 - **Flexible habits & deterministic streaks:** Daily and weekly (`1..6` days/week with rest days) habits, auto-consumed & replenishable streak shields (start `1`, max `3`), pure-Dart `StreakEngine`, and 7 monotonic milestone badges.
 - **Material 3 UI ("Slate Kinetic"):** Light, Dark, and System themes with accessible contrast, `>= 48x48dp` touch targets, and tabular numerals.
@@ -17,6 +17,7 @@ Upcoming slices:
 
 ### Prerequisites
 - Flutter SDK (tested with Flutter `3.50.x` / Dart `3.14.x`)
+- For the optional mobile preview script only: `ngrok`, `curl`, and `python3` on `PATH`
 
 ### Setup & Codegen
 ```bash
@@ -41,7 +42,7 @@ flutter run -d chrome
 
 ### Mobile Preview via ngrok
 
-To open the web build on your phone over cellular, run:
+Requires `ngrok` (authenticated with a configured domain), `curl`, and `python3` in addition to Flutter. To open the web build on your phone over cellular, run:
 
 ```bash
 ./scripts/dev-mobile.sh

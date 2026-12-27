@@ -229,6 +229,108 @@ void main() {
       );
     }
 
+    test(
+      'rejects malformed v2 pause created_at without migrating schema',
+      () async {
+        await db.close();
+        final dir = await Directory.systemTemp.createTemp('streak-malformed-v2-created-');
+        addTearDown(() => dir.delete(recursive: true));
+        final path = '${dir.path}/streak.sqlite';
+        await _createLegacyHabitSchema(path, version: 2);
+        final fixture = NativeDatabase(File(path), enableMigrations: false);
+        await fixture.ensureOpen(_LegacyDatabase(fixture));
+        await fixture.runCustom('''INSERT INTO habits VALUES
+          ('habit','Habit',NULL,'run','ember','daily',7,0,1,1,
+           '2026-01-01T00:00:00.000Z','2026-01-02T00:00:00.000Z',NULL,NULL)''');
+        await fixture.runCustom('''INSERT INTO habit_pause_periods VALUES
+          ('pause','habit','2026-02-03T23:30:00.000Z',NULL,'bad-created-at')''');
+        await fixture.close();
+
+        db = AppDatabase.forTesting(NativeDatabase(File(path)));
+        await expectLater(
+          db.customSelect('SELECT 1').get(),
+          throwsA(
+            isA<StateError>().having(
+              (e) => e.message,
+              'message',
+              allOf(
+                contains('Migration failed'),
+                contains('habit_pause_periods.created_at'),
+                contains('bad-created-at'),
+              ),
+            ),
+          ),
+        );
+        await db.close();
+
+        final untouched = NativeDatabase(File(path), enableMigrations: false);
+        await untouched.ensureOpen(_LegacyDatabase(untouched));
+        final userVersion = await untouched.runSelect(
+          'PRAGMA user_version',
+          [],
+        );
+        expect(userVersion.single.values.single, 2);
+        final columns = await untouched.runSelect(
+          "PRAGMA table_info('habit_pause_periods')",
+          [],
+        );
+        expect(
+          columns.map((row) => row['name']),
+          isNot(contains('start_date')),
+        );
+        await untouched.close();
+        db = AppDatabase.forTesting(NativeDatabase.memory());
+      },
+    );
+
+    test(
+      'rejects malformed v1 habit created_at without creating pause table',
+      () async {
+        await db.close();
+        final dir = await Directory.systemTemp.createTemp('streak-malformed-v1-created-');
+        addTearDown(() => dir.delete(recursive: true));
+        final path = '${dir.path}/streak.sqlite';
+        await _createLegacyHabitSchema(path, version: 1);
+        final fixture = NativeDatabase(File(path), enableMigrations: false);
+        await fixture.ensureOpen(_LegacyDatabase(fixture));
+        await fixture.runCustom('''INSERT INTO habits VALUES
+          ('bad','Bad',NULL,'run','ember','daily',7,0,1,1,
+           'not-a-created-timestamp','2026-01-02T00:00:00.000Z',NULL,NULL)''');
+        await fixture.close();
+
+        db = AppDatabase.forTesting(NativeDatabase(File(path)));
+        await expectLater(
+          db.customSelect('SELECT 1').get(),
+          throwsA(
+            isA<StateError>().having(
+              (e) => e.message,
+              'message',
+              allOf(
+                contains('Migration failed'),
+                contains('habits.created_at'),
+              ),
+            ),
+          ),
+        );
+        await db.close();
+
+        final untouched = NativeDatabase(File(path), enableMigrations: false);
+        await untouched.ensureOpen(_LegacyDatabase(untouched));
+        final userVersion = await untouched.runSelect(
+          'PRAGMA user_version',
+          [],
+        );
+        expect(userVersion.single.values.single, 1);
+        final pauseTable = await untouched.runSelect(
+          "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'habit_pause_periods'",
+          [],
+        );
+        expect(pauseTable, isEmpty);
+        await untouched.close();
+        db = AppDatabase.forTesting(NativeDatabase.memory());
+      },
+    );
+
     test('creates all 7 tables and check_ins composite index', () async {
       final tableRows = await db
           .customSelect(

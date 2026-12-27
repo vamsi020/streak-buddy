@@ -26,13 +26,24 @@ import UIKit
       }
 
       do {
-        // Exclude only Drift's database and sidecar files. The Documents
-        // directory can hold unrelated app data and must remain backup-eligible.
-        for urlValue in paths.map(URL.init(fileURLWithPath:)) where FileManager.default.fileExists(atPath: urlValue.path) {
-          var url = urlValue
+        let fileManager = FileManager.default
+        for (index, path) in paths.enumerated() {
+          let url = URL(fileURLWithPath: path)
+          if !fileManager.fileExists(atPath: path) {
+            // The first path is the dedicated database directory; create it so
+            // excluding the directory also covers SQLite sidecars created after
+            // the database opens. Non-existent sidecars are covered by the
+            // directory exclusion and need no individual resource update.
+            if index == 0 {
+              try fileManager.createDirectory(at: url, withIntermediateDirectories: true)
+            } else {
+              continue
+            }
+          }
+          var target = url
           var values = URLResourceValues()
           values.isExcludedFromBackup = true
-          try url.setResourceValues(values)
+          try target.setResourceValues(values)
         }
         result(nil)
       } catch {

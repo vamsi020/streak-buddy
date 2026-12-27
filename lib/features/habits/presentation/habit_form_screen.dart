@@ -243,18 +243,29 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
       _generalError = null;
     });
 
+    // Capture the controller and root messenger before popping so the snackbar
+    // Undo action survives disposal of this form screen's State.
+    final controller = ref.read(checkInControllerProvider);
+    final messenger = ScaffoldMessenger.of(context);
+
     try {
-      await ref.read(habitRepositoryProvider).archiveHabit(habit.id);
+      await controller.archiveHabit(habitId: habit.id);
       if (!mounted) return;
       _allowPopWithoutPrompt = true;
-      ScaffoldMessenger.of(context)
+      messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
             content: const Text('Habit archived'),
             action: SnackBarAction(
               label: 'Undo',
-              onPressed: () => _undoArchive(habit),
+              onPressed: () {
+                _undoArchive(
+                  habit: habit,
+                  controller: controller,
+                  messenger: messenger,
+                );
+              },
             ),
           ),
         );
@@ -272,17 +283,24 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
     }
   }
 
-  Future<void> _undoArchive(Habit habit) async {
+  Future<void> _undoArchive({
+    required Habit habit,
+    required CheckInController controller,
+    required ScaffoldMessengerState messenger,
+  }) async {
     try {
-      await ref.read(habitRepositoryProvider).unarchiveHabit(habit.id);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text("Restored '${habit.title}'")));
+      await controller.unarchiveHabit(habitId: habit.id);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text("Restored '${habit.title}'")),
+        );
     } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Could not undo archive')));
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Could not undo archive')),
+        );
     }
   }
 

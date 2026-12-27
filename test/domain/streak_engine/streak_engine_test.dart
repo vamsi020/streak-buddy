@@ -579,6 +579,177 @@ void main() {
       },
     );
 
+    test(
+      'daily paused current week reduces effectiveWeeklyTarget and empty '
+      'history still reports paused target',
+      () {
+        final today = LocalDate(2026, 6, 10); // Wednesday
+        final monday = today.isoWeekMonday(); // 2026-06-08
+        final pauses = [
+          PauseRange(startDate: monday, endDate: monday.addDays(1)),
+        ];
+
+        final withHistory = StreakEngine.evaluate(
+          habit: _dailyHabit(),
+          activeCheckInDates: [today],
+          existingShieldUsages: const [],
+          pauseRanges: pauses,
+          todayLocalDate: today,
+        );
+        // 7 - 2 paused days in the current ISO week.
+        expect(withHistory.snapshot.weeklyTarget, 7);
+        expect(withHistory.snapshot.effectiveWeeklyTarget, 5);
+        expect(withHistory.snapshot.weeklyProgressCount, 1);
+        expect(withHistory.snapshot.streakStatus, StreakStatus.active);
+
+        final emptyHistory = StreakEngine.evaluate(
+          habit: _dailyHabit(),
+          activeCheckInDates: const [],
+          existingShieldUsages: const [],
+          pauseRanges: pauses,
+          todayLocalDate: today,
+        );
+        expect(emptyHistory.snapshot.effectiveWeeklyTarget, 5);
+        expect(emptyHistory.snapshot.weeklyProgressCount, 0);
+        expect(emptyHistory.snapshot.streakStatus, StreakStatus.broken);
+      },
+    );
+
+    test(
+      'daily check-in on a paused date still counts while a missed paused day '
+      'never consumes a shield',
+      () {
+        final start = LocalDate(2026, 6, 1);
+        final result = StreakEngine.evaluate(
+          habit: _dailyHabit(initialShields: 1),
+          activeCheckInDates: [
+            start,
+            start.addDays(2), // paused date check-in still counts normally
+          ],
+          existingShieldUsages: const [],
+          pauseRanges: [
+            PauseRange(startDate: start.addDays(1), endDate: start.addDays(3)),
+          ],
+          todayLocalDate: start.addDays(3),
+        );
+
+        expect(result.snapshot.currentStreak, 2);
+        expect(result.snapshot.longestStreak, 2);
+        expect(result.snapshot.shieldsRemaining, 1);
+        expect(result.appliedShieldUsages, isEmpty);
+        expect(result.snapshot.totalCheckIns, 2);
+      },
+    );
+
+    test(
+      'weekly partial-pause current week uses adjusted target for BOTH '
+      'progress and status',
+      () {
+        final monday = LocalDate(2026, 6, 1);
+        final today = monday.addDays(3); // Thursday
+        final result = StreakEngine.evaluate(
+          habit: _weeklyHabit(targetDaysPerWeek: 6),
+          activeCheckInDates: [monday.addDays(2), monday.addDays(3)],
+          existingShieldUsages: const [],
+          pauseRanges: [
+            PauseRange(startDate: monday, endDate: monday.addDays(1)),
+          ],
+          todayLocalDate: today,
+        );
+
+        expect(result.snapshot.weeklyTarget, 6);
+        expect(result.snapshot.effectiveWeeklyTarget, 5); // min(6, 7 - 2)
+        expect(result.snapshot.weeklyProgressCount, 2);
+        expect(result.snapshot.streakStatus, StreakStatus.atRisk);
+        expect(result.appliedShieldUsages, isEmpty);
+      },
+    );
+
+    test(
+      'weekly fully-paused current week reports actual progress, freezes '
+      'streak/shields, and is active',
+      () {
+        final w1 = LocalDate(2026, 6, 1);
+        final w2 = w1.addDays(7);
+        final result = StreakEngine.evaluate(
+          habit: _weeklyHabit(targetDaysPerWeek: 2, initialShields: 1),
+          activeCheckInDates: [
+            w1,
+            w1.addDays(1), // week 1 completed -> streak 1
+            w2.addDays(2), // check-in on a fully paused current week
+          ],
+          existingShieldUsages: const [],
+          pauseRanges: [
+            PauseRange(startDate: w2, endDate: w2.addDays(6)),
+          ],
+          todayLocalDate: w2.addDays(4),
+        );
+
+        expect(result.snapshot.effectiveWeeklyTarget, 0);
+        expect(result.snapshot.weeklyProgressCount, 1);
+        expect(result.snapshot.currentStreak, 1);
+        expect(result.snapshot.longestStreak, 1);
+        expect(result.snapshot.shieldsRemaining, 1);
+        expect(result.snapshot.streakStatus, StreakStatus.active);
+        expect(result.appliedShieldUsages, isEmpty);
+
+        // Fully paused current week with zero check-ins still reports active
+        // via 0 >= effectiveWeeklyTarget 0 while preserving prior streak.
+        final zeroProgress = StreakEngine.evaluate(
+          habit: _weeklyHabit(targetDaysPerWeek: 2, initialShields: 1),
+          activeCheckInDates: [w1, w1.addDays(1)],
+          existingShieldUsages: const [],
+          pauseRanges: [
+            PauseRange(startDate: w2, endDate: w2.addDays(6)),
+          ],
+          todayLocalDate: w2.addDays(4),
+        );
+        expect(zeroProgress.snapshot.effectiveWeeklyTarget, 0);
+        expect(zeroProgress.snapshot.weeklyProgressCount, 0);
+        expect(zeroProgress.snapshot.currentStreak, 1);
+        expect(zeroProgress.snapshot.streakStatus, StreakStatus.active);
+      },
+    );
+
+    test(
+      'weekly fully-paused past week is frozen: no streak increment, no '
+      'shield consumption, no reset',
+      () {
+        final w1 = LocalDate(2026, 6, 1);
+        final w2 = w1.addDays(7);
+        final w3 = w1.addDays(14);
+        final pauses = [
+          PauseRange(startDate: w2, endDate: w2.addDays(6)),
+        ];
+
+        final withShield = StreakEngine.evaluate(
+          habit: _weeklyHabit(targetDaysPerWeek: 2, initialShields: 1),
+          activeCheckInDates: [w1, w1.addDays(1)],
+          existingShieldUsages: const [],
+          pauseRanges: pauses,
+          todayLocalDate: w3.addDays(2),
+        );
+        expect(withShield.snapshot.currentStreak, 1);
+        expect(withShield.snapshot.longestStreak, 1);
+        expect(withShield.snapshot.shieldsRemaining, 1);
+        expect(withShield.snapshot.weeklyProgressCount, 0);
+        expect(withShield.snapshot.streakStatus, StreakStatus.atRisk);
+        expect(withShield.appliedShieldUsages, isEmpty);
+
+        // With zero shields, a fully paused week must still not break streak.
+        final zeroShield = StreakEngine.evaluate(
+          habit: _weeklyHabit(targetDaysPerWeek: 2, initialShields: 0),
+          activeCheckInDates: [w1, w1.addDays(1)],
+          existingShieldUsages: const [],
+          pauseRanges: pauses,
+          todayLocalDate: w3.addDays(2),
+        );
+        expect(zeroShield.snapshot.currentStreak, 1);
+        expect(zeroShield.snapshot.shieldsRemaining, 0);
+        expect(zeroShield.appliedShieldUsages, isEmpty);
+      },
+    );
+
     test('deduplicates duplicate check-in dates', () {
       final day1 = LocalDate(2026, 6, 1);
       final day2 = LocalDate(2026, 6, 2);

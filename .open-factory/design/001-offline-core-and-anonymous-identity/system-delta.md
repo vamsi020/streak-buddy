@@ -1,5 +1,7 @@
 # System Delta — 001-offline-core-and-anonymous-identity
 
+> **Historical note (2026-12-27):** This document records the original Focused Momentum starter proposal from before design exploration and remains for history only. The approved, current design system is **Slate Kinetic**, defined in `.open-factory/design/slate-kinetic-tokens.json` and promoted in `.open-factory/domains/design-system.md`; follow those sources for all implementation work.
+
 > **Posture:** Greenfield starter design system proposal. `.open-factory/domains/design-system.md` does not yet exist. Every token, component, and Flutter Material 3 theme convention below is a **proposed delta with rationale** for user sign-off prior to `S1-5`, to be promoted into `.open-factory/domains/design-system.md` by `orchestrator` via `factory_domain_save` once confirmed.
 
 ## Profile alignment
