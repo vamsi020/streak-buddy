@@ -3,7 +3,7 @@ id: cloud-sync
 title: Optional Cloud Sync, Auth Binding, Claim Account & Visibility
 status: active
 paths: [lib/core/config/, lib/domain/sync/, lib/features/sync/, lib/features/account/, supabase/]
-updated: 2026-12-28T16:35:59.768Z
+updated: 2026-12-28T20:28:48.273Z
 ---
 
 ## Purpose
@@ -52,3 +52,5 @@ Owns Streak Buddy's optional Supabase cloud layer (ADR 004, 005, 007): pure-Dart
 - Construct `SupabaseClient` with `authFlowType: AuthFlowType.implicit` (see `lib/core/config/supabase_providers.dart`): gotrue defaults to `AuthFlowType.pkce` and `signInWithOtp` asserts a non-null `pkceAsyncStorage` before sending any network request. Email OTP uses 6-digit `verifyOTP`, not magic-link PKCE redirects.
 - On Podman without `podman.socket`, start local Supabase with `supabase start --exclude vector,logflare`.
 - Device revocation RPC/listing endpoint is not yet wired in the client gateway; `AccountDevicesScreen` truthfully shows `removalAvailable: false`.
+- In `AccountClaimScreen` / `AccountSignInScreen`, declare progress `Timer?` handles before `try` and cancel them in `finally` before calling `stepLabel.dispose()`; error paths otherwise throw `ValueNotifier used after dispose` (regression tests pump 1s past invalid OTP / device_key_already_bound / account_merged failures).
+- Keep the self-referential `profiles.merged_into_user_id` foreign key as `ON DELETE SET NULL` (migration `20261228000004_fix_merged_profile_fk.sql`); default `NO ACTION` makes `delete-cloud-account` (`scope: "account"`) fail with SQLSTATE `23503` once any source profile has merged into the target.
