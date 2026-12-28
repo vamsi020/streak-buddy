@@ -1,0 +1,47 @@
+import 'package:drift/drift.dart';
+
+/// Singleton local cloud-account state row (`id = 'local'`).
+///
+/// Tracks optional Supabase cloud sync state, pseudonymous visibility tier,
+/// incremental pull cursor, and Claim Account idempotency key without ever
+/// storing tokens, emails, or cryptographic seeds.
+@DataClassName('CloudAccountRow')
+class CloudAccount extends Table {
+  @override
+  String get tableName => 'cloud_account';
+
+  TextColumn get id => text().withDefault(const Constant('local'))();
+
+  TextColumn get userId => text().named('user_id').nullable()();
+
+  TextColumn get accountState => text()
+      .named('account_state')
+      .withDefault(const Constant('local_only'))();
+
+  TextColumn get visibilityTier => text()
+      .named('visibility_tier')
+      .withDefault(const Constant('anonymous'))();
+
+  IntColumn get lastPulledRev =>
+      integer().named('last_pulled_rev').withDefault(const Constant(0))();
+
+  TextColumn get lastSyncedAt => text().named('last_synced_at').nullable()();
+
+  TextColumn get lastSyncError => text().named('last_sync_error').nullable()();
+
+  TextColumn get claimIdempotencyKey =>
+      text().named('claim_idempotency_key').nullable()();
+
+  TextColumn get createdAt => text().named('created_at')();
+
+  TextColumn get updatedAt => text().named('updated_at')();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  List<String> get customConstraints => const <String>[
+    "CHECK (account_state IN ('local_only', 'anonymous_cloud', 'claimed'))",
+    "CHECK (visibility_tier IN ('anonymous', 'public'))",
+  ];
+}

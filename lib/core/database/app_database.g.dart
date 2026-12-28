@@ -559,6 +559,647 @@ class IdentityProfilesCompanion extends UpdateCompanion<IdentityProfileRow> {
   }
 }
 
+class $CloudAccountTable extends CloudAccount
+    with TableInfo<$CloudAccountTable, CloudAccountRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CloudAccountTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('local'),
+  );
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+    'user_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _accountStateMeta = const VerificationMeta(
+    'accountState',
+  );
+  @override
+  late final GeneratedColumn<String> accountState = GeneratedColumn<String>(
+    'account_state',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('local_only'),
+  );
+  static const VerificationMeta _visibilityTierMeta = const VerificationMeta(
+    'visibilityTier',
+  );
+  @override
+  late final GeneratedColumn<String> visibilityTier = GeneratedColumn<String>(
+    'visibility_tier',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('anonymous'),
+  );
+  static const VerificationMeta _lastPulledRevMeta = const VerificationMeta(
+    'lastPulledRev',
+  );
+  @override
+  late final GeneratedColumn<int> lastPulledRev = GeneratedColumn<int>(
+    'last_pulled_rev',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _lastSyncedAtMeta = const VerificationMeta(
+    'lastSyncedAt',
+  );
+  @override
+  late final GeneratedColumn<String> lastSyncedAt = GeneratedColumn<String>(
+    'last_synced_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastSyncErrorMeta = const VerificationMeta(
+    'lastSyncError',
+  );
+  @override
+  late final GeneratedColumn<String> lastSyncError = GeneratedColumn<String>(
+    'last_sync_error',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _claimIdempotencyKeyMeta =
+      const VerificationMeta('claimIdempotencyKey');
+  @override
+  late final GeneratedColumn<String> claimIdempotencyKey =
+      GeneratedColumn<String>(
+        'claim_idempotency_key',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<String> createdAt = GeneratedColumn<String>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<String> updatedAt = GeneratedColumn<String>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    userId,
+    accountState,
+    visibilityTier,
+    lastPulledRev,
+    lastSyncedAt,
+    lastSyncError,
+    claimIdempotencyKey,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'cloud_account';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CloudAccountRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    }
+    if (data.containsKey('account_state')) {
+      context.handle(
+        _accountStateMeta,
+        accountState.isAcceptableOrUnknown(
+          data['account_state']!,
+          _accountStateMeta,
+        ),
+      );
+    }
+    if (data.containsKey('visibility_tier')) {
+      context.handle(
+        _visibilityTierMeta,
+        visibilityTier.isAcceptableOrUnknown(
+          data['visibility_tier']!,
+          _visibilityTierMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_pulled_rev')) {
+      context.handle(
+        _lastPulledRevMeta,
+        lastPulledRev.isAcceptableOrUnknown(
+          data['last_pulled_rev']!,
+          _lastPulledRevMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_synced_at')) {
+      context.handle(
+        _lastSyncedAtMeta,
+        lastSyncedAt.isAcceptableOrUnknown(
+          data['last_synced_at']!,
+          _lastSyncedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_sync_error')) {
+      context.handle(
+        _lastSyncErrorMeta,
+        lastSyncError.isAcceptableOrUnknown(
+          data['last_sync_error']!,
+          _lastSyncErrorMeta,
+        ),
+      );
+    }
+    if (data.containsKey('claim_idempotency_key')) {
+      context.handle(
+        _claimIdempotencyKeyMeta,
+        claimIdempotencyKey.isAcceptableOrUnknown(
+          data['claim_idempotency_key']!,
+          _claimIdempotencyKeyMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CloudAccountRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CloudAccountRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_id'],
+      ),
+      accountState: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_state'],
+      )!,
+      visibilityTier: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}visibility_tier'],
+      )!,
+      lastPulledRev: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_pulled_rev'],
+      )!,
+      lastSyncedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_synced_at'],
+      ),
+      lastSyncError: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_sync_error'],
+      ),
+      claimIdempotencyKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}claim_idempotency_key'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $CloudAccountTable createAlias(String alias) {
+    return $CloudAccountTable(attachedDatabase, alias);
+  }
+}
+
+class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
+  final String id;
+  final String? userId;
+  final String accountState;
+  final String visibilityTier;
+  final int lastPulledRev;
+  final String? lastSyncedAt;
+  final String? lastSyncError;
+  final String? claimIdempotencyKey;
+  final String createdAt;
+  final String updatedAt;
+  const CloudAccountRow({
+    required this.id,
+    this.userId,
+    required this.accountState,
+    required this.visibilityTier,
+    required this.lastPulledRev,
+    this.lastSyncedAt,
+    this.lastSyncError,
+    this.claimIdempotencyKey,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    if (!nullToAbsent || userId != null) {
+      map['user_id'] = Variable<String>(userId);
+    }
+    map['account_state'] = Variable<String>(accountState);
+    map['visibility_tier'] = Variable<String>(visibilityTier);
+    map['last_pulled_rev'] = Variable<int>(lastPulledRev);
+    if (!nullToAbsent || lastSyncedAt != null) {
+      map['last_synced_at'] = Variable<String>(lastSyncedAt);
+    }
+    if (!nullToAbsent || lastSyncError != null) {
+      map['last_sync_error'] = Variable<String>(lastSyncError);
+    }
+    if (!nullToAbsent || claimIdempotencyKey != null) {
+      map['claim_idempotency_key'] = Variable<String>(claimIdempotencyKey);
+    }
+    map['created_at'] = Variable<String>(createdAt);
+    map['updated_at'] = Variable<String>(updatedAt);
+    return map;
+  }
+
+  CloudAccountCompanion toCompanion(bool nullToAbsent) {
+    return CloudAccountCompanion(
+      id: Value(id),
+      userId: userId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(userId),
+      accountState: Value(accountState),
+      visibilityTier: Value(visibilityTier),
+      lastPulledRev: Value(lastPulledRev),
+      lastSyncedAt: lastSyncedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastSyncedAt),
+      lastSyncError: lastSyncError == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastSyncError),
+      claimIdempotencyKey: claimIdempotencyKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(claimIdempotencyKey),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory CloudAccountRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CloudAccountRow(
+      id: serializer.fromJson<String>(json['id']),
+      userId: serializer.fromJson<String?>(json['userId']),
+      accountState: serializer.fromJson<String>(json['accountState']),
+      visibilityTier: serializer.fromJson<String>(json['visibilityTier']),
+      lastPulledRev: serializer.fromJson<int>(json['lastPulledRev']),
+      lastSyncedAt: serializer.fromJson<String?>(json['lastSyncedAt']),
+      lastSyncError: serializer.fromJson<String?>(json['lastSyncError']),
+      claimIdempotencyKey: serializer.fromJson<String?>(
+        json['claimIdempotencyKey'],
+      ),
+      createdAt: serializer.fromJson<String>(json['createdAt']),
+      updatedAt: serializer.fromJson<String>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'userId': serializer.toJson<String?>(userId),
+      'accountState': serializer.toJson<String>(accountState),
+      'visibilityTier': serializer.toJson<String>(visibilityTier),
+      'lastPulledRev': serializer.toJson<int>(lastPulledRev),
+      'lastSyncedAt': serializer.toJson<String?>(lastSyncedAt),
+      'lastSyncError': serializer.toJson<String?>(lastSyncError),
+      'claimIdempotencyKey': serializer.toJson<String?>(claimIdempotencyKey),
+      'createdAt': serializer.toJson<String>(createdAt),
+      'updatedAt': serializer.toJson<String>(updatedAt),
+    };
+  }
+
+  CloudAccountRow copyWith({
+    String? id,
+    Value<String?> userId = const Value.absent(),
+    String? accountState,
+    String? visibilityTier,
+    int? lastPulledRev,
+    Value<String?> lastSyncedAt = const Value.absent(),
+    Value<String?> lastSyncError = const Value.absent(),
+    Value<String?> claimIdempotencyKey = const Value.absent(),
+    String? createdAt,
+    String? updatedAt,
+  }) => CloudAccountRow(
+    id: id ?? this.id,
+    userId: userId.present ? userId.value : this.userId,
+    accountState: accountState ?? this.accountState,
+    visibilityTier: visibilityTier ?? this.visibilityTier,
+    lastPulledRev: lastPulledRev ?? this.lastPulledRev,
+    lastSyncedAt: lastSyncedAt.present ? lastSyncedAt.value : this.lastSyncedAt,
+    lastSyncError: lastSyncError.present
+        ? lastSyncError.value
+        : this.lastSyncError,
+    claimIdempotencyKey: claimIdempotencyKey.present
+        ? claimIdempotencyKey.value
+        : this.claimIdempotencyKey,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  CloudAccountRow copyWithCompanion(CloudAccountCompanion data) {
+    return CloudAccountRow(
+      id: data.id.present ? data.id.value : this.id,
+      userId: data.userId.present ? data.userId.value : this.userId,
+      accountState: data.accountState.present
+          ? data.accountState.value
+          : this.accountState,
+      visibilityTier: data.visibilityTier.present
+          ? data.visibilityTier.value
+          : this.visibilityTier,
+      lastPulledRev: data.lastPulledRev.present
+          ? data.lastPulledRev.value
+          : this.lastPulledRev,
+      lastSyncedAt: data.lastSyncedAt.present
+          ? data.lastSyncedAt.value
+          : this.lastSyncedAt,
+      lastSyncError: data.lastSyncError.present
+          ? data.lastSyncError.value
+          : this.lastSyncError,
+      claimIdempotencyKey: data.claimIdempotencyKey.present
+          ? data.claimIdempotencyKey.value
+          : this.claimIdempotencyKey,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CloudAccountRow(')
+          ..write('id: $id, ')
+          ..write('userId: $userId, ')
+          ..write('accountState: $accountState, ')
+          ..write('visibilityTier: $visibilityTier, ')
+          ..write('lastPulledRev: $lastPulledRev, ')
+          ..write('lastSyncedAt: $lastSyncedAt, ')
+          ..write('lastSyncError: $lastSyncError, ')
+          ..write('claimIdempotencyKey: $claimIdempotencyKey, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    userId,
+    accountState,
+    visibilityTier,
+    lastPulledRev,
+    lastSyncedAt,
+    lastSyncError,
+    claimIdempotencyKey,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CloudAccountRow &&
+          other.id == this.id &&
+          other.userId == this.userId &&
+          other.accountState == this.accountState &&
+          other.visibilityTier == this.visibilityTier &&
+          other.lastPulledRev == this.lastPulledRev &&
+          other.lastSyncedAt == this.lastSyncedAt &&
+          other.lastSyncError == this.lastSyncError &&
+          other.claimIdempotencyKey == this.claimIdempotencyKey &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
+  final Value<String> id;
+  final Value<String?> userId;
+  final Value<String> accountState;
+  final Value<String> visibilityTier;
+  final Value<int> lastPulledRev;
+  final Value<String?> lastSyncedAt;
+  final Value<String?> lastSyncError;
+  final Value<String?> claimIdempotencyKey;
+  final Value<String> createdAt;
+  final Value<String> updatedAt;
+  final Value<int> rowid;
+  const CloudAccountCompanion({
+    this.id = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.accountState = const Value.absent(),
+    this.visibilityTier = const Value.absent(),
+    this.lastPulledRev = const Value.absent(),
+    this.lastSyncedAt = const Value.absent(),
+    this.lastSyncError = const Value.absent(),
+    this.claimIdempotencyKey = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CloudAccountCompanion.insert({
+    this.id = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.accountState = const Value.absent(),
+    this.visibilityTier = const Value.absent(),
+    this.lastPulledRev = const Value.absent(),
+    this.lastSyncedAt = const Value.absent(),
+    this.lastSyncError = const Value.absent(),
+    this.claimIdempotencyKey = const Value.absent(),
+    required String createdAt,
+    required String updatedAt,
+    this.rowid = const Value.absent(),
+  }) : createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<CloudAccountRow> custom({
+    Expression<String>? id,
+    Expression<String>? userId,
+    Expression<String>? accountState,
+    Expression<String>? visibilityTier,
+    Expression<int>? lastPulledRev,
+    Expression<String>? lastSyncedAt,
+    Expression<String>? lastSyncError,
+    Expression<String>? claimIdempotencyKey,
+    Expression<String>? createdAt,
+    Expression<String>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (userId != null) 'user_id': userId,
+      if (accountState != null) 'account_state': accountState,
+      if (visibilityTier != null) 'visibility_tier': visibilityTier,
+      if (lastPulledRev != null) 'last_pulled_rev': lastPulledRev,
+      if (lastSyncedAt != null) 'last_synced_at': lastSyncedAt,
+      if (lastSyncError != null) 'last_sync_error': lastSyncError,
+      if (claimIdempotencyKey != null)
+        'claim_idempotency_key': claimIdempotencyKey,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CloudAccountCompanion copyWith({
+    Value<String>? id,
+    Value<String?>? userId,
+    Value<String>? accountState,
+    Value<String>? visibilityTier,
+    Value<int>? lastPulledRev,
+    Value<String?>? lastSyncedAt,
+    Value<String?>? lastSyncError,
+    Value<String?>? claimIdempotencyKey,
+    Value<String>? createdAt,
+    Value<String>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return CloudAccountCompanion(
+      id: id ?? this.id,
+      userId: userId ?? this.userId,
+      accountState: accountState ?? this.accountState,
+      visibilityTier: visibilityTier ?? this.visibilityTier,
+      lastPulledRev: lastPulledRev ?? this.lastPulledRev,
+      lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
+      lastSyncError: lastSyncError ?? this.lastSyncError,
+      claimIdempotencyKey: claimIdempotencyKey ?? this.claimIdempotencyKey,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
+    if (accountState.present) {
+      map['account_state'] = Variable<String>(accountState.value);
+    }
+    if (visibilityTier.present) {
+      map['visibility_tier'] = Variable<String>(visibilityTier.value);
+    }
+    if (lastPulledRev.present) {
+      map['last_pulled_rev'] = Variable<int>(lastPulledRev.value);
+    }
+    if (lastSyncedAt.present) {
+      map['last_synced_at'] = Variable<String>(lastSyncedAt.value);
+    }
+    if (lastSyncError.present) {
+      map['last_sync_error'] = Variable<String>(lastSyncError.value);
+    }
+    if (claimIdempotencyKey.present) {
+      map['claim_idempotency_key'] = Variable<String>(
+        claimIdempotencyKey.value,
+      );
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<String>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<String>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CloudAccountCompanion(')
+          ..write('id: $id, ')
+          ..write('userId: $userId, ')
+          ..write('accountState: $accountState, ')
+          ..write('visibilityTier: $visibilityTier, ')
+          ..write('lastPulledRev: $lastPulledRev, ')
+          ..write('lastSyncedAt: $lastSyncedAt, ')
+          ..write('lastSyncError: $lastSyncError, ')
+          ..write('claimIdempotencyKey: $claimIdempotencyKey, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $HabitsTable extends Habits with TableInfo<$HabitsTable, HabitRow> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -3066,6 +3707,26 @@ class $SyncOutboxTable extends SyncOutbox
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _nextAttemptAtMeta = const VerificationMeta(
+    'nextAttemptAt',
+  );
+  @override
+  late final GeneratedColumn<String> nextAttemptAt = GeneratedColumn<String>(
+    'next_attempt_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _deadAtMeta = const VerificationMeta('deadAt');
+  @override
+  late final GeneratedColumn<String> deadAt = GeneratedColumn<String>(
+    'dead_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3076,6 +3737,8 @@ class $SyncOutboxTable extends SyncOutbox
     createdAt,
     attempts,
     lastError,
+    nextAttemptAt,
+    deadAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3149,6 +3812,21 @@ class $SyncOutboxTable extends SyncOutbox
         lastError.isAcceptableOrUnknown(data['last_error']!, _lastErrorMeta),
       );
     }
+    if (data.containsKey('next_attempt_at')) {
+      context.handle(
+        _nextAttemptAtMeta,
+        nextAttemptAt.isAcceptableOrUnknown(
+          data['next_attempt_at']!,
+          _nextAttemptAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('dead_at')) {
+      context.handle(
+        _deadAtMeta,
+        deadAt.isAcceptableOrUnknown(data['dead_at']!, _deadAtMeta),
+      );
+    }
     return context;
   }
 
@@ -3190,6 +3868,14 @@ class $SyncOutboxTable extends SyncOutbox
         DriftSqlType.string,
         data['${effectivePrefix}last_error'],
       ),
+      nextAttemptAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}next_attempt_at'],
+      ),
+      deadAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}dead_at'],
+      ),
     );
   }
 
@@ -3203,8 +3889,8 @@ class SyncOutboxRow extends DataClass implements Insertable<SyncOutboxRow> {
   final String id;
 
   /// Local entity family: `habit`, `habit_pause_period`, `check_in`,
-  /// `shield_usage`, or `badge_unlock`; this is intentionally text so Slice 2
-  /// can add entity contracts without a SQL enum.
+  /// `shield_usage`, `badge_unlock`, or `profile`; intentionally text so
+  /// future entity contracts do not require a SQL enum.
   final String entityType;
   final String entityId;
   final String operation;
@@ -3212,6 +3898,14 @@ class SyncOutboxRow extends DataClass implements Insertable<SyncOutboxRow> {
   final String createdAt;
   final int attempts;
   final String? lastError;
+
+  /// Earliest UTC ISO-8601 instant at which transient backoff permits retry;
+  /// `null` means eligible immediately.
+  final String? nextAttemptAt;
+
+  /// UTC ISO-8601 timestamp set when an event is permanently rejected and
+  /// excluded from active draining unless manually retried.
+  final String? deadAt;
   const SyncOutboxRow({
     required this.id,
     required this.entityType,
@@ -3221,6 +3915,8 @@ class SyncOutboxRow extends DataClass implements Insertable<SyncOutboxRow> {
     required this.createdAt,
     required this.attempts,
     this.lastError,
+    this.nextAttemptAt,
+    this.deadAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3234,6 +3930,12 @@ class SyncOutboxRow extends DataClass implements Insertable<SyncOutboxRow> {
     map['attempts'] = Variable<int>(attempts);
     if (!nullToAbsent || lastError != null) {
       map['last_error'] = Variable<String>(lastError);
+    }
+    if (!nullToAbsent || nextAttemptAt != null) {
+      map['next_attempt_at'] = Variable<String>(nextAttemptAt);
+    }
+    if (!nullToAbsent || deadAt != null) {
+      map['dead_at'] = Variable<String>(deadAt);
     }
     return map;
   }
@@ -3250,6 +3952,12 @@ class SyncOutboxRow extends DataClass implements Insertable<SyncOutboxRow> {
       lastError: lastError == null && nullToAbsent
           ? const Value.absent()
           : Value(lastError),
+      nextAttemptAt: nextAttemptAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nextAttemptAt),
+      deadAt: deadAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deadAt),
     );
   }
 
@@ -3267,6 +3975,8 @@ class SyncOutboxRow extends DataClass implements Insertable<SyncOutboxRow> {
       createdAt: serializer.fromJson<String>(json['createdAt']),
       attempts: serializer.fromJson<int>(json['attempts']),
       lastError: serializer.fromJson<String?>(json['lastError']),
+      nextAttemptAt: serializer.fromJson<String?>(json['nextAttemptAt']),
+      deadAt: serializer.fromJson<String?>(json['deadAt']),
     );
   }
   @override
@@ -3281,6 +3991,8 @@ class SyncOutboxRow extends DataClass implements Insertable<SyncOutboxRow> {
       'createdAt': serializer.toJson<String>(createdAt),
       'attempts': serializer.toJson<int>(attempts),
       'lastError': serializer.toJson<String?>(lastError),
+      'nextAttemptAt': serializer.toJson<String?>(nextAttemptAt),
+      'deadAt': serializer.toJson<String?>(deadAt),
     };
   }
 
@@ -3293,6 +4005,8 @@ class SyncOutboxRow extends DataClass implements Insertable<SyncOutboxRow> {
     String? createdAt,
     int? attempts,
     Value<String?> lastError = const Value.absent(),
+    Value<String?> nextAttemptAt = const Value.absent(),
+    Value<String?> deadAt = const Value.absent(),
   }) => SyncOutboxRow(
     id: id ?? this.id,
     entityType: entityType ?? this.entityType,
@@ -3302,6 +4016,10 @@ class SyncOutboxRow extends DataClass implements Insertable<SyncOutboxRow> {
     createdAt: createdAt ?? this.createdAt,
     attempts: attempts ?? this.attempts,
     lastError: lastError.present ? lastError.value : this.lastError,
+    nextAttemptAt: nextAttemptAt.present
+        ? nextAttemptAt.value
+        : this.nextAttemptAt,
+    deadAt: deadAt.present ? deadAt.value : this.deadAt,
   );
   SyncOutboxRow copyWithCompanion(SyncOutboxCompanion data) {
     return SyncOutboxRow(
@@ -3317,6 +4035,10 @@ class SyncOutboxRow extends DataClass implements Insertable<SyncOutboxRow> {
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       attempts: data.attempts.present ? data.attempts.value : this.attempts,
       lastError: data.lastError.present ? data.lastError.value : this.lastError,
+      nextAttemptAt: data.nextAttemptAt.present
+          ? data.nextAttemptAt.value
+          : this.nextAttemptAt,
+      deadAt: data.deadAt.present ? data.deadAt.value : this.deadAt,
     );
   }
 
@@ -3330,7 +4052,9 @@ class SyncOutboxRow extends DataClass implements Insertable<SyncOutboxRow> {
           ..write('payloadJson: $payloadJson, ')
           ..write('createdAt: $createdAt, ')
           ..write('attempts: $attempts, ')
-          ..write('lastError: $lastError')
+          ..write('lastError: $lastError, ')
+          ..write('nextAttemptAt: $nextAttemptAt, ')
+          ..write('deadAt: $deadAt')
           ..write(')'))
         .toString();
   }
@@ -3345,6 +4069,8 @@ class SyncOutboxRow extends DataClass implements Insertable<SyncOutboxRow> {
     createdAt,
     attempts,
     lastError,
+    nextAttemptAt,
+    deadAt,
   );
   @override
   bool operator ==(Object other) =>
@@ -3357,7 +4083,9 @@ class SyncOutboxRow extends DataClass implements Insertable<SyncOutboxRow> {
           other.payloadJson == this.payloadJson &&
           other.createdAt == this.createdAt &&
           other.attempts == this.attempts &&
-          other.lastError == this.lastError);
+          other.lastError == this.lastError &&
+          other.nextAttemptAt == this.nextAttemptAt &&
+          other.deadAt == this.deadAt);
 }
 
 class SyncOutboxCompanion extends UpdateCompanion<SyncOutboxRow> {
@@ -3369,6 +4097,8 @@ class SyncOutboxCompanion extends UpdateCompanion<SyncOutboxRow> {
   final Value<String> createdAt;
   final Value<int> attempts;
   final Value<String?> lastError;
+  final Value<String?> nextAttemptAt;
+  final Value<String?> deadAt;
   final Value<int> rowid;
   const SyncOutboxCompanion({
     this.id = const Value.absent(),
@@ -3379,6 +4109,8 @@ class SyncOutboxCompanion extends UpdateCompanion<SyncOutboxRow> {
     this.createdAt = const Value.absent(),
     this.attempts = const Value.absent(),
     this.lastError = const Value.absent(),
+    this.nextAttemptAt = const Value.absent(),
+    this.deadAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SyncOutboxCompanion.insert({
@@ -3390,6 +4122,8 @@ class SyncOutboxCompanion extends UpdateCompanion<SyncOutboxRow> {
     required String createdAt,
     this.attempts = const Value.absent(),
     this.lastError = const Value.absent(),
+    this.nextAttemptAt = const Value.absent(),
+    this.deadAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        entityType = Value(entityType),
@@ -3406,6 +4140,8 @@ class SyncOutboxCompanion extends UpdateCompanion<SyncOutboxRow> {
     Expression<String>? createdAt,
     Expression<int>? attempts,
     Expression<String>? lastError,
+    Expression<String>? nextAttemptAt,
+    Expression<String>? deadAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -3417,6 +4153,8 @@ class SyncOutboxCompanion extends UpdateCompanion<SyncOutboxRow> {
       if (createdAt != null) 'created_at': createdAt,
       if (attempts != null) 'attempts': attempts,
       if (lastError != null) 'last_error': lastError,
+      if (nextAttemptAt != null) 'next_attempt_at': nextAttemptAt,
+      if (deadAt != null) 'dead_at': deadAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3430,6 +4168,8 @@ class SyncOutboxCompanion extends UpdateCompanion<SyncOutboxRow> {
     Value<String>? createdAt,
     Value<int>? attempts,
     Value<String?>? lastError,
+    Value<String?>? nextAttemptAt,
+    Value<String?>? deadAt,
     Value<int>? rowid,
   }) {
     return SyncOutboxCompanion(
@@ -3441,6 +4181,8 @@ class SyncOutboxCompanion extends UpdateCompanion<SyncOutboxRow> {
       createdAt: createdAt ?? this.createdAt,
       attempts: attempts ?? this.attempts,
       lastError: lastError ?? this.lastError,
+      nextAttemptAt: nextAttemptAt ?? this.nextAttemptAt,
+      deadAt: deadAt ?? this.deadAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -3472,6 +4214,12 @@ class SyncOutboxCompanion extends UpdateCompanion<SyncOutboxRow> {
     if (lastError.present) {
       map['last_error'] = Variable<String>(lastError.value);
     }
+    if (nextAttemptAt.present) {
+      map['next_attempt_at'] = Variable<String>(nextAttemptAt.value);
+    }
+    if (deadAt.present) {
+      map['dead_at'] = Variable<String>(deadAt.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -3489,6 +4237,8 @@ class SyncOutboxCompanion extends UpdateCompanion<SyncOutboxRow> {
           ..write('createdAt: $createdAt, ')
           ..write('attempts: $attempts, ')
           ..write('lastError: $lastError, ')
+          ..write('nextAttemptAt: $nextAttemptAt, ')
+          ..write('deadAt: $deadAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3501,6 +4251,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $IdentityProfilesTable identityProfiles = $IdentityProfilesTable(
     this,
   );
+  late final $CloudAccountTable cloudAccount = $CloudAccountTable(this);
   late final $HabitsTable habits = $HabitsTable(this);
   late final $HabitPausePeriodsTable habitPausePeriods =
       $HabitPausePeriodsTable(this);
@@ -3512,12 +4263,17 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_check_ins_habit_date',
     'CREATE INDEX idx_check_ins_habit_date ON check_ins (habit_id, local_date)',
   );
+  late final Index idxSyncOutboxDrain = Index(
+    'idx_sync_outbox_drain',
+    'CREATE INDEX idx_sync_outbox_drain ON sync_outbox (dead_at, next_attempt_at, created_at, id)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     identityProfiles,
+    cloudAccount,
     habits,
     habitPausePeriods,
     checkIns,
@@ -3525,6 +4281,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     badgeUnlocks,
     syncOutbox,
     idxCheckInsHabitDate,
+    idxSyncOutboxDrain,
   ];
 }
 
@@ -3814,6 +4571,322 @@ typedef $$IdentityProfilesTableProcessedTableManager =
         >,
       ),
       IdentityProfileRow,
+      PrefetchHooks Function()
+    >;
+typedef $$CloudAccountTableCreateCompanionBuilder =
+    CloudAccountCompanion Function({
+      Value<String> id,
+      Value<String?> userId,
+      Value<String> accountState,
+      Value<String> visibilityTier,
+      Value<int> lastPulledRev,
+      Value<String?> lastSyncedAt,
+      Value<String?> lastSyncError,
+      Value<String?> claimIdempotencyKey,
+      required String createdAt,
+      required String updatedAt,
+      Value<int> rowid,
+    });
+typedef $$CloudAccountTableUpdateCompanionBuilder =
+    CloudAccountCompanion Function({
+      Value<String> id,
+      Value<String?> userId,
+      Value<String> accountState,
+      Value<String> visibilityTier,
+      Value<int> lastPulledRev,
+      Value<String?> lastSyncedAt,
+      Value<String?> lastSyncError,
+      Value<String?> claimIdempotencyKey,
+      Value<String> createdAt,
+      Value<String> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$CloudAccountTableFilterComposer
+    extends Composer<_$AppDatabase, $CloudAccountTable> {
+  $$CloudAccountTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get accountState => $composableBuilder(
+    column: $table.accountState,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get visibilityTier => $composableBuilder(
+    column: $table.visibilityTier,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastPulledRev => $composableBuilder(
+    column: $table.lastPulledRev,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastSyncedAt => $composableBuilder(
+    column: $table.lastSyncedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastSyncError => $composableBuilder(
+    column: $table.lastSyncError,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get claimIdempotencyKey => $composableBuilder(
+    column: $table.claimIdempotencyKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CloudAccountTableOrderingComposer
+    extends Composer<_$AppDatabase, $CloudAccountTable> {
+  $$CloudAccountTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get accountState => $composableBuilder(
+    column: $table.accountState,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get visibilityTier => $composableBuilder(
+    column: $table.visibilityTier,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastPulledRev => $composableBuilder(
+    column: $table.lastPulledRev,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lastSyncedAt => $composableBuilder(
+    column: $table.lastSyncedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lastSyncError => $composableBuilder(
+    column: $table.lastSyncError,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get claimIdempotencyKey => $composableBuilder(
+    column: $table.claimIdempotencyKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CloudAccountTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CloudAccountTable> {
+  $$CloudAccountTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<String> get accountState => $composableBuilder(
+    column: $table.accountState,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get visibilityTier => $composableBuilder(
+    column: $table.visibilityTier,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get lastPulledRev => $composableBuilder(
+    column: $table.lastPulledRev,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get lastSyncedAt => $composableBuilder(
+    column: $table.lastSyncedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get lastSyncError => $composableBuilder(
+    column: $table.lastSyncError,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get claimIdempotencyKey => $composableBuilder(
+    column: $table.claimIdempotencyKey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$CloudAccountTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CloudAccountTable,
+          CloudAccountRow,
+          $$CloudAccountTableFilterComposer,
+          $$CloudAccountTableOrderingComposer,
+          $$CloudAccountTableAnnotationComposer,
+          $$CloudAccountTableCreateCompanionBuilder,
+          $$CloudAccountTableUpdateCompanionBuilder,
+          (
+            CloudAccountRow,
+            BaseReferences<_$AppDatabase, $CloudAccountTable, CloudAccountRow>,
+          ),
+          CloudAccountRow,
+          PrefetchHooks Function()
+        > {
+  $$CloudAccountTableTableManager(_$AppDatabase db, $CloudAccountTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CloudAccountTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CloudAccountTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CloudAccountTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String?> userId = const Value.absent(),
+                Value<String> accountState = const Value.absent(),
+                Value<String> visibilityTier = const Value.absent(),
+                Value<int> lastPulledRev = const Value.absent(),
+                Value<String?> lastSyncedAt = const Value.absent(),
+                Value<String?> lastSyncError = const Value.absent(),
+                Value<String?> claimIdempotencyKey = const Value.absent(),
+                Value<String> createdAt = const Value.absent(),
+                Value<String> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CloudAccountCompanion(
+                id: id,
+                userId: userId,
+                accountState: accountState,
+                visibilityTier: visibilityTier,
+                lastPulledRev: lastPulledRev,
+                lastSyncedAt: lastSyncedAt,
+                lastSyncError: lastSyncError,
+                claimIdempotencyKey: claimIdempotencyKey,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String?> userId = const Value.absent(),
+                Value<String> accountState = const Value.absent(),
+                Value<String> visibilityTier = const Value.absent(),
+                Value<int> lastPulledRev = const Value.absent(),
+                Value<String?> lastSyncedAt = const Value.absent(),
+                Value<String?> lastSyncError = const Value.absent(),
+                Value<String?> claimIdempotencyKey = const Value.absent(),
+                required String createdAt,
+                required String updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => CloudAccountCompanion.insert(
+                id: id,
+                userId: userId,
+                accountState: accountState,
+                visibilityTier: visibilityTier,
+                lastPulledRev: lastPulledRev,
+                lastSyncedAt: lastSyncedAt,
+                lastSyncError: lastSyncError,
+                claimIdempotencyKey: claimIdempotencyKey,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CloudAccountTable, CloudAccountRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $CloudAccountTable,
+                    CloudAccountRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CloudAccountTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CloudAccountTable,
+      CloudAccountRow,
+      $$CloudAccountTableFilterComposer,
+      $$CloudAccountTableOrderingComposer,
+      $$CloudAccountTableAnnotationComposer,
+      $$CloudAccountTableCreateCompanionBuilder,
+      $$CloudAccountTableUpdateCompanionBuilder,
+      (
+        CloudAccountRow,
+        BaseReferences<_$AppDatabase, $CloudAccountTable, CloudAccountRow>,
+      ),
+      CloudAccountRow,
       PrefetchHooks Function()
     >;
 typedef $$HabitsTableCreateCompanionBuilder = HabitsCompanion Function({
@@ -5913,6 +6986,8 @@ typedef $$SyncOutboxTableCreateCompanionBuilder = SyncOutboxCompanion Function({
   required String createdAt,
   Value<int> attempts,
   Value<String?> lastError,
+  Value<String?> nextAttemptAt,
+  Value<String?> deadAt,
   Value<int> rowid,
 });
 typedef $$SyncOutboxTableUpdateCompanionBuilder = SyncOutboxCompanion Function({
@@ -5924,6 +6999,8 @@ typedef $$SyncOutboxTableUpdateCompanionBuilder = SyncOutboxCompanion Function({
   Value<String> createdAt,
   Value<int> attempts,
   Value<String?> lastError,
+  Value<String?> nextAttemptAt,
+  Value<String?> deadAt,
   Value<int> rowid,
 });
 
@@ -5973,6 +7050,16 @@ class $$SyncOutboxTableFilterComposer
 
   ColumnFilters<String> get lastError => $composableBuilder(
     column: $table.lastError,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get nextAttemptAt => $composableBuilder(
+    column: $table.nextAttemptAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get deadAt => $composableBuilder(
+    column: $table.deadAt,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -6025,6 +7112,16 @@ class $$SyncOutboxTableOrderingComposer
     column: $table.lastError,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get nextAttemptAt => $composableBuilder(
+    column: $table.nextAttemptAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get deadAt => $composableBuilder(
+    column: $table.deadAt,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SyncOutboxTableAnnotationComposer
@@ -6063,6 +7160,14 @@ class $$SyncOutboxTableAnnotationComposer
 
   GeneratedColumn<String> get lastError =>
       $composableBuilder(column: $table.lastError, builder: (column) => column);
+
+  GeneratedColumn<String> get nextAttemptAt => $composableBuilder(
+    column: $table.nextAttemptAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get deadAt =>
+      $composableBuilder(column: $table.deadAt, builder: (column) => column);
 }
 
 class $$SyncOutboxTableTableManager
@@ -6104,6 +7209,8 @@ class $$SyncOutboxTableTableManager
                 Value<String> createdAt = const Value.absent(),
                 Value<int> attempts = const Value.absent(),
                 Value<String?> lastError = const Value.absent(),
+                Value<String?> nextAttemptAt = const Value.absent(),
+                Value<String?> deadAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SyncOutboxCompanion(
                 id: id,
@@ -6114,6 +7221,8 @@ class $$SyncOutboxTableTableManager
                 createdAt: createdAt,
                 attempts: attempts,
                 lastError: lastError,
+                nextAttemptAt: nextAttemptAt,
+                deadAt: deadAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -6126,6 +7235,8 @@ class $$SyncOutboxTableTableManager
                 required String createdAt,
                 Value<int> attempts = const Value.absent(),
                 Value<String?> lastError = const Value.absent(),
+                Value<String?> nextAttemptAt = const Value.absent(),
+                Value<String?> deadAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SyncOutboxCompanion.insert(
                 id: id,
@@ -6136,6 +7247,8 @@ class $$SyncOutboxTableTableManager
                 createdAt: createdAt,
                 attempts: attempts,
                 lastError: lastError,
+                nextAttemptAt: nextAttemptAt,
+                deadAt: deadAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -6178,6 +7291,8 @@ class $AppDatabaseManager {
   $AppDatabaseManager(this._db);
   $$IdentityProfilesTableTableManager get identityProfiles =>
       $$IdentityProfilesTableTableManager(_db, _db.identityProfiles);
+  $$CloudAccountTableTableManager get cloudAccount =>
+      $$CloudAccountTableTableManager(_db, _db.cloudAccount);
   $$HabitsTableTableManager get habits =>
       $$HabitsTableTableManager(_db, _db.habits);
   $$HabitPausePeriodsTableTableManager get habitPausePeriods =>

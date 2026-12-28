@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
@@ -419,6 +420,53 @@ void main() {
       expect(identity.anonymousId, expectedAnonymousId);
       expect(identity.publicKeyFingerprint, expectedFingerprint);
       expect(identity.displayHandle, expectedDisplayHandle);
+    });
+
+    test('matches shared cross-language crypto_parity_vectors.json byte-for-byte', () async {
+      final raw = File('test/fixtures/crypto_parity_vectors.json')
+          .readAsStringSync();
+      final fixture = jsonDecode(raw) as Map<String, Object?>;
+
+      final identities = (fixture['identities'] as List<Object?>)
+          .cast<Map<String, Object?>>();
+      expect(identities, isNotEmpty);
+
+      for (final vector in identities) {
+        final seedB64 = vector['seed_b64'] as String;
+        final seedBytes = base64UrlNoPadDecode(seedB64);
+        final keyPair = await Ed25519().newKeyPairFromSeed(seedBytes);
+        final publicKey = await keyPair.extractPublicKey();
+        final derived = await IdentityHandleGenerator.derive(publicKey.bytes);
+
+        expect(derived.publicKeyB64, vector['public_key_b64']);
+        expect(derived.anonymousId, vector['anonymous_id']);
+        expect(derived.publicKeyFingerprint, vector['public_key_fingerprint']);
+        expect(derived.displayHandle, vector['display_handle']);
+      }
+
+      final signedPayloads = (fixture['signed_payloads'] as List<Object?>)
+          .cast<Map<String, Object?>>();
+      expect(signedPayloads, isNotEmpty);
+
+      for (final vector in signedPayloads) {
+        final input = (vector['payload_input'] as Map<Object?, Object?>).cast<String, Object?>();
+        final expectedUtf8 = vector['payload_utf8'] as String;
+        final publicKeyB64 = vector['public_key_b64'] as String;
+        final signatureB64 = vector['signature_b64'] as String;
+
+        expect(canonicalizeJson(input), expectedUtf8, reason: '${vector['name']}');
+        expect(
+          await service.verifyCanonicalPayload(
+            SignedPayload(
+              publicKeyB64: publicKeyB64,
+              signatureB64: signatureB64,
+              payloadUtf8: expectedUtf8,
+            ),
+          ),
+          isTrue,
+          reason: '${vector['name']}',
+        );
+      }
     });
   });
 

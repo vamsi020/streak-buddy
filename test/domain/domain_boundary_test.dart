@@ -19,8 +19,13 @@ void main() {
 
     expect(
       dartFiles.length,
-      greaterThanOrEqualTo(6),
-      reason: 'Expected all domain Dart files to be scanned',
+      greaterThanOrEqualTo(11),
+      reason: 'Expected all domain Dart files (including lib/domain/sync/) to be scanned',
+    );
+    expect(
+      dartFiles.any((f) => f.path.contains('sync${Platform.pathSeparator}')),
+      isTrue,
+      reason: 'Expected lib/domain/sync/ files to be scanned',
     );
     final canonicalPaths = dartFiles
         .map((file) => file.absolute.path)
@@ -33,6 +38,8 @@ void main() {
       'package:flutter_riverpod',
       'package:go_router',
       'package:flutter_secure_storage',
+      'package:supabase',
+      'package:supabase_flutter',
       'dart:io',
       'dart:ffi',
       'dart:ui',

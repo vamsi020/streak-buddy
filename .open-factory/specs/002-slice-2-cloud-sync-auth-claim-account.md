@@ -1,9 +1,9 @@
 ---
 id: 002-slice-2-cloud-sync-auth-claim-account
 title: Slice 2: Cloud Sync, Auth & Claim Account
-status: approved
+status: in_progress
 created: 2026-12-27T21:02:36.324Z
-updated: 2026-12-28T08:41:41.054Z
+updated: 2026-12-28T15:43:05.066Z
 issue: 8
 ---
 ## Problem
