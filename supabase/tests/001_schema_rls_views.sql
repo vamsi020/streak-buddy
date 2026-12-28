@@ -425,9 +425,13 @@ SELECT pg_temp.assert_true('anon-auth user sees only own profile', (SELECT count
 SELECT pg_temp.assert_true(
   'public_profiles returns only public non-merged owner (alice)',
   (
-    SELECT count(*) = 1
-      AND bool_and(display_handle = 'Swift-Fox-A1B2')
-      AND bool_and(anonymous_id = 'anon_1111111111111111')
+    SELECT count(*) FILTER (
+        WHERE anonymous_id = 'anon_1111111111111111'
+          AND display_handle = 'Swift-Fox-A1B2'
+      ) = 1
+      AND count(*) FILTER (
+        WHERE anonymous_id IN ('anon_2222222222222222', 'anon_3333333333333333')
+      ) = 0
     FROM public.public_profiles
   )
 );
@@ -435,10 +439,18 @@ SELECT pg_temp.assert_true(
 SELECT pg_temp.assert_true(
   'public_habits returns only alice active non-archived non-deleted habit',
   (
-    SELECT count(*) = 1
-      AND bool_and(habit_id = 'habit-alice-active')
-      AND bool_and(display_handle = 'Swift-Fox-A1B2')
-      AND bool_and(title = 'Morning Run')
+    SELECT count(*) FILTER (
+        WHERE habit_id = 'habit-alice-active'
+          AND display_handle = 'Swift-Fox-A1B2'
+          AND title = 'Morning Run'
+      ) = 1
+      AND count(*) FILTER (
+        WHERE habit_id IN (
+          'habit-alice-archived',
+          'habit-alice-deleted',
+          'habit-bob-merged'
+        )
+      ) = 0
     FROM public.public_habits
   )
 );

@@ -241,35 +241,6 @@ export async function handleClaimAccount(
     let derivedHandle: string | null = null;
 
     if (sourceUserId !== null) {
-      if (!sourceToken || sourceToken.trim().length === 0) {
-        return errorResponse(
-          403,
-          "source_proof_invalid",
-          "source_token is required when source_user_id is provided.",
-        );
-      }
-
-      let sourceUser = null;
-      try {
-        sourceUser = await deps.verifyToken(sourceToken);
-      } catch {
-        sourceUser = null;
-      }
-      if (!sourceUser) {
-        return errorResponse(
-          401,
-          "invalid_token",
-          "source_token is invalid or expired.",
-        );
-      }
-      if (sourceUser.id !== sourceUserId) {
-        return errorResponse(
-          403,
-          "source_proof_invalid",
-          "source_token subject does not match source_user_id.",
-        );
-      }
-
       const sourceProfile = await deps.getProfile(sourceUserId);
       if (!sourceProfile) {
         return errorResponse(
@@ -290,8 +261,47 @@ export async function handleClaimAccount(
         );
       }
 
-      // When source is not yet merged into target, enforce active binding ownership.
-      if (sourceProfile.merged_into_user_id === null) {
+      const alreadyMergedIntoTarget =
+        sourceProfile.merged_into_user_id === auth.user.id;
+
+      if (alreadyMergedIntoTarget) {
+        // Idempotent retry after a lost response: the source user's sessions
+        // were already globally revoked by the first commit, so a fresh
+        // source_token may no longer be valid. The target JWT + valid Ed25519
+        // signature above prove authorization; `claim_account_merge` verifies
+        // the idempotency ledger still returns the stored `already_claimed`
+        // result (and rejects mismatched keys with idempotency_key_conflict).
+      } else {
+        if (!sourceToken || sourceToken.trim().length === 0) {
+          return errorResponse(
+            403,
+            "source_proof_invalid",
+            "source_token is required when source_user_id is provided.",
+          );
+        }
+
+        let sourceUser = null;
+        try {
+          sourceUser = await deps.verifyToken(sourceToken);
+        } catch {
+          sourceUser = null;
+        }
+        if (!sourceUser) {
+          return errorResponse(
+            401,
+            "invalid_token",
+            "source_token is invalid or expired.",
+          );
+        }
+        if (sourceUser.id !== sourceUserId) {
+          return errorResponse(
+            403,
+            "source_proof_invalid",
+            "source_token subject does not match source_user_id.",
+          );
+        }
+
+        // Enforce active binding ownership before the first merge.
         const device = await deps.getDeviceIdentity(derived.public_key_b64);
         if (!device || device.revoked_at !== null) {
           return errorResponse(

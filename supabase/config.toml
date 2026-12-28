@@ -39,6 +39,14 @@ enable_confirmations = true
 otp_length = 6
 otp_expiry = 3600
 
+[auth.email.template.confirmation]
+subject = "Your Streak Buddy verification code"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.magic_link]
+subject = "Your Streak Buddy sign-in code"
+content_path = "./supabase/templates/magic_link.html"
+
 [functions.bind-device-identity]
 verify_jwt = true
 

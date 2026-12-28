@@ -84,6 +84,21 @@ deno test --allow-read supabase/functions/
   > **Note:** `SupabaseConfig` strictly requires an `https://` URL. To test a Flutter client against a local Supabase stack, expose `127.0.0.1:54321` through an HTTPS tunnel/proxy.
 - Local Edge Function secrets (gitignored): copy local-only values into `supabase/functions/.env` (never commit real keys or service-role tokens).
 
+#### Local OTP, Demo Data & End-to-End Test
+- **Local email OTP:** configure and run `supabase functions serve`; emails go to Mailpit at `http://127.0.0.1:54324`. The local templates in `supabase/templates/` render the 6-digit `{{ .Token }}` code so the app's email OTP Claim/Sign-In flows work entirely offline.
+- **Seed demo data (100 users × 100 days + `demo@streak.local`):**
+  ```bash
+  psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -f scripts/seed-local-demo.sql
+  ```
+- **Mint a local JWT for any seeded user (no OTP needed):**
+  ```bash
+  TOKEN=$(python3 scripts/mint-local-jwt.py --email demo@streak.local --resolve)
+  ```
+- **Real local-stack E2E test (PostgREST RPCs + Edge Functions + Mailpit OTP + RLS):**
+  ```bash
+  ./scripts/run-local-e2e.sh
+  ```
+
 ## Architecture
 Feature-first modular layout (see `.open-factory/decisions/` for ADRs):
 - `lib/domain/` — 100% pure-Dart models, `LocalDate`, `StreakEngine`, `BadgeEvaluator`, validation, and `sync/` wire codecs + `SyncMergeRules` (zero Flutter/Drift/Supabase imports).
