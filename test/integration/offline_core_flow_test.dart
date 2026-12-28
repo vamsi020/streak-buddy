@@ -19,7 +19,7 @@ import 'package:streak_buddy/domain/models/local_date.dart';
 import 'package:streak_buddy/features/check_ins/application/check_in_controller.dart';
 import 'package:streak_buddy/features/habits/application/habit_providers.dart';
 import 'package:streak_buddy/features/onboarding/application/identity_providers.dart';
-import 'package:streak_buddy/features/profile/presentation/profile_screen.dart';
+import 'package:streak_buddy/features/account/presentation/cloud_ui_helpers.dart';
 
 void main() {
   group('Offline Core End-to-End Integration Flow', () {
@@ -250,23 +250,27 @@ void main() {
         );
         expect(materialApp.themeMode, ThemeMode.dark);
 
-        // Verify Slice 2 informational card is present and non-interactive.
-        final slice2Card = find.byType(SbUpcomingFeatureCard);
-        expect(slice2Card, findsOneWidget);
+        // Verify Slice 2 unconfigured informational card is present and
+        // strictly non-interactive when Supabase defines are absent.
+        final cloudCard = find.byType(CloudUnavailableCard);
+        expect(cloudCard, findsOneWidget);
         expect(
-          find.text('Cloud Sync & Claim Account — Coming in Slice 2'),
+          find.text(
+            "Cloud Sync isn't configured in this build — your data stays on "
+            'this device.',
+          ),
           findsOneWidget,
         );
         expect(
-          find.descendant(of: slice2Card, matching: find.byType(InkWell)),
+          find.descendant(of: cloudCard, matching: find.byType(InkWell)),
           findsNothing,
         );
         expect(
-          find.descendant(of: slice2Card, matching: find.byType(ElevatedButton)),
+          find.descendant(of: cloudCard, matching: find.byType(ElevatedButton)),
           findsNothing,
         );
         expect(
-          find.descendant(of: slice2Card, matching: find.byType(FilledButton)),
+          find.descendant(of: cloudCard, matching: find.byType(FilledButton)),
           findsNothing,
         );
 

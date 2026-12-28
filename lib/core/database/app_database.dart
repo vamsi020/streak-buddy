@@ -3,6 +3,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 
 import 'tables/badge_unlocks_table.dart';
 import 'tables/check_ins_table.dart';
+import 'tables/cloud_account_table.dart';
 import 'tables/habits_table.dart';
 import 'tables/habit_pause_periods_table.dart';
 import 'tables/identity_profile_table.dart';
@@ -12,6 +13,7 @@ import 'database_backup_policy.dart';
 
 export 'tables/badge_unlocks_table.dart';
 export 'tables/check_ins_table.dart';
+export 'tables/cloud_account_table.dart';
 export 'tables/habits_table.dart';
 export 'tables/habit_pause_periods_table.dart';
 export 'tables/identity_profile_table.dart';
@@ -47,6 +49,7 @@ void _validateMigrationUtcTimestamp(
 @DriftDatabase(
   tables: [
     IdentityProfiles,
+    CloudAccount,
     Habits,
     HabitPausePeriods,
     CheckIns,
@@ -65,7 +68,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 5;
 
   Future<void> _validateHabitAuditTimestamps() async {
     final rows = await customSelect(
@@ -112,7 +115,9 @@ class AppDatabase extends _$AppDatabase {
         // Validate every audit timestamp in pre-v3 rows before any DDL or
         // derived date substrings are written so malformed data rolls back
         // cleanly without partially migrating the schema.
-        await _validateHabitAuditTimestamps();
+        if (from < 3) {
+          await _validateHabitAuditTimestamps();
+        }
 
         if (from < 2) {
           final archivedRows = await customSelect(
@@ -185,6 +190,18 @@ class AppDatabase extends _$AppDatabase {
           await customStatement(
             'ALTER TABLE habit_pause_periods_v3 RENAME TO habit_pause_periods',
           );
+        }
+
+        if (from < 4) {
+          await m.createTable(cloudAccount);
+          await m.addColumn(syncOutbox, syncOutbox.nextAttemptAt);
+          await m.addColumn(syncOutbox, syncOutbox.deadAt);
+          await customStatement(
+            'CREATE INDEX IF NOT EXISTS idx_sync_outbox_drain '
+            'ON sync_outbox(dead_at, next_attempt_at, created_at, id)',
+          );
+        } else if (from < 5) {
+          await m.addColumn(cloudAccount, cloudAccount.primaryHandle);
         }
       });
     },

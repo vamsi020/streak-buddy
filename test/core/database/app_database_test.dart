@@ -29,6 +29,20 @@ Future<void> _createLegacyHabitSchema(
         started_at TEXT NOT NULL, ended_at TEXT NULL, created_at TEXT NOT NULL
       )''');
     }
+    if (version >= 3) {
+      await executor.runCustom('DROP TABLE habit_pause_periods');
+      await executor.runCustom('''CREATE TABLE habit_pause_periods (
+        id TEXT NOT NULL PRIMARY KEY, habit_id TEXT NOT NULL REFERENCES habits(id),
+        start_date TEXT NOT NULL, end_date TEXT NULL,
+        started_at TEXT NOT NULL, ended_at TEXT NULL, created_at TEXT NOT NULL
+      )''');
+    }
+    await executor.runCustom('''CREATE TABLE sync_outbox (
+      id TEXT NOT NULL PRIMARY KEY, entity_type TEXT NOT NULL,
+      entity_id TEXT NOT NULL, operation TEXT NOT NULL,
+      payload_json TEXT NOT NULL, created_at TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT NULL
+    )''');
     await executor.runCustom('PRAGMA user_version = $version');
   } finally {
     await executor.close();
@@ -81,8 +95,8 @@ void main() {
         );
   }
 
-  group('AppDatabase schema v3', () {
-    test('migrates v1 archived habits and is repeat-open safe', () async {
+  group('AppDatabase schema v4', () {
+    test('migrates v1 archived habits and outbox to v4 and is repeat-open safe', () async {
       await db.close();
       final dir = await Directory.systemTemp.createTemp('streak-v1-');
       addTearDown(() => dir.delete(recursive: true));
@@ -96,6 +110,9 @@ void main() {
          '2026-01-10T23:30:00.000Z',NULL),
         ('active','Active',NULL,'run','ember','daily',7,0,1,1,
          '2026-01-01T00:00:00.000Z','2026-01-02T00:00:00.000Z',NULL,NULL)''');
+      await fixture.runCustom('''INSERT INTO sync_outbox VALUES
+        ('outbox-v1','habit','active','upsert','{"id":"active"}',
+         '2026-01-01T00:00:00.000Z',0,NULL)''');
       await fixture.close();
 
       db = AppDatabase.forTesting(NativeDatabase(File(path)));
@@ -107,7 +124,7 @@ void main() {
         (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
           'user_version',
         ),
-        3,
+        5,
       );
       final columns = await db
           .customSelect("PRAGMA table_info('habit_pause_periods')")
@@ -122,6 +139,11 @@ void main() {
       expect(pauses.single.startDate, '2026-01-10');
       expect(pauses.single.endDate, isNull);
       expect((await db.select(db.habits).get()).length, 2);
+      final outboxRows = await db.select(db.syncOutbox).get();
+      expect(outboxRows, hasLength(1));
+      expect(outboxRows.single.id, 'outbox-v1');
+      expect(outboxRows.single.nextAttemptAt, isNull);
+      expect(outboxRows.single.deadAt, isNull);
       await db.close();
 
       db = AppDatabase.forTesting(NativeDatabase(File(path)));
@@ -129,7 +151,7 @@ void main() {
     });
 
     test(
-      'migrates v2 pause audit timestamps to deterministic UTC dates',
+      'migrates v2 pause audit timestamps and outbox to v4 deterministically',
       () async {
         await db.close();
         final dir = await Directory.systemTemp.createTemp('streak-v2-');
@@ -144,6 +166,9 @@ void main() {
         await fixture.runCustom('''INSERT INTO habit_pause_periods VALUES
         ('pause','archived','2026-02-03T23:30:00.000Z',
          '2026-02-05T01:00:00.000Z','2026-02-03T23:30:00.000Z')''');
+        await fixture.runCustom('''INSERT INTO sync_outbox VALUES
+        ('outbox-v2','habit_pause_period','pause','upsert','{"id":"pause"}',
+         '2026-02-03T23:30:00.000Z',1,'network_unavailable')''');
         await fixture.close();
 
         db = AppDatabase.forTesting(NativeDatabase(File(path)));
@@ -154,8 +179,132 @@ void main() {
           (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
             'user_version',
           ),
-          3,
+          5,
         );
+        final outbox = await db.select(db.syncOutbox).getSingle();
+        expect(outbox.id, 'outbox-v2');
+        expect(outbox.attempts, 1);
+        expect(outbox.lastError, 'network_unavailable');
+        expect(outbox.nextAttemptAt, isNull);
+        expect(outbox.deadAt, isNull);
+      },
+    );
+
+    test(
+      'migrates populated v3 database to v4 preserving rows and adding cloud_account and drain index',
+      () async {
+        await db.close();
+        final dir = await Directory.systemTemp.createTemp('streak-v3-');
+        addTearDown(() => dir.delete(recursive: true));
+        final path = '${dir.path}/streak.sqlite';
+        await _createLegacyHabitSchema(path, version: 3);
+        final fixture = NativeDatabase(File(path), enableMigrations: false);
+        await fixture.ensureOpen(_LegacyDatabase(fixture));
+        await fixture.runCustom('''INSERT INTO habits VALUES
+          ('h1','Run',NULL,'run','ember','daily',7,0,1,1,
+           '2026-01-01T00:00:00.000Z','2026-01-02T00:00:00.000Z',NULL,NULL)''');
+        await fixture.runCustom('''INSERT INTO habit_pause_periods VALUES
+          ('p1','h1','2026-02-01','2026-02-02',
+           '2026-02-01T00:00:00.000Z','2026-02-02T00:00:00.000Z',
+           '2026-02-01T00:00:00.000Z')''');
+        await fixture.runCustom('''INSERT INTO sync_outbox VALUES
+          ('o1','habit','h1','upsert','{"id":"h1"}','2026-01-01T00:00:00.000Z',0,NULL),
+          ('o2','habit_pause_period','p1','upsert','{"id":"p1"}','2026-02-01T00:00:00.000Z',2,'timeout')''');
+        await fixture.close();
+
+        db = AppDatabase.forTesting(NativeDatabase(File(path)));
+        expect(
+          (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
+            'user_version',
+          ),
+          5,
+        );
+        expect(await db.select(db.habits).get(), hasLength(1));
+        expect(await db.select(db.habitPausePeriods).get(), hasLength(1));
+        final outbox = await (db.select(db.syncOutbox)
+              ..orderBy([(t) => OrderingTerm.asc(t.id)]))
+            .get();
+        expect(outbox, hasLength(2));
+        expect(outbox[0].id, 'o1');
+        expect(outbox[0].nextAttemptAt, isNull);
+        expect(outbox[0].deadAt, isNull);
+        expect(outbox[1].id, 'o2');
+        expect(outbox[1].attempts, 2);
+        expect(outbox[1].lastError, 'timeout');
+
+        final indexRows = await db
+            .customSelect(
+              "SELECT name FROM sqlite_master WHERE type = 'index' "
+              "AND name = 'idx_sync_outbox_drain'",
+            )
+            .get();
+        expect(indexRows, hasLength(1));
+
+        await db.into(db.cloudAccount).insert(
+          CloudAccountCompanion.insert(
+            createdAt: '2026-12-27T00:00:00.000Z',
+            updatedAt: '2026-12-27T00:00:00.000Z',
+          ),
+        );
+        final account = await db.select(db.cloudAccount).getSingle();
+        expect(account.id, 'local');
+        expect(account.userId, isNull);
+        expect(account.accountState, 'local_only');
+        expect(account.visibilityTier, 'anonymous');
+        expect(account.lastPulledRev, 0);
+        expect(account.lastSyncedAt, isNull);
+        expect(account.lastSyncError, isNull);
+        expect(account.claimIdempotencyKey, isNull);
+        expect(account.primaryHandle, isNull);
+      },
+    );
+
+    test(
+      'migrates v4 database to v5 adding cloud_account.primary_handle while preserving values',
+      () async {
+        await db.close();
+        final dir = await Directory.systemTemp.createTemp('streak-v4-');
+        addTearDown(() => dir.delete(recursive: true));
+        final path = '${dir.path}/streak.sqlite';
+
+        // Create a v5 schema via the app, seed a cloud_account row, then
+        // downgrade the file to a v4 shape by dropping primary_handle.
+        final seedDb = AppDatabase.forTesting(NativeDatabase(File(path)));
+        await seedDb
+            .into(seedDb.cloudAccount)
+            .insert(
+              CloudAccountCompanion.insert(
+                accountState: const Value('anonymous_cloud'),
+                userId: const Value('11111111-1111-1111-1111-111111111111'),
+                visibilityTier: const Value('public'),
+                lastPulledRev: const Value(42),
+                createdAt: '2026-12-27T00:00:00.000Z',
+                updatedAt: '2026-12-27T00:00:00.000Z',
+              ),
+            );
+        await seedDb.close();
+
+        final legacy = NativeDatabase(File(path), enableMigrations: false);
+        await legacy.ensureOpen(_LegacyDatabase(legacy));
+        await legacy.runCustom(
+          'ALTER TABLE cloud_account DROP COLUMN primary_handle',
+        );
+        await legacy.runCustom('PRAGMA user_version = 4');
+        await legacy.close();
+
+        db = AppDatabase.forTesting(NativeDatabase(File(path)));
+        expect(
+          (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
+            'user_version',
+          ),
+          5,
+        );
+        final account = await db.select(db.cloudAccount).getSingle();
+        expect(account.accountState, 'anonymous_cloud');
+        expect(account.userId, '11111111-1111-1111-1111-111111111111');
+        expect(account.visibilityTier, 'public');
+        expect(account.lastPulledRev, 42);
+        expect(account.primaryHandle, isNull);
       },
     );
     for (final version in [1, 2]) {
@@ -331,7 +480,7 @@ void main() {
       },
     );
 
-    test('creates all 7 tables and check_ins composite index', () async {
+    test('creates all 8 tables and check_ins / sync_outbox indexes', () async {
       final tableRows = await db
           .customSelect(
             "SELECT name FROM sqlite_master WHERE type = 'table' "
@@ -347,6 +496,7 @@ void main() {
         tableNames,
         containsAll(<String>{
           'identity_profile',
+          'cloud_account',
           'habits',
           'habit_pause_periods',
           'check_ins',
@@ -359,11 +509,48 @@ void main() {
       final indexRows = await db
           .customSelect(
             "SELECT name FROM sqlite_master WHERE type = 'index' "
-            "AND name = 'idx_check_ins_habit_date'",
+            "AND name IN ('idx_check_ins_habit_date', 'idx_sync_outbox_drain')",
           )
           .get();
 
-      expect(indexRows, hasLength(1));
+      expect(
+        indexRows.map((r) => r.read<String>('name')).toSet(),
+        containsAll(<String>{
+          'idx_check_ins_habit_date',
+          'idx_sync_outbox_drain',
+        }),
+      );
+    });
+
+    test('enforces cloud_account singleton defaults and CHECK constraints', () async {
+      await db.into(db.cloudAccount).insert(
+        CloudAccountCompanion.insert(
+          createdAt: '2026-12-27T00:00:00.000Z',
+          updatedAt: '2026-12-27T00:00:00.000Z',
+        ),
+      );
+      final account = await db.select(db.cloudAccount).getSingle();
+      expect(account.id, 'local');
+      expect(account.userId, isNull);
+      expect(account.accountState, 'local_only');
+      expect(account.visibilityTier, 'anonymous');
+      expect(account.lastPulledRev, 0);
+      expect(account.lastSyncedAt, isNull);
+      expect(account.lastSyncError, isNull);
+      expect(account.claimIdempotencyKey, isNull);
+
+      await expectLater(
+        () => db.customStatement(
+          "UPDATE cloud_account SET account_state = 'invalid' WHERE id = 'local'",
+        ),
+        throwsA(isA<SqliteException>()),
+      );
+      await expectLater(
+        () => db.customStatement(
+          "UPDATE cloud_account SET visibility_tier = 'friends' WHERE id = 'local'",
+        ),
+        throwsA(isA<SqliteException>()),
+      );
     });
 
     test('enforces PRAGMA foreign_keys = ON', () async {

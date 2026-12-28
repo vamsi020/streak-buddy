@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:streak_buddy/app.dart';
 import 'package:streak_buddy/core/clock/clock_provider.dart';
 import 'package:streak_buddy/core/clock/local_date_clock.dart';
+import 'package:streak_buddy/core/config/supabase_config.dart';
+import 'package:streak_buddy/core/config/supabase_providers.dart';
 import 'package:streak_buddy/core/crypto/secure_key_store.dart';
 import 'package:streak_buddy/core/database/app_database.dart';
 import 'package:streak_buddy/core/database/database_provider.dart';
@@ -174,6 +176,54 @@ void main() {
           router.routerDelegate.currentConfiguration.uri.path,
           AppRoutes.today,
         );
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(Duration.zero);
+      },
+    );
+
+    testWidgets(
+      'CloudMode.available shows 3-part disclosure and gates CTA',
+      (tester) async {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              appDatabaseProvider.overrideWithValue(db),
+              secureKeyStoreProvider.overrideWithValue(keyStore),
+              localDateClockProvider.overrideWithValue(clock),
+              supabaseConfigProvider.overrideWithValue(
+                const SupabaseConfig(
+                  url: 'https://example.supabase.co',
+                  anonKey: 'test-anon-key-placeholder',
+                ),
+              ),
+              supabaseClientProvider.overrideWithValue(null),
+            ],
+            child: const StreakBuddyApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('PRIVACY-FIRST'), findsOneWidget);
+        expect(
+          find.text('How your data is stored & recovered'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('1. Local by default:'), findsOneWidget);
+        expect(
+          find.textContaining('2. Optional Anonymous Cloud Sync:'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('3. Claim Account (optional):'),
+          findsOneWidget,
+        );
+
+        final ctaFinder = find.widgetWithText(
+          FilledButton,
+          'Start Tracking Offline',
+        );
+        expect(tester.widget<FilledButton>(ctaFinder).onPressed, isNull);
 
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump(Duration.zero);

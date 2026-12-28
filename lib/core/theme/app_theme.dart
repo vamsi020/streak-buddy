@@ -253,6 +253,30 @@ abstract final class AppTheme {
               borderRadius: BorderRadius.circular(radii.control),
             ),
           ),
+          side: WidgetStateProperty.resolveWith<BorderSide>((states) {
+            if (states.contains(WidgetState.disabled)) {
+              return BorderSide(color: colors.borderHairline, width: 1);
+            }
+            return BorderSide(color: colors.borderStrong, width: 1);
+          }),
+          backgroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
+            if (states.contains(WidgetState.disabled)) {
+              return colors.surfaceSubtle;
+            }
+            if (states.contains(WidgetState.selected)) {
+              return colors.brandPrimaryContainer;
+            }
+            return colors.surfaceSubtle;
+          }),
+          foregroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
+            if (states.contains(WidgetState.disabled)) {
+              return colors.textSecondary.withValues(alpha: 0.6);
+            }
+            if (states.contains(WidgetState.selected)) {
+              return colors.textPrimary;
+            }
+            return colors.textSecondary;
+          }),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(

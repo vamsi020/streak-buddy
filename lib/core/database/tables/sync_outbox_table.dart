@@ -3,6 +3,10 @@ import 'package:drift/drift.dart';
 /// Transactional outbox populated atomically alongside local entity mutations,
 /// ready for FIFO consumption by Slice 2's background Supabase sync worker.
 @DataClassName('SyncOutboxRow')
+@TableIndex(
+  name: 'idx_sync_outbox_drain',
+  columns: {#deadAt, #nextAttemptAt, #createdAt, #id},
+)
 class SyncOutbox extends Table {
   @override
   String get tableName => 'sync_outbox';
@@ -10,8 +14,8 @@ class SyncOutbox extends Table {
   TextColumn get id => text()();
 
   /// Local entity family: `habit`, `habit_pause_period`, `check_in`,
-  /// `shield_usage`, or `badge_unlock`; this is intentionally text so Slice 2
-  /// can add entity contracts without a SQL enum.
+  /// `shield_usage`, `badge_unlock`, or `profile`; intentionally text so
+  /// future entity contracts do not require a SQL enum.
   TextColumn get entityType => text().named('entity_type')();
 
   TextColumn get entityId => text().named('entity_id')();
@@ -25,6 +29,14 @@ class SyncOutbox extends Table {
   IntColumn get attempts => integer().withDefault(const Constant(0))();
 
   TextColumn get lastError => text().named('last_error').nullable()();
+
+  /// Earliest UTC ISO-8601 instant at which transient backoff permits retry;
+  /// `null` means eligible immediately.
+  TextColumn get nextAttemptAt => text().named('next_attempt_at').nullable()();
+
+  /// UTC ISO-8601 timestamp set when an event is permanently rejected and
+  /// excluded from active draining unless manually retried.
+  TextColumn get deadAt => text().named('dead_at').nullable()();
 
   @override
   Set<Column> get primaryKey => {id};

@@ -231,18 +231,113 @@ class SbShieldPill extends StatelessWidget {
   }
 }
 
+/// Calm informational banner sibling of [SbWarningBanner] using the
+/// `statusActive` palette (no `"Warning: "` semantic prefix), or neutral
+/// `surfaceSubtle` styling when [neutral] is `true`.
+class SbInfoBanner extends StatelessWidget {
+  final String title;
+  final String message;
+  final IconData icon;
+  final bool neutral;
+  final Widget? action;
+
+  const SbInfoBanner({
+    super.key,
+    required this.title,
+    required this.message,
+    this.icon = Icons.verified_user_outlined,
+    this.neutral = false,
+    this.action,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.sbColors;
+    final spacing = context.sbSpacing;
+    final radii = context.sbRadii;
+    final textTheme = Theme.of(context).textTheme;
+
+    final backgroundColor =
+        neutral ? colors.surfaceSubtle : colors.statusActive.container;
+    final borderColor = neutral
+        ? colors.borderHairline
+        : colors.statusActive.foreground.withValues(alpha: 0.25);
+    final iconColor =
+        neutral ? colors.textSecondary : colors.statusActive.foreground;
+    final titleColor =
+        neutral ? colors.textPrimary : colors.statusActive.foreground;
+    final bodyColor =
+        neutral ? colors.textSecondary : colors.statusActive.foreground;
+
+    return Semantics(
+      container: true,
+      label: '$title. $message',
+      child: Container(
+        width: double.infinity,
+        padding: EdgeInsets.all(spacing.lg),
+        decoration: BoxDecoration(
+          color: backgroundColor,
+          borderRadius: BorderRadius.circular(radii.card),
+          border: Border.all(color: borderColor, width: 1),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(icon, color: iconColor, size: 24),
+                SizedBox(width: spacing.md),
+                Expanded(
+                  child: ExcludeSemantics(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: textTheme.titleMedium?.copyWith(
+                            color: titleColor,
+                          ),
+                        ),
+                        SizedBox(height: spacing.xs),
+                        Text(
+                          message,
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: bodyColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (action != null) ...[
+              SizedBox(height: spacing.sm),
+              Align(alignment: Alignment.centerRight, child: action),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// High-contrast inline warning banner used for the Device-Loss Disclosure and
 /// persistent local-storage reminder.
 class SbWarningBanner extends StatelessWidget {
   final String title;
   final String message;
   final IconData icon;
+  final Widget? action;
 
   const SbWarningBanner({
     super.key,
     required this.title,
     required this.message,
     this.icon = Icons.warning_amber_rounded,
+    this.action,
   });
 
   @override
@@ -266,33 +361,43 @@ class SbWarningBanner extends StatelessWidget {
             width: 1,
           ),
         ),
-        child: Row(
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, color: colors.warning, size: 24),
-            SizedBox(width: spacing.md),
-            Expanded(
-              child: ExcludeSemantics(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: textTheme.titleMedium?.copyWith(
-                        color: colors.onWarningContainer,
-                      ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(icon, color: colors.warning, size: 24),
+                SizedBox(width: spacing.md),
+                Expanded(
+                  child: ExcludeSemantics(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: textTheme.titleMedium?.copyWith(
+                            color: colors.onWarningContainer,
+                          ),
+                        ),
+                        SizedBox(height: spacing.xs),
+                        Text(
+                          message,
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: colors.onWarningContainer,
+                          ),
+                        ),
+                      ],
                     ),
-                    SizedBox(height: spacing.xs),
-                    Text(
-                      message,
-                      style: textTheme.bodyMedium?.copyWith(
-                        color: colors.onWarningContainer,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
+            if (action != null) ...[
+              SizedBox(height: spacing.sm),
+              Align(alignment: Alignment.centerRight, child: action),
+            ],
           ],
         ),
       ),

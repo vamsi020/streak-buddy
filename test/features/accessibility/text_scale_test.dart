@@ -7,12 +7,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:streak_buddy/app.dart';
 import 'package:streak_buddy/core/clock/clock_provider.dart';
 import 'package:streak_buddy/core/clock/local_date_clock.dart';
+import 'package:streak_buddy/core/config/supabase_config.dart';
+import 'package:streak_buddy/core/config/supabase_providers.dart';
 import 'package:streak_buddy/core/crypto/identity_service.dart';
 import 'package:streak_buddy/core/database/app_database.dart';
 import 'package:streak_buddy/core/database/database_provider.dart';
 import 'package:streak_buddy/core/router/app_router.dart';
+import 'package:streak_buddy/core/theme/app_theme.dart';
 import 'package:streak_buddy/domain/models/habit_models.dart';
 import 'package:streak_buddy/domain/models/local_date.dart';
+import 'package:streak_buddy/domain/sync/sync_contracts.dart';
+import 'package:streak_buddy/features/account/application/account_providers.dart';
+import 'package:streak_buddy/features/account/data/cloud_account_repository.dart';
 import 'package:streak_buddy/features/habits/application/habit_providers.dart';
 import 'package:streak_buddy/features/habits/data/habit_repository.dart';
 import 'package:streak_buddy/features/onboarding/application/identity_providers.dart';
@@ -220,5 +226,96 @@ void main() {
         await tester.pump(Duration.zero);
       },
     );
+
+    for (final (label, size) in const [
+      ('compact', Size(390, 844)),
+      ('medium', Size(720, 960)),
+      ('wide', Size(1024, 960)),
+    ]) {
+      for (final mode in const [ThemeMode.light, ThemeMode.dark]) {
+        testWidgets(
+          'Cloud & Account screens render at 2.0x ($label, ${mode.name})',
+          (tester) async {
+            tester.view.physicalSize = size;
+            tester.view.devicePixelRatio = 1.0;
+            addTearDown(tester.view.resetPhysicalSize);
+            addTearDown(tester.view.resetDevicePixelRatio);
+
+            final identityService = IdentityService(
+              database: db,
+              keyStore: keyStore,
+              clock: clock,
+            );
+            await identityService.ensureIdentity();
+            await identityService.acknowledgeDeviceLossDisclosure();
+
+            late ProviderContainer container;
+            await tester.pumpWidget(
+              MediaQuery(
+                data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+                child: ProviderScope(
+                  overrides: [
+                    appDatabaseProvider.overrideWithValue(db),
+                    secureKeyStoreProvider.overrideWithValue(keyStore),
+                    localDateClockProvider.overrideWithValue(clock),
+                    supabaseConfigProvider.overrideWithValue(
+                      const SupabaseConfig(
+                        url: 'https://example.supabase.co',
+                        anonKey: 'test-anon-key-placeholder',
+                      ),
+                    ),
+                    supabaseClientProvider.overrideWithValue(null),
+                    cloudAccountStateProvider.overrideWith(
+                      (ref) => Stream.value(
+                        const CloudAccountState(
+                          accountState: AccountState.claimed,
+                          userId: 'claimed-1',
+                          visibilityTier: VisibilityTier.public,
+                          pendingOutboxCount: 1,
+                          deadOutboxCount: 1,
+                          isSyncing: false,
+                          isOnline: false,
+                          cloudMode: CloudMode.available,
+                          hasPendingClaimKey: false,
+                        ),
+                      ),
+                    ),
+                  ],
+                  child: Consumer(
+                    builder: (context, ref, _) {
+                      container = ProviderScope.containerOf(context);
+                      return const StreakBuddyApp();
+                    },
+                  ),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+            container.read(themeModeProvider.notifier).setThemeMode(mode);
+            await tester.pumpAndSettle();
+
+            final router = container.read(appRouterProvider);
+            for (final route in const [
+              AppRoutes.profile,
+              AppRoutes.account,
+              AppRoutes.accountClaim,
+              AppRoutes.accountSignIn,
+              AppRoutes.accountDevices,
+            ]) {
+              unawaited(router.push(route));
+              await tester.pumpAndSettle();
+              expect(
+                tester.takeException(),
+                isNull,
+                reason: '$route overflowed at 2.0x ($label, ${mode.name})',
+              );
+            }
+
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump(Duration.zero);
+          },
+        );
+      }
+    }
   });
 }

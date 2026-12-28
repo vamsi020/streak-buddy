@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/config/supabase_config.dart';
+import '../../../core/config/supabase_providers.dart';
 import '../../../core/crypto/identity_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/widgets/sb_primitives.dart';
@@ -8,9 +10,8 @@ import '../application/identity_providers.dart';
 
 /// Mandatory Onboarding & Device-Loss Disclosure Gate (`/onboarding`).
 ///
-/// Displays the locally generated zero-PII anonymous handle, warns the user
-/// that cryptographic keys and streak history are stored only on this device
-/// with no cloud recovery in Slice 1, and keeps the primary CTA disabled until
+/// Displays the locally generated zero-PII anonymous handle, adapts the
+/// disclosure warning by [CloudMode], and keeps the primary CTA disabled until
 /// the user explicitly checks the acknowledgment control.
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
@@ -50,6 +51,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     final identityState = ref.watch(identityControllerProvider);
+    final isCloudAvailable =
+        ref.watch(supabaseConfigProvider).cloudMode == CloudMode.available;
     final colors = context.sbColors;
     final spacing = context.sbSpacing;
     final radii = context.sbRadii;
@@ -114,7 +117,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                     ),
                                   ),
                                   Text(
-                                    'OFFLINE CORE',
+                                    isCloudAvailable
+                                        ? 'PRIVACY-FIRST'
+                                        : 'OFFLINE CORE',
                                     style: AppTheme.codeMono(
                                       textTheme,
                                       color: colors.textSecondary,
@@ -158,16 +163,35 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                 identityState: identityState,
                               ),
                               SizedBox(height: spacing.lg),
-                              const SbWarningBanner(
-                                title: 'Important: No cloud recovery',
-                                message:
-                                    'Anonymous local mode stores your '
-                                    'cryptographic key and streak history only '
-                                    'on this device. Uninstalling the app, '
-                                    'clearing app storage, or losing your '
-                                    'device permanently destroys your data '
-                                    'with no recovery in this version.',
-                              ),
+                              isCloudAvailable
+                                  ? const SbWarningBanner(
+                                      title:
+                                          'How your data is stored & recovered',
+                                      message:
+                                          '1. Local by default: By default, '
+                                          'your cryptographic key and streak '
+                                          'history stay only on this device.\n'
+                                          '2. Optional Anonymous Cloud Sync: '
+                                          'If you turn it on later, it still '
+                                          'cannot be recovered if you lose '
+                                          'this device or uninstall the app '
+                                          'unless you claim an account.\n'
+                                          '3. Claim Account (optional): '
+                                          'Claiming an account with an email '
+                                          'one-time code makes your history '
+                                          'recoverable on a new device.',
+                                    )
+                                  : const SbWarningBanner(
+                                      title: 'Important: No cloud recovery',
+                                      message:
+                                          'Anonymous local mode stores your '
+                                          'cryptographic key and streak '
+                                          'history only on this device. '
+                                          'Uninstalling the app, clearing app '
+                                          'storage, or losing your device '
+                                          'permanently destroys your data '
+                                          'with no recovery in this version.',
+                                    ),
                             ],
                           ),
                         ),
@@ -202,9 +226,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                     ListTileControlAffinity.leading,
                                 contentPadding: EdgeInsets.zero,
                                 title: Text(
-                                  'I understand my anonymous data is stored '
-                                  'only on this device and cannot be recovered '
-                                  'if lost',
+                                  isCloudAvailable
+                                      ? 'I understand my data starts on this '
+                                            'device only and won\'t be '
+                                            'recoverable if lost unless I '
+                                            'claim an account'
+                                      : 'I understand my anonymous data is '
+                                            'stored only on this device and '
+                                            'cannot be recovered if lost',
                                   style: textTheme.bodySmall?.copyWith(
                                     color: colors.textPrimary,
                                   ),
