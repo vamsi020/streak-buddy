@@ -46,5 +46,6 @@ Owns Streak Buddy's optional Supabase cloud layer (ADR 004, 005, 007): pure-Dart
 - Always validate canonical round-trip in base64url decoding (`base64UrlNoPadEncode(out) === value`) so trailing-bit mutations cannot bypass `device_key_already_bound`.
 - Never compare remote `profile.visibility_tier` against `cloud_account.updated_at` (routine sync metadata updates bump it); guard local unsynced edits via pending/dead-letter `profile` outbox keys.
 - In widget tests overriding `supabaseConfigProvider` to `CloudMode.available`, also override `supabaseClientProvider.overrideWithValue(null)` to avoid `GoTrueClient.startAutoRefresh()` timers.
+- Construct `SupabaseClient` with `authFlowType: AuthFlowType.implicit` (see `lib/core/config/supabase_providers.dart`): gotrue defaults to `AuthFlowType.pkce` and `signInWithOtp` asserts a non-null `pkceAsyncStorage` before sending any network request. Email OTP uses 6-digit `verifyOTP`, not magic-link PKCE redirects.
 - On Podman without `podman.socket`, start local Supabase with `supabase start --exclude vector,logflare`.
 - Device revocation RPC/listing endpoint is not yet wired in the client gateway; `AccountDevicesScreen` truthfully shows `removalAvailable: false`.

@@ -40,6 +40,10 @@ final supabaseClientProvider = Provider<supabase.SupabaseClient?>((ref) {
     anonKey,
     authOptions: const supabase.AuthClientOptions(
       autoRefreshToken: true,
+      // Email OTP flows use verifyOtp(code) rather than magic-link PKCE
+      // redirects; gotrue's default PKCE flow asserts a non-null
+      // pkceAsyncStorage and throws before any network request otherwise.
+      authFlowType: supabase.AuthFlowType.implicit,
     ),
   );
   ref.onDispose(client.dispose);
