@@ -2,14 +2,14 @@
 
 Cross-platform social streak and activity tracking app built with **Flutter** and **Supabase** (offline-first, privacy-first, zero-PII anonymous mode).
 
-## Current Status — Slice 1: Foundation & Offline-First Core
-- **Offline-first local persistence:** Drift (SQLite) schema v3 with client-generated UUID v4 keys for user-authored syncable entities, `YYYY-MM-DD` local-date check-in uniqueness, soft-delete tombstones, a `habit_pause_periods` table for local-date archive intervals, and a transactional `sync_outbox` emitting `habit`, `check_in`, `shield_usage`, `badge_unlock`, and `habit_pause_period` events ready for Slice 2 cloud sync. Android backup is disabled; iOS excludes the dedicated `<Documents>/streak_buddy/` database directory (covering `streak_buddy.sqlite` plus `-journal`, `-wal`, and `-shm` sidecars created at any time) from iCloud backup.
-- **Zero-PII anonymous identity:** Device-bound Ed25519 keypair stored in OS secure storage (`flutter_secure_storage`), deterministic anonymous handle/ID/fingerprint, canonical JSON payload signing, and mandatory Device-Loss Disclosure Gate.
-- **Flexible habits & deterministic streaks:** Daily and weekly (`1..6` days/week with rest days) habits, auto-consumed & replenishable streak shields (start `1`, max `3`), pure-Dart `StreakEngine`, and 7 monotonic milestone badges.
-- **Material 3 UI ("Slate Kinetic"):** Light, Dark, and System themes with accessible contrast, `>= 48x48dp` touch targets, and tabular numerals.
+## Current Status — Slice 2 Complete: Offline-First Core + Optional Cloud Sync, Auth & Claim Account
+- **Offline-first local persistence:** Drift (SQLite) schema v4 with client-generated UUID v4 keys for user-authored syncable entities, `YYYY-MM-DD` local-date check-in uniqueness, soft-delete tombstones, `habit_pause_periods` for local-date archive intervals, a `cloud_account` singleton, and a transactional `sync_outbox` (with v4 retry/dead-letter columns and `idx_sync_outbox_drain`) emitting `habit`, `check_in`, `shield_usage`, `badge_unlock`, `habit_pause_period`, and `profile` events. Android backup is disabled; iOS excludes `<Documents>/streak_buddy/` (plus sidecars) from iCloud backup.
+- **Zero-PII anonymous identity:** Device-bound Ed25519 keypair stored in OS secure storage (`flutter_secure_storage`, key `streak_buddy.identity.ed25519_seed_v1`), deterministic anonymous handle/ID/fingerprint, canonical JSON payload signing, and mandatory Device-Loss Disclosure Gate. Supabase sessions live exclusively in OS secure storage under `streak_buddy.cloud.session_v1`.
+- **Optional Supabase cloud layer:** Absent/no-op (`CloudMode.unavailable`) when `SUPABASE_URL`/`SUPABASE_ANON_KEY` are not configured. Includes 9 RLS-enabled Postgres tables (default deny `anon`, owner-only `SELECT`, direct writes revoked), sanitized `security_barrier` views (`public_profiles`, `public_habits` granted only to `authenticated`), `SECURITY DEFINER` RPCs (`sync_push`, `sync_pull`, service-role `claim_account_merge`), and zero-dependency Web Crypto Edge Functions (`bind-device-identity`, `claim-account`, `delete-cloud-account`).
+- **Deterministic streaks & merge rules:** Daily and weekly (`1..6` days/week with rest days) habits, auto-consumed & replenishable streak shields (start `1`, max `3`), pure-Dart `StreakEngine`, 7 monotonic milestone badges, and pure-Dart `SyncMergeRules` with cross-language Dart/Deno/SQL parity fixtures.
+- **Material 3 UI ("Slate Kinetic"):** Light, Dark, and System themes with accessible contrast, `>= 48x48dp` touch targets, `2.0x` text scaling, tabular numerals, Cloud Sync & Account card, email OTP Claim Account & new-device Sign-In flows, Devices view, and confirmed cloud deletion controls (never deleting local data).
 
-Upcoming slices:
-- **Slice 2:** Supabase schema + RLS, background sync queue, atomic Claim Account migration, Public vs. Anonymous visibility tiers, photo proof uploads.
+Upcoming slices (photo proofs are explicitly deferred out of Slice 2 per ADR 007):
 - **Slice 3:** Co-op & Competitive group challenges, live leaderboards (Realtime), squad chat, custom stakes, branded share cards.
 - **Slice 4:** Push notifications, optional wearable integrations, release polish.
 
@@ -56,12 +56,13 @@ This starts Flutter's web server on `127.0.0.1:8080` and exposes it at your conf
 
 When upgrading `sqlite3` or `drift` in `pubspec.yaml`, replace `web/sqlite3.wasm` and `web/drift_worker.js` with the matching release assets.
 
-### Local Supabase Setup (Slice 2 — Schema & RLS Harness)
+### Local Supabase Setup (Slice 2 — Schema, RLS, RPCs & Edge Functions)
 Optional local backend development uses the Supabase CLI (`supabase/`). No production project IDs, keys, emails, or secrets are committed to this repository.
 
 #### Prerequisites
 - Supabase CLI (`supabase`) and a Docker-compatible container runtime (Docker or Podman)
 - `psql` on `PATH` (for SQL/RLS tests)
+- `deno` on `PATH` (for Edge Function unit & parity tests)
 
 #### Start, Reset & Test Locally
 ```bash
@@ -70,21 +71,22 @@ supabase start
 # supabase start --exclude vector,logflare
 supabase db reset
 ./supabase/tests/run.sh
+deno test --allow-read supabase/functions/
 ```
 
 #### Client & Edge Function Environment Placeholders
-- Flutter build-time defines (optional; omitting them runs the app in Slice 1 offline-only mode):
+- Flutter build-time defines (optional; omitting or passing a non-HTTPS URL selects `CloudMode.unavailable` offline-only mode):
   ```bash
   flutter run \
-    --dart-define=SUPABASE_URL=http://127.0.0.1:54321 \
-    --dart-define=SUPABASE_ANON_KEY=<local-anon-key-from-supabase-status>
+    --dart-define=SUPABASE_URL=https://<your-project>.supabase.co \
+    --dart-define=SUPABASE_ANON_KEY=<your-anon-key>
   ```
+  > **Note:** `SupabaseConfig` strictly requires an `https://` URL. To test a Flutter client against a local Supabase stack, expose `127.0.0.1:54321` through an HTTPS tunnel/proxy.
 - Local Edge Function secrets (gitignored): copy local-only values into `supabase/functions/.env` (never commit real keys or service-role tokens).
-
-> **Note:** Slice 2 database schema, RLS policies, sanitized public views (`public_profiles`, `public_habits`), and local dev harness are in place. Sync RPCs, Edge Functions, and cloud UI flows are being delivered incrementally in subsequent Slice 2 subtasks.
 
 ## Architecture
 Feature-first modular layout (see `.open-factory/decisions/` for ADRs):
-- `lib/domain/` — 100% pure-Dart models, `LocalDate`, `StreakEngine`, `BadgeEvaluator`, and validation (zero Flutter/Drift imports).
-- `lib/core/` — Drift SQLite database & tables, `LocalDateClock`, Ed25519 `IdentityService` & `SecureKeyStore`, GoRouter disclosure guard, and Material 3 theme/primitives.
-- `lib/features/` — `onboarding`, `habits`, `check_ins`, `badges`, and `profile` (`data/`, `application/`, `presentation/`).
+- `lib/domain/` — 100% pure-Dart models, `LocalDate`, `StreakEngine`, `BadgeEvaluator`, validation, and `sync/` wire codecs + `SyncMergeRules` (zero Flutter/Drift/Supabase imports).
+- `lib/core/` — Drift SQLite database & tables (v4), `config/` (`SupabaseConfig` & lazy providers), `LocalDateClock`, Ed25519 `IdentityService` & `SecureKeyStore`, GoRouter disclosure guard, and Material 3 theme/primitives.
+- `lib/features/` — `onboarding`, `habits`, `check_ins`, `badges`, `profile`, `sync`, and `account` (`data/`, `application/`, `presentation/`).
+- `supabase/` — Postgres migrations (schema, RLS, sanitized views, `sync_push`/`sync_pull`, `claim_account_merge`), Edge Functions (`bind-device-identity`, `claim-account`, `delete-cloud-account`), SQL/RLS tests, and Deno parity tests.
