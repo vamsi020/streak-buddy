@@ -39,14 +39,11 @@ enable_confirmations = true
 otp_length = 6
 otp_expiry = 3600
 
-# Placeholder Edge Function JWT verification settings.
-# Uncomment as each function is implemented in S2-6 (Supabase CLI 3.8+
-# requires each declared function's index.ts to exist at start time).
-# [functions.bind-device-identity]
-# verify_jwt = true
-#
-# [functions.claim-account]
-# verify_jwt = true
-#
-# [functions.delete-cloud-account]
-# verify_jwt = true
+[functions.bind-device-identity]
+verify_jwt = true
+
+[functions.claim-account]
+verify_jwt = true
+
+[functions.delete-cloud-account]
+verify_jwt = true
