@@ -248,7 +248,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen>
             IconButton(
               tooltip: 'Edit habit',
               onPressed: () => context.push('/habits/${widget.habitId}/edit'),
-              icon: const Icon(Icons.edit_outlined),
+              icon: const Icon(Icons.edit_rounded),
             ),
           SizedBox(width: spacing.xs),
         ],
@@ -288,6 +288,8 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen>
             );
             final accent = context.sbColors.habitAccent(item.habit.colorKey);
 
+            final todayDate = ref.watch(localDateClockProvider).todayLocalDate();
+
             return LayoutBuilder(
               builder: (context, constraints) {
                 final width = constraints.maxWidth;
@@ -297,7 +299,6 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen>
                 final summarySection = _HabitSummaryHeader(
                   item: item,
                   accent: accent,
-                  useFourColumnGrid: !isCompact && !isWide,
                 );
 
                 final todaySection = item.habit.archivedAt != null
@@ -307,6 +308,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen>
                       )
                     : _TodayCheckInCard(
                         item: item,
+                        todayDate: todayDate,
                         accent: accent,
                         isBusy: _isBusy,
                         onToggleCheckIn: () => _handleToggleCheckIn(item),
@@ -499,13 +501,8 @@ List<HabitHistoryEntry> _buildHistoryEntries({
 class _HabitSummaryHeader extends StatelessWidget {
   final HabitWithStreak item;
   final HabitAccentPalette accent;
-  final bool useFourColumnGrid;
 
-  const _HabitSummaryHeader({
-    required this.item,
-    required this.accent,
-    required this.useFourColumnGrid,
-  });
+  const _HabitSummaryHeader({required this.item, required this.accent});
 
   @override
   Widget build(BuildContext context) {
@@ -515,6 +512,9 @@ class _HabitSummaryHeader extends StatelessWidget {
     final spacing = context.sbSpacing;
     final radii = context.sbRadii;
     final textTheme = Theme.of(context).textTheme;
+    final protected = colors.statusProtected;
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final stackWells = textScale > 1.5;
 
     final isDaily = habit.frequencyType == FrequencyType.daily;
     final currentUnit = isDaily
@@ -523,37 +523,39 @@ class _HabitSummaryHeader extends StatelessWidget {
     final longestUnit = isDaily
         ? (snapshot.longestStreak == 1 ? 'day' : 'days')
         : (snapshot.longestStreak == 1 ? 'week' : 'weeks');
+    final frequencyLabel = isDaily
+        ? 'Daily'
+        : '${habit.targetDaysPerWeek} days/week';
     final shieldCaption = isDaily
         ? 'Earns +1 every 7 days'
         : 'Earns +1 every 2 weeks';
 
-    final currentTile = SbMetricTile(
-      label: 'Current Streak',
-      value: '${snapshot.currentStreak} $currentUnit',
-      semanticValue: 'Current streak: ${snapshot.currentStreak} $currentUnit',
-    );
-    final longestTile = SbMetricTile(
-      label: 'Longest Streak',
-      value: '${snapshot.longestStreak} $longestUnit',
-      semanticValue: 'Longest streak: ${snapshot.longestStreak} $longestUnit',
-    );
-    final shieldsTile = SbMetricTile(
+    final shieldsWell = _HeroMetricWell(
+      icon: Icons.shield_rounded,
       label: 'Shields Remaining',
       value: '${snapshot.shieldsRemaining} / 3',
       caption: shieldCaption,
+      backgroundColor: protected.container,
+      borderColor: protected.foreground.withValues(alpha: 0.25),
+      foregroundColor: protected.foreground,
       semanticValue:
           'Shields remaining: ${snapshot.shieldsRemaining} of 3. $shieldCaption',
     );
-    final totalTile = SbMetricTile(
+
+    final totalWell = _HeroMetricWell(
+      icon: Icons.check_circle_outline_rounded,
       label: 'Total Check-ins',
       value: '${snapshot.totalCheckIns}',
+      backgroundColor: colors.surfaceSubtle,
+      borderColor: colors.borderHairline,
+      foregroundColor: colors.textPrimary,
       semanticValue: 'Total check-ins: ${snapshot.totalCheckIns}',
     );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SbSurfaceCard(
+        SbHeroCard(
           padding: EdgeInsets.all(spacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -562,16 +564,16 @@ class _HabitSummaryHeader extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
-                    width: spacing.touchMin,
-                    height: spacing.touchMin,
+                    width: 44,
+                    height: 44,
                     decoration: BoxDecoration(
                       color: accent.container,
-                      borderRadius: BorderRadius.circular(radii.control),
+                      borderRadius: BorderRadius.circular(radii.iconBox),
                     ),
                     child: Icon(
                       HabitIcons.iconFor(habit.iconKey),
                       color: accent.onContainer,
-                      size: 26,
+                      size: 24,
                     ),
                   ),
                   SizedBox(width: spacing.md),
@@ -579,22 +581,75 @@ class _HabitSummaryHeader extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(habit.title, style: textTheme.headlineMedium),
-                        SizedBox(height: spacing.sm),
+                        Text(habit.title, style: textTheme.titleLarge),
+                        SizedBox(height: spacing.xs),
                         Wrap(
                           spacing: spacing.sm,
                           runSpacing: spacing.xs,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            SbStatusChip(status: snapshot.streakStatus),
-                            SbShieldPill(
-                              shieldsRemaining: snapshot.shieldsRemaining,
-                              showMax: true,
+                            Text(
+                              frequencyLabel,
+                              style: textTheme.labelMedium?.copyWith(
+                                color: colors.textSecondary,
+                              ),
                             ),
+                            SbStatusChip(status: snapshot.streakStatus),
                           ],
                         ),
                       ],
                     ),
+                  ),
+                ],
+              ),
+              SizedBox(height: spacing.lg),
+              Wrap(
+                spacing: spacing.md,
+                runSpacing: spacing.sm,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    '${snapshot.currentStreak}',
+                    style: textTheme.displaySmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: AppTheme.tabularFigures,
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Current Streak',
+                        style: textTheme.labelMedium?.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                      Text(
+                        '${snapshot.currentStreak} $currentUnit',
+                        style: textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: AppTheme.tabularFigures,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Longest Streak',
+                        style: textTheme.labelMedium?.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                      Text(
+                        '${snapshot.longestStreak} $longestUnit',
+                        style: textTheme.titleMedium?.copyWith(
+                          color: colors.textSecondary,
+                          fontFeatures: AppTheme.tabularFigures,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -608,48 +663,25 @@ class _HabitSummaryHeader extends StatelessWidget {
                   ),
                 ),
               ],
+              SizedBox(height: spacing.lg),
+              if (stackWells) ...[
+                shieldsWell,
+                SizedBox(height: spacing.sm),
+                totalWell,
+              ] else
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: shieldsWell),
+                      SizedBox(width: spacing.sm),
+                      Expanded(child: totalWell),
+                    ],
+                  ),
+                ),
             ],
           ),
         ),
-        SizedBox(height: spacing.md),
-        if (useFourColumnGrid)
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: currentTile),
-                SizedBox(width: spacing.sm),
-                Expanded(child: longestTile),
-                SizedBox(width: spacing.sm),
-                Expanded(child: shieldsTile),
-                SizedBox(width: spacing.sm),
-                Expanded(child: totalTile),
-              ],
-            ),
-          )
-        else ...[
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: currentTile),
-                SizedBox(width: spacing.sm),
-                Expanded(child: longestTile),
-              ],
-            ),
-          ),
-          SizedBox(height: spacing.sm),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: shieldsTile),
-                SizedBox(width: spacing.sm),
-                Expanded(child: totalTile),
-              ],
-            ),
-          ),
-        ],
         if (!isDaily) ...[
           SizedBox(height: spacing.md),
           _WeeklyProgressCard(
@@ -660,6 +692,90 @@ class _HabitSummaryHeader extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+class _HeroMetricWell extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final String? caption;
+  final Color backgroundColor;
+  final Color borderColor;
+  final Color foregroundColor;
+  final String? semanticValue;
+
+  const _HeroMetricWell({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.caption,
+    required this.backgroundColor,
+    required this.borderColor,
+    required this.foregroundColor,
+    this.semanticValue,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.sbColors;
+    final spacing = context.sbSpacing;
+    final radii = context.sbRadii;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Semantics(
+      container: true,
+      label: semanticValue ?? '$label: $value',
+      child: ExcludeSemantics(
+        child: Container(
+          padding: EdgeInsets.all(spacing.md),
+          decoration: BoxDecoration(
+            color: backgroundColor,
+            borderRadius: BorderRadius.circular(radii.control),
+            border: Border.all(color: borderColor, width: 1),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Row(
+                children: [
+                  Icon(icon, size: 16, color: foregroundColor),
+                  SizedBox(width: spacing.xs),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: textTheme.labelMedium?.copyWith(
+                        color: foregroundColor,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: spacing.xs),
+              Text(
+                value,
+                style: textTheme.titleMedium?.copyWith(
+                  color: colors.textPrimary,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: AppTheme.tabularFigures,
+                ),
+              ),
+              if (caption != null) ...[
+                SizedBox(height: spacing.xs),
+                Text(
+                  caption!,
+                  style: textTheme.labelSmall?.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -805,6 +921,7 @@ class _WeeklyProgressCard extends StatelessWidget {
 
 class _TodayCheckInCard extends StatelessWidget {
   final HabitWithStreak item;
+  final LocalDate todayDate;
   final HabitAccentPalette accent;
   final bool isBusy;
   final VoidCallback onToggleCheckIn;
@@ -812,6 +929,7 @@ class _TodayCheckInCard extends StatelessWidget {
 
   const _TodayCheckInCard({
     required this.item,
+    required this.todayDate,
     required this.accent,
     required this.isBusy,
     required this.onToggleCheckIn,
@@ -826,12 +944,65 @@ class _TodayCheckInCard extends StatelessWidget {
     final spacing = context.sbSpacing;
     final radii = context.sbRadii;
     final textTheme = Theme.of(context).textTheme;
+    final active = colors.statusActive;
+    final statusBg = isCompleted ? active.container : colors.surfaceSubtle;
+    final statusFg = isCompleted ? active.foreground : colors.textSecondary;
 
     return SbSurfaceCard(
       padding: EdgeInsets.all(spacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Wrap(
+            spacing: spacing.sm,
+            runSpacing: spacing.xs,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                'TODAY · ${_formatShortMonthDay(todayDate).toUpperCase()}',
+                style: AppTheme.codeMono(
+                  textTheme,
+                  color: colors.textSecondary,
+                ).copyWith(
+                  fontSize: textTheme.labelSmall?.fontSize,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.6,
+                ),
+              ),
+              Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: spacing.sm,
+                  vertical: spacing.xs,
+                ),
+                decoration: BoxDecoration(
+                  color: statusBg,
+                  borderRadius: BorderRadius.circular(radii.pill),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      isCompleted
+                          ? Icons.check_circle_rounded
+                          : Icons.schedule_rounded,
+                      size: 12,
+                      color: statusFg,
+                    ),
+                    SizedBox(width: spacing.xs),
+                    Text(
+                      isCompleted ? 'Checked in' : 'Pending',
+                      style: textTheme.labelMedium?.copyWith(
+                        color: statusFg,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: spacing.xs),
           Text("Today's check-in", style: textTheme.titleMedium),
           SizedBox(height: spacing.md),
           if (isCompleted)
@@ -856,6 +1027,7 @@ class _TodayCheckInCard extends StatelessWidget {
             decoration: BoxDecoration(
               color: colors.surfaceSubtle,
               borderRadius: BorderRadius.circular(radii.control),
+              border: Border.all(color: colors.borderHairline, width: 1),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -872,18 +1044,36 @@ class _TodayCheckInCard extends StatelessWidget {
                   ),
                   SizedBox(height: spacing.xs),
                 ],
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    onPressed: isBusy ? null : onEditNote,
-                    icon: const Icon(Icons.edit_note_rounded, size: 20),
-                    label: Text(
-                      note != null && note.isNotEmpty
-                          ? 'Edit note'
-                          : isCompleted
-                          ? 'Add note'
-                          : 'Check in with note',
-                    ),
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    spacing: spacing.sm,
+                    runSpacing: spacing.xs,
+                    alignment: note != null && note.isNotEmpty
+                        ? WrapAlignment.spaceBetween
+                        : WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (note != null && note.isNotEmpty)
+                        Text(
+                          '${note.length} / ${HabitValidation.maxNoteLength}',
+                          style: textTheme.labelSmall?.copyWith(
+                            color: colors.textSecondary,
+                            fontFeatures: AppTheme.tabularFigures,
+                          ),
+                        ),
+                      TextButton.icon(
+                        onPressed: isBusy ? null : onEditNote,
+                        icon: const Icon(Icons.edit_note_rounded, size: 20),
+                        label: Text(
+                          note != null && note.isNotEmpty
+                              ? 'Edit note'
+                              : isCompleted
+                              ? 'Add note'
+                              : 'Check in with note',
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -959,13 +1149,19 @@ class SbHistoryRow extends StatelessWidget {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: accent.container,
-                    borderRadius: BorderRadius.circular(radii.control),
+                    color: colors.statusActive.container,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: colors.statusActive.foreground.withValues(
+                        alpha: 0.25,
+                      ),
+                      width: 1,
+                    ),
                   ),
                   child: Icon(
                     Icons.check_rounded,
-                    color: accent.onContainer,
-                    size: 20,
+                    color: colors.statusActive.foreground,
+                    size: 18,
                   ),
                 ),
                 SizedBox(width: spacing.md),
@@ -973,11 +1169,35 @@ class SbHistoryRow extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        _formatFullLocalDate(checkIn.localDate),
-                        style: textTheme.titleMedium?.copyWith(
-                          fontFeatures: AppTheme.tabularFigures,
-                        ),
+                      Wrap(
+                        spacing: spacing.sm,
+                        runSpacing: spacing.xs,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            _formatFullLocalDate(checkIn.localDate),
+                            style: textTheme.titleMedium?.copyWith(
+                              fontFeatures: AppTheme.tabularFigures,
+                            ),
+                          ),
+                          Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: spacing.sm,
+                              vertical: spacing.xs,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colors.surfaceSubtle,
+                              borderRadius: BorderRadius.circular(radii.pill),
+                            ),
+                            child: Text(
+                              'Checked in',
+                              style: textTheme.labelMedium?.copyWith(
+                                color: colors.textSecondary,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       if (checkIn.note != null && checkIn.note!.isNotEmpty) ...[
                         SizedBox(height: spacing.xs),
@@ -1036,12 +1256,16 @@ class SbHistoryRow extends StatelessWidget {
                 height: 36,
                 decoration: BoxDecoration(
                   color: protected.container,
-                  borderRadius: BorderRadius.circular(radii.control),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: protected.foreground.withValues(alpha: 0.25),
+                    width: 1,
+                  ),
                 ),
                 child: Icon(
                   Icons.shield_rounded,
                   color: protected.foreground,
-                  size: 20,
+                  size: 18,
                 ),
               ),
               SizedBox(width: spacing.md),
@@ -1228,6 +1452,25 @@ class _HabitDetailLoadingSkeleton extends StatelessWidget {
       ],
     );
   }
+}
+
+String _formatShortMonthDay(LocalDate date) {
+  const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  return '${weekdays[date.weekday - 1]}, ${months[date.month - 1]} ${date.day}';
 }
 
 String _formatFullLocalDate(LocalDate date) {

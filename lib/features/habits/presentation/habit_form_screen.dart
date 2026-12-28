@@ -493,6 +493,14 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
                               ),
                               SizedBox(height: spacing.lg),
                             ],
+                            _FormSectionLabel(
+                              label: 'HABIT TITLE',
+                              counter:
+                                  '$titleLength/${HabitValidation.maxTitleLength}',
+                              isOverLimit:
+                                  titleLength > HabitValidation.maxTitleLength,
+                            ),
+                            SizedBox(height: spacing.sm),
                             TextFormField(
                               controller: _titleController,
                               focusNode: _titleFocusNode,
@@ -523,22 +531,16 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
                                 counterText: '',
                               ),
                             ),
-                            SizedBox(height: spacing.xs),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: Text(
-                                '$titleLength/${HabitValidation.maxTitleLength}',
-                                style: textTheme.labelMedium?.copyWith(
-                                  color:
-                                      titleLength >
-                                          HabitValidation.maxTitleLength
-                                      ? colors.error
-                                      : colors.textSecondary,
-                                  fontFeatures: AppTheme.tabularFigures,
-                                ),
-                              ),
+                            SizedBox(height: spacing.xl),
+                            _FormSectionLabel(
+                              label: 'DESCRIPTION (OPTIONAL)',
+                              counter:
+                                  '$descriptionLength/${HabitValidation.maxDescriptionLength}',
+                              isOverLimit:
+                                  descriptionLength >
+                                  HabitValidation.maxDescriptionLength,
                             ),
-                            SizedBox(height: spacing.md),
+                            SizedBox(height: spacing.sm),
                             TextFormField(
                               controller: _descriptionController,
                               focusNode: _descriptionFocusNode,
@@ -561,29 +563,13 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
                                 });
                               },
                               decoration: InputDecoration(
-                                labelText: 'Description (optional)',
                                 hintText: 'Add a short reminder or goal',
                                 errorText: _descriptionError,
                                 counterText: '',
                               ),
                             ),
-                            SizedBox(height: spacing.xs),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: Text(
-                                '$descriptionLength/${HabitValidation.maxDescriptionLength}',
-                                style: textTheme.labelMedium?.copyWith(
-                                  color:
-                                      descriptionLength >
-                                          HabitValidation.maxDescriptionLength
-                                      ? colors.error
-                                      : colors.textSecondary,
-                                  fontFeatures: AppTheme.tabularFigures,
-                                ),
-                              ),
-                            ),
                             SizedBox(height: spacing.xl),
-                            Text('Icon', style: textTheme.labelLarge),
+                            const _FormSectionLabel(label: 'ICON'),
                             SizedBox(height: spacing.sm),
                             SbIconPickerGrid(
                               selectedIconKey: _iconKey,
@@ -593,7 +579,7 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
                                   : (key) => setState(() => _iconKey = key),
                             ),
                             SizedBox(height: spacing.xl),
-                            Text('Color', style: textTheme.labelLarge),
+                            const _FormSectionLabel(label: 'ACCENT COLOR'),
                             SizedBox(height: spacing.sm),
                             SbColorPickerRow(
                               selectedColorKey: _colorKey,
@@ -602,49 +588,53 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
                                   : (key) => setState(() => _colorKey = key),
                             ),
                             SizedBox(height: spacing.xl),
-                            Text('Frequency', style: textTheme.labelLarge),
-                            SizedBox(height: spacing.sm),
-                            SizedBox(
-                              width: double.infinity,
-                              child: SegmentedButton<FrequencyType>(
-                                segments: const [
-                                  ButtonSegment<FrequencyType>(
-                                    value: FrequencyType.daily,
-                                    label: Text('Daily'),
+                            SbSurfaceCard(
+                              padding: EdgeInsets.all(spacing.lg),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const _FormSectionLabel(label: 'FREQUENCY'),
+                                  SizedBox(height: spacing.md),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: SegmentedButton<FrequencyType>(
+                                      showSelectedIcon: false,
+                                      segments: const [
+                                        ButtonSegment<FrequencyType>(
+                                          value: FrequencyType.daily,
+                                          label: Text('Daily'),
+                                        ),
+                                        ButtonSegment<FrequencyType>(
+                                          value: FrequencyType.weekly,
+                                          label: Text('Weekly'),
+                                        ),
+                                      ],
+                                      selected: <FrequencyType>{_frequencyType},
+                                      onSelectionChanged: _isSubmitting
+                                          ? null
+                                          : (selection) {
+                                              setState(() {
+                                                _frequencyType = selection.first;
+                                              });
+                                            },
+                                    ),
                                   ),
-                                  ButtonSegment<FrequencyType>(
-                                    value: FrequencyType.weekly,
-                                    label: Text('Weekly'),
-                                  ),
+                                  SizedBox(height: spacing.md),
+                                  if (_frequencyType == FrequencyType.daily)
+                                    const _DailyShieldHelperPill()
+                                  else
+                                    SbWeeklyTargetSelector(
+                                      targetDaysPerWeek: _weeklyTargetDays,
+                                      accentColorKey: _colorKey,
+                                      onChanged: _isSubmitting
+                                          ? null
+                                          : (days) => setState(
+                                              () => _weeklyTargetDays = days,
+                                            ),
+                                    ),
                                 ],
-                                selected: <FrequencyType>{_frequencyType},
-                                onSelectionChanged: _isSubmitting
-                                    ? null
-                                    : (selection) {
-                                        setState(() {
-                                          _frequencyType = selection.first;
-                                        });
-                                      },
                               ),
                             ),
-                            SizedBox(height: spacing.md),
-                            if (_frequencyType == FrequencyType.daily)
-                              Text(
-                                'Every day (7 days/week) — starts with 1 streak shield.',
-                                style: textTheme.bodySmall?.copyWith(
-                                  color: colors.textSecondary,
-                                ),
-                              )
-                            else
-                              SbWeeklyTargetSelector(
-                                targetDaysPerWeek: _weeklyTargetDays,
-                                accentColorKey: _colorKey,
-                                onChanged: _isSubmitting
-                                    ? null
-                                    : (days) => setState(
-                                        () => _weeklyTargetDays = days,
-                                      ),
-                              ),
                             if (editingHabit != null) ...[
                               SizedBox(height: spacing.xxl),
                               const Divider(height: 1),
@@ -705,22 +695,25 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
                       ),
                       child: SizedBox(
                         width: double.infinity,
-                        child: FilledButton(
-                          onPressed: _isSubmitting ? null : _handleSubmit,
-                          child: _isSubmitting
-                              ? SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.5,
-                                    color: colors.brandOnPrimary,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 52),
+                          child: FilledButton(
+                            onPressed: _isSubmitting ? null : _handleSubmit,
+                            child: _isSubmitting
+                                ? SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.5,
+                                      color: colors.brandOnPrimary,
+                                    ),
+                                  )
+                                : Text(
+                                    widget.isEditMode
+                                        ? 'Save Changes'
+                                        : 'Create Habit',
                                   ),
-                                )
-                              : Text(
-                                  widget.isEditMode
-                                      ? 'Save Changes'
-                                      : 'Create Habit',
-                                ),
+                          ),
                         ),
                       ),
                     ),
@@ -730,6 +723,99 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _FormSectionLabel extends StatelessWidget {
+  final String label;
+  final String? counter;
+  final bool isOverLimit;
+
+  const _FormSectionLabel({
+    required this.label,
+    this.counter,
+    this.isOverLimit = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.sbColors;
+    final textTheme = Theme.of(context).textTheme;
+    final labelStyle = AppTheme.codeMono(
+      textTheme,
+      color: colors.textSecondary,
+    ).copyWith(
+      fontSize: textTheme.labelSmall?.fontSize,
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0.6,
+    );
+
+    if (counter == null) {
+      return Text(label, style: labelStyle);
+    }
+
+    return Row(
+      children: [
+        Expanded(
+          child: Text(label, style: labelStyle),
+        ),
+        SizedBox(width: context.sbSpacing.sm),
+        Text(
+          counter!,
+          style: labelStyle.copyWith(
+            color: isOverLimit ? colors.error : colors.textSecondary,
+            fontFeatures: AppTheme.tabularFigures,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DailyShieldHelperPill extends StatelessWidget {
+  const _DailyShieldHelperPill();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.sbColors;
+    final spacing = context.sbSpacing;
+    final radii = context.sbRadii;
+    final protected = colors.statusProtected;
+
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: spacing.md,
+        vertical: spacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: protected.container,
+        borderRadius: BorderRadius.circular(radii.pill),
+        border: Border.all(
+          color: protected.foreground.withValues(alpha: 0.25),
+          width: 1,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.shield_rounded,
+            size: 14,
+            color: protected.foreground,
+          ),
+          SizedBox(width: spacing.xs),
+          Flexible(
+            child: Text(
+              'Every day (7 days/week) — starts with 1 streak shield.',
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: protected.foreground,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

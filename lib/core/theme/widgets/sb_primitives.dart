@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/models/habit_models.dart';
@@ -12,6 +13,8 @@ class SbSurfaceCard extends StatelessWidget {
   final VoidCallback? onTap;
   final Color? backgroundColor;
   final Color? borderColor;
+  final double? borderRadius;
+  final List<BoxShadow>? boxShadow;
 
   const SbSurfaceCard({
     super.key,
@@ -20,29 +23,95 @@ class SbSurfaceCard extends StatelessWidget {
     this.onTap,
     this.backgroundColor,
     this.borderColor,
+    this.borderRadius,
+    this.boxShadow,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = context.sbColors;
     final radii = context.sbRadii;
-    final borderRadius = BorderRadius.circular(radii.card);
+    final resolvedRadius = BorderRadius.circular(borderRadius ?? radii.card);
 
     final content = padding == null
         ? child
         : Padding(padding: padding!, child: child);
 
-    return Material(
+    final card = Material(
       color: backgroundColor ?? colors.surfaceCard,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: borderRadius,
+        borderRadius: resolvedRadius,
         side: BorderSide(color: borderColor ?? colors.borderHairline, width: 1),
       ),
       clipBehavior: Clip.antiAlias,
       child: onTap == null
           ? content
-          : InkWell(onTap: onTap, borderRadius: borderRadius, child: content),
+          : InkWell(onTap: onTap, borderRadius: resolvedRadius, child: content),
+    );
+
+    if (boxShadow == null || boxShadow!.isEmpty) {
+      return card;
+    }
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: resolvedRadius,
+        boxShadow: boxShadow,
+      ),
+      child: card,
+    );
+  }
+}
+
+/// Elevated Slate Kinetic hero card (`22dp` radius via
+/// [StreakBuddyRadii.heroCard], `1dp` hairline border, and subtle theme-aware
+/// ambient glow/shadow).
+class SbHeroCard extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+  final VoidCallback? onTap;
+  final Color? borderColor;
+
+  const SbHeroCard({
+    super.key,
+    required this.child,
+    this.padding,
+    this.onTap,
+    this.borderColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.sbColors;
+    final radii = context.sbRadii;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    // Matches Slate Kinetic elevation tokens: subtle warm streak glow in dark
+    // mode and crisp ambient drop shadow in light mode.
+    final shadows = isDark
+        ? [
+            BoxShadow(
+              color: colors.warning.withValues(alpha: 0.08),
+              blurRadius: 24,
+              offset: const Offset(0, 4),
+            ),
+          ]
+        : [
+            BoxShadow(
+              color: colors.textPrimary.withValues(alpha: 0.04),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
+            ),
+          ];
+
+    return SbSurfaceCard(
+      padding: padding,
+      onTap: onTap,
+      borderColor: borderColor,
+      borderRadius: radii.heroCard,
+      boxShadow: shadows,
+      child: child,
     );
   }
 }
@@ -119,6 +188,9 @@ class SbShieldPill extends StatelessWidget {
     final bg = hasShields
         ? colors.statusProtected.container
         : colors.surfaceSubtle;
+    final border = hasShields
+        ? colors.statusProtected.foreground.withValues(alpha: 0.25)
+        : colors.borderHairline;
 
     final display = showMax ? '$shieldsRemaining / 3' : '$shieldsRemaining';
     final semanticLabel = shieldsRemaining == 1
@@ -136,6 +208,7 @@ class SbShieldPill extends StatelessWidget {
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.circular(radii.pill),
+            border: Border.all(color: border, width: 1),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -318,6 +391,192 @@ class SbErrorBanner extends StatelessWidget {
               ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Floating rounded-pill bottom navigation bar for Slice 1.
+///
+/// Intentionally exposes only the three implemented Slice 1 destinations:
+/// - `0`: Today (`/`)
+/// - `1`: Badges (`/badges`)
+/// - `2`: Profile (`/profile`)
+///
+/// Never renders dead placeholder tabs for future slices.
+class SbBottomNav extends StatelessWidget {
+  final int currentIndex;
+  final ValueChanged<int>? onDestinationSelected;
+
+  const SbBottomNav({
+    super.key,
+    required this.currentIndex,
+    this.onDestinationSelected,
+  });
+
+  static const _destinations = [
+    (
+      label: 'Today',
+      route: '/',
+      icon: Icons.home_outlined,
+      activeIcon: Icons.home_rounded,
+    ),
+    (
+      label: 'Badges',
+      route: '/badges',
+      icon: Icons.star_outline_rounded,
+      activeIcon: Icons.star_rounded,
+    ),
+    (
+      label: 'Profile',
+      route: '/profile',
+      icon: Icons.person_outline_rounded,
+      activeIcon: Icons.person_rounded,
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.sbColors;
+    final spacing = context.sbSpacing;
+    final radii = context.sbRadii;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          spacing.lg,
+          spacing.xs,
+          spacing.lg,
+          spacing.sm,
+        ),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.surfaceCard,
+                borderRadius: BorderRadius.circular(radii.navBar),
+                border: Border.all(color: colors.borderHairline, width: 1),
+                boxShadow: isDark
+                    ? null
+                    : [
+                        BoxShadow(
+                          color: colors.textPrimary.withValues(alpha: 0.06),
+                          blurRadius: 16,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+              ),
+              child: Padding(
+                padding: EdgeInsets.all(spacing.xs),
+                child: Row(
+                  children: [
+                    for (var i = 0; i < _destinations.length; i++)
+                      Expanded(
+                        child: _SbBottomNavItem(
+                          label: _destinations[i].label,
+                          icon: _destinations[i].icon,
+                          activeIcon: _destinations[i].activeIcon,
+                          selected: i == currentIndex,
+                          onTap: () {
+                            if (i == currentIndex) return;
+                            if (onDestinationSelected != null) {
+                              onDestinationSelected!(i);
+                            } else {
+                              context.go(_destinations[i].route);
+                            }
+                          },
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SbBottomNavItem extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final IconData activeIcon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _SbBottomNavItem({
+    required this.label,
+    required this.icon,
+    required this.activeIcon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.sbColors;
+    final spacing = context.sbSpacing;
+    final radii = context.sbRadii;
+    final textTheme = Theme.of(context).textTheme;
+    final duration = context.sbDuration(const Duration(milliseconds: 140));
+
+    final iconColor = selected ? colors.brandPrimary : colors.textSecondary;
+    final labelColor = selected
+        ? colors.brandOnPrimaryContainer
+        : colors.textSecondary;
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: ExcludeSemantics(
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(radii.control),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: spacing.touchMin,
+              minHeight: spacing.touchMin,
+            ),
+            child: AnimatedContainer(
+              duration: duration,
+              curve: Curves.easeOutCubic,
+              padding: EdgeInsets.symmetric(
+                horizontal: spacing.sm,
+                vertical: spacing.xs,
+              ),
+              decoration: BoxDecoration(
+                color: selected
+                    ? colors.brandPrimaryContainer
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(radii.control),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(selected ? activeIcon : icon, size: 22, color: iconColor),
+                  const SizedBox(height: 2),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: textTheme.labelSmall?.copyWith(
+                      color: labelColor,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

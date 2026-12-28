@@ -570,6 +570,15 @@ final class StreakBuddyRadii extends ThemeExtension<StreakBuddyRadii> {
     sheetTop: 24,
   );
 
+  /// Corner radius for the Today streak hero card (`22dp`).
+  double get heroCard => 22;
+
+  /// Corner radius for the floating bottom navigation pill (`20dp`).
+  double get navBar => 20;
+
+  /// Corner radius for 44x44 habit/identity icon containers (`12dp`).
+  double get iconBox => 12;
+
   @override
   StreakBuddyRadii copyWith({
     double? card,

@@ -69,7 +69,8 @@ void main() {
       (tester) async {
         final container = await pumpApp(tester);
 
-        expect(find.text('Today'), findsOneWidget);
+        // Header "Today" + bottom nav "Today" tab.
+        expect(find.text('Today'), findsNWidgets(2));
         expect(find.text('Sat, Dec 26'), findsOneWidget);
         expect(find.text('Start your first streak'), findsOneWidget);
         expect(find.text('Create your first habit'), findsOneWidget);
@@ -130,7 +131,8 @@ void main() {
         expect(find.text('Strength Training'), findsOneWidget);
         expect(find.text('0 days'), findsOneWidget);
         expect(find.text('0 weeks'), findsOneWidget);
-        expect(find.text('Start fresh'), findsNWidgets(2));
+        // 2 habit cards + 1 streak hero card status chip.
+        expect(find.text('Start fresh'), findsNWidgets(3));
         expect(find.text('0 / 4 days this week'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
@@ -246,7 +248,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('0 days'), findsOneWidget);
-        expect(find.text('Start fresh'), findsOneWidget);
+        // 1 habit card + 1 streak hero card status chip.
+        expect(find.text('Start fresh'), findsNWidgets(2));
 
         // Tap one-tap check-in button.
         final checkInButton = find.byTooltip('Check in Morning Run for today');
@@ -255,7 +258,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('1 day'), findsOneWidget);
-        expect(find.text('Active'), findsOneWidget);
+        // 1 habit card + 1 streak hero card status chip.
+        expect(find.text('Active'), findsNWidgets(2));
         expect(find.text('Checked in: Morning Run'), findsOneWidget);
         expect(find.text('Add note'), findsOneWidget);
         expect(find.text('Undo'), findsOneWidget);
@@ -285,7 +289,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('0 days'), findsOneWidget);
-        expect(find.text('Start fresh'), findsOneWidget);
+        // 1 habit card + 1 streak hero card status chip.
+        expect(find.text('Start fresh'), findsNWidgets(2));
 
         // Re-check-in and test Undo via SnackBar action.
         await tester.tap(find.byTooltip('Check in Morning Run for today'));
@@ -378,7 +383,8 @@ void main() {
         await tester.tap(find.text('Create Habit'));
         await tester.pumpAndSettle();
 
-        expect(find.text('Today'), findsOneWidget);
+        // Header "Today" + bottom nav "Today" tab.
+        expect(find.text('Today'), findsNWidgets(2));
         expect(find.text('Evening Reading'), findsOneWidget);
         expect(find.text('0 / 5 days this week'), findsOneWidget);
 

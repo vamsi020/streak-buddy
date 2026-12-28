@@ -99,8 +99,8 @@ void main() {
         await tester.tap(ctaFinder);
         await tester.pumpAndSettle();
 
-        // Lands on Today Dashboard empty state.
-        expect(find.text('Today'), findsOneWidget);
+        // Lands on Today Dashboard empty state (header + bottom nav "Today").
+        expect(find.text('Today'), findsNWidgets(2));
         expect(find.text('Start your first streak'), findsOneWidget);
 
         // ------------------------------------------------------------------

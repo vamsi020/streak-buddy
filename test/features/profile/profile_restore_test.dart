@@ -144,7 +144,7 @@ void main() {
             of: find.byType(TodayDashboardScreen),
             matching: find.text('Protected'),
           ),
-          findsOneWidget,
+          findsNWidgets(2),
         );
 
         await tester.pumpWidget(const SizedBox.shrink());

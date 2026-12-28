@@ -492,7 +492,7 @@ void main() {
             .acknowledgeDisclosure();
         await tester.pumpAndSettle();
 
-        expect(find.text('Today'), findsOneWidget);
+        expect(find.text('Today'), findsNWidgets(2));
         expect(
           router.routerDelegate.currentConfiguration.uri.path,
           AppRoutes.today,

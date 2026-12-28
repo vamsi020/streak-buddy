@@ -11,6 +11,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/widgets/sb_primitives.dart';
 import '../../../domain/badges/badge_catalog.dart';
+import '../../../domain/models/habit_models.dart';
 import '../../../domain/models/habit_validation.dart';
 import '../../../domain/models/local_date.dart';
 import '../../check_ins/application/check_in_controller.dart';
@@ -276,166 +277,488 @@ class _TodayDashboardScreenState extends ConsumerState<TodayDashboardScreen>
         ref.watch(archivedHabitsProvider).asData?.value.length ?? 0;
 
     final spacing = context.sbSpacing;
-    final textTheme = Theme.of(context).textTheme;
-    final colors = context.sbColors;
+    final habitsData = habitsAsync.asData?.value ?? const <HabitWithStreak>[];
+    final totalShields = habitsData.fold<int>(
+      0,
+      (sum, item) => sum + item.snapshot.shieldsRemaining,
+    );
 
     return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Semantics(
-              header: true,
-              child: Text('Today', style: textTheme.headlineMedium),
-            ),
-            Text(
-              formatLocalDateHeader(today),
-              style: textTheme.labelMedium?.copyWith(
-                color: colors.textSecondary,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Badges',
-            onPressed: () => context.push(AppRoutes.badges),
-            icon: const Icon(Icons.emoji_events_outlined),
-          ),
-          IconButton(
-            tooltip: 'Profile',
-            onPressed: () => context.push(AppRoutes.profile),
-            icon: const Icon(Icons.person_outline_rounded),
-          ),
-          SizedBox(width: spacing.xs),
-        ],
-      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push(AppRoutes.newHabit),
         icon: const Icon(Icons.add_rounded),
         label: const Text('New Habit'),
       ),
+      bottomNavigationBar: const SbBottomNav(currentIndex: 0),
       body: SafeArea(
-        child: habitsAsync.when(
-          loading: () => _TodayLoadingSkeleton(spacing: spacing),
-          error: (_, _) => Center(
-            child: Padding(
-              padding: EdgeInsets.all(spacing.xl),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: SbErrorBanner(
-                  title: "Couldn't load your habits",
-                  message:
-                      'There was a problem reading your local habit data. '
-                      'Please try again.',
-                  onRetry: () {
-                    ref.invalidate(activeHabitsWithStreaksProvider);
-                  },
-                ),
-              ),
+        child: Column(
+          children: [
+            _TodayHeader(
+              today: today,
+              totalShields: habitsData.isEmpty ? null : totalShields,
+              onOpenBadges: () => context.push(AppRoutes.badges),
+              onOpenProfile: () => context.push(AppRoutes.profile),
             ),
-          ),
-          data: (items) {
-            if (items.isEmpty) {
-              return _TodayEmptyState(
-                hasArchivedHabits: archivedCount > 0,
-                onCreateFirstHabit: () => context.push(AppRoutes.newHabit),
-                onViewArchived: () => context.push(AppRoutes.profile),
-              );
-            }
-
-            return LayoutBuilder(
-              builder: (context, constraints) {
-                final isMultiColumn = constraints.maxWidth >= 600;
-                final horizontalPadding = spacing.lg;
-                final bottomPadding = spacing.fabClearance;
-
-                if (!isMultiColumn) {
-                  return ListView.separated(
-                    padding: EdgeInsets.fromLTRB(
-                      horizontalPadding,
-                      spacing.md,
-                      horizontalPadding,
-                      bottomPadding,
+            Expanded(
+              child: habitsAsync.when(
+                loading: () => _TodayLoadingSkeleton(spacing: spacing),
+                error: (_, _) => Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(spacing.xl),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 480),
+                      child: SbErrorBanner(
+                        title: "Couldn't load your habits",
+                        message:
+                            'There was a problem reading your local habit data. '
+                            'Please try again.',
+                        onRetry: () {
+                          ref.invalidate(activeHabitsWithStreaksProvider);
+                        },
+                      ),
                     ),
-                    itemCount: items.length,
-                    separatorBuilder: (_, _) => SizedBox(height: spacing.md),
-                    itemBuilder: (context, index) {
-                      final item = items[index];
-                      return SbHabitCard(
-                        item: item,
-                        isBusy: _busyHabitIds.contains(item.habit.id),
-                        onOpenDetail: () =>
-                            context.push('/habits/${item.habit.id}'),
-                        onToggleCheckIn: () => _handleToggleCheckIn(item),
+                  ),
+                ),
+                data: (items) {
+                  if (items.isEmpty) {
+                    return _TodayEmptyState(
+                      hasArchivedHabits: archivedCount > 0,
+                      onCreateFirstHabit: () =>
+                          context.push(AppRoutes.newHabit),
+                      onViewArchived: () => context.push(AppRoutes.profile),
+                    );
+                  }
+
+                  return LayoutBuilder(
+                    builder: (context, constraints) {
+                      final isMultiColumn = constraints.maxWidth >= 600;
+                      final horizontalPadding = spacing.lg;
+                      final bottomPadding = spacing.fabClearance;
+
+                      final summaryWidgets = <Widget>[
+                        _StreakHeroCard(items: items),
+                        SizedBox(height: spacing.md),
+                        _WeekStrip(today: today, items: items),
+                        SizedBox(height: spacing.md),
+                        _HabitsSectionHeader(
+                          onAddHabit: () => context.push(AppRoutes.newHabit),
+                        ),
+                        SizedBox(height: spacing.xs),
+                      ];
+
+                      if (!isMultiColumn) {
+                        return ListView(
+                          padding: EdgeInsets.fromLTRB(
+                            horizontalPadding,
+                            spacing.sm,
+                            horizontalPadding,
+                            bottomPadding,
+                          ),
+                          children: [
+                            ...summaryWidgets,
+                            for (var i = 0; i < items.length; i++) ...[
+                              SbHabitCard(
+                                item: items[i],
+                                isBusy: _busyHabitIds.contains(items[i].habit.id),
+                                onOpenDetail: () =>
+                                    context.push('/habits/${items[i].habit.id}'),
+                                onToggleCheckIn: () =>
+                                    _handleToggleCheckIn(items[i]),
+                              ),
+                              if (i < items.length - 1)
+                                SizedBox(height: spacing.md),
+                            ],
+                          ],
+                        );
+                      }
+
+                      // Adaptive 2-column row layout avoids fixed-aspect-ratio
+                      // clipping at 2.0x text scaling while centering on wide
+                      // viewports.
+                      final rowCount = (items.length + 1) ~/ 2;
+                      return Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 960),
+                          child: ListView(
+                            padding: EdgeInsets.fromLTRB(
+                              horizontalPadding,
+                              spacing.sm,
+                              horizontalPadding,
+                              bottomPadding,
+                            ),
+                            children: [
+                              ...summaryWidgets,
+                              for (var rowIndex = 0;
+                                  rowIndex < rowCount;
+                                  rowIndex++) ...[
+                                _buildHabitRow(items, rowIndex, spacing),
+                                if (rowIndex < rowCount - 1)
+                                  SizedBox(height: spacing.lg),
+                              ],
+                            ],
+                          ),
+                        ),
                       );
                     },
                   );
-                }
-
-                // Adaptive 2-column row layout avoids fixed-aspect-ratio
-                // clipping at 2.0x text scaling while centering on wide viewports.
-                final rowCount = (items.length + 1) ~/ 2;
-                return Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 960),
-                    child: ListView.separated(
-                      padding: EdgeInsets.fromLTRB(
-                        horizontalPadding,
-                        spacing.md,
-                        horizontalPadding,
-                        bottomPadding,
-                      ),
-                      itemCount: rowCount,
-                      separatorBuilder: (_, _) => SizedBox(height: spacing.lg),
-                      itemBuilder: (context, rowIndex) {
-                        final leftIndex = rowIndex * 2;
-                        final rightIndex = leftIndex + 1;
-                        final left = items[leftIndex];
-                        final right = rightIndex < items.length
-                            ? items[rightIndex]
-                            : null;
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: SbHabitCard(
-                                item: left,
-                                isBusy: _busyHabitIds.contains(left.habit.id),
-                                onOpenDetail: () =>
-                                    context.push('/habits/${left.habit.id}'),
-                                onToggleCheckIn: () =>
-                                    _handleToggleCheckIn(left),
-                              ),
-                            ),
-                            SizedBox(width: spacing.lg),
-                            Expanded(
-                              child: right == null
-                                  ? const SizedBox.shrink()
-                                  : SbHabitCard(
-                                      item: right,
-                                      isBusy: _busyHabitIds.contains(
-                                        right.habit.id,
-                                      ),
-                                      onOpenDetail: () => context.push(
-                                        '/habits/${right.habit.id}',
-                                      ),
-                                      onToggleCheckIn: () =>
-                                          _handleToggleCheckIn(right),
-                                    ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                );
-              },
-            );
-          },
+                },
+              ),
+            ),
+          ],
         ),
       ),
+    );
+  }
+
+  Widget _buildHabitRow(
+    List<HabitWithStreak> items,
+    int rowIndex,
+    StreakBuddySpacing spacing,
+  ) {
+    final leftIndex = rowIndex * 2;
+    final rightIndex = leftIndex + 1;
+    final left = items[leftIndex];
+    final right = rightIndex < items.length ? items[rightIndex] : null;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: SbHabitCard(
+            item: left,
+            isBusy: _busyHabitIds.contains(left.habit.id),
+            onOpenDetail: () => context.push('/habits/${left.habit.id}'),
+            onToggleCheckIn: () => _handleToggleCheckIn(left),
+          ),
+        ),
+        SizedBox(width: spacing.lg),
+        Expanded(
+          child: right == null
+              ? const SizedBox.shrink()
+              : SbHabitCard(
+                  item: right,
+                  isBusy: _busyHabitIds.contains(right.habit.id),
+                  onOpenDetail: () => context.push('/habits/${right.habit.id}'),
+                  onToggleCheckIn: () => _handleToggleCheckIn(right),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TodayHeader extends StatelessWidget {
+  final LocalDate today;
+  final int? totalShields;
+  final VoidCallback onOpenBadges;
+  final VoidCallback onOpenProfile;
+
+  const _TodayHeader({
+    required this.today,
+    required this.totalShields,
+    required this.onOpenBadges,
+    required this.onOpenProfile,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.sbColors;
+    final spacing = context.sbSpacing;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        spacing.lg,
+        spacing.sm,
+        spacing.sm,
+        spacing.xs,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  formatLocalDateHeader(today),
+                  style: textTheme.labelMedium?.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Semantics(
+                  header: true,
+                  child: Text('Today', style: textTheme.displaySmall),
+                ),
+              ],
+            ),
+          ),
+          if (totalShields != null) ...[
+            SbShieldPill(shieldsRemaining: totalShields!),
+            SizedBox(width: spacing.xs),
+          ],
+          IconButton(
+            tooltip: 'Badges',
+            onPressed: onOpenBadges,
+            icon: const Icon(Icons.emoji_events_outlined),
+          ),
+          IconButton(
+            tooltip: 'Profile',
+            onPressed: onOpenProfile,
+            icon: Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: colors.surfaceSubtle,
+                shape: BoxShape.circle,
+                border: Border.all(color: colors.borderHairline, width: 1),
+              ),
+              child: Icon(
+                Icons.person_outline_rounded,
+                size: 18,
+                color: colors.textPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StreakHeroCard extends StatelessWidget {
+  final List<HabitWithStreak> items;
+
+  const _StreakHeroCard({required this.items});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.sbColors;
+    final spacing = context.sbSpacing;
+    final radii = context.sbRadii;
+    final textTheme = Theme.of(context).textTheme;
+
+    // Derive hero metrics strictly from live local snapshots — no fake data.
+    HabitWithStreak leadItem = items.first;
+    var bestStreak = 0;
+    var completedCount = 0;
+    var hasAtRisk = false;
+    var hasProtected = false;
+    var hasActive = false;
+
+    for (final item in items) {
+      final snap = item.snapshot;
+      if (snap.currentStreak > leadItem.snapshot.currentStreak) {
+        leadItem = item;
+      }
+      if (snap.longestStreak > bestStreak) {
+        bestStreak = snap.longestStreak;
+      }
+      if (snap.isCompletedToday) {
+        completedCount++;
+      }
+      switch (snap.streakStatus) {
+        case StreakStatus.atRisk:
+          hasAtRisk = true;
+        case StreakStatus.protected:
+          hasProtected = true;
+        case StreakStatus.active:
+          hasActive = true;
+        case StreakStatus.broken:
+          break;
+      }
+    }
+
+    final heroStatus = hasAtRisk
+        ? StreakStatus.atRisk
+        : hasProtected
+        ? StreakStatus.protected
+        : hasActive
+        ? StreakStatus.active
+        : StreakStatus.broken;
+
+    final heroStreak = leadItem.snapshot.currentStreak;
+    final unitLabel = leadItem.habit.frequencyType == FrequencyType.daily
+        ? 'day streak'
+        : 'week streak';
+    final progress = items.isEmpty
+        ? 0.0
+        : (completedCount / items.length).clamp(0.0, 1.0);
+
+    return SbHeroCard(
+      padding: EdgeInsets.all(spacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Wrap(
+                  spacing: spacing.md,
+                  runSpacing: spacing.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      '$heroStreak',
+                      style: textTheme.displaySmall?.copyWith(
+                        fontSize: 44,
+                        height: 1.0,
+                        letterSpacing: -1.5,
+                        fontFeatures: AppTheme.tabularFigures,
+                      ),
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          unitLabel,
+                          style: textTheme.titleMedium?.copyWith(
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                        Text(
+                          'Best $bestStreak',
+                          style: textTheme.labelMedium?.copyWith(
+                            color: colors.textSecondary,
+                            fontFeatures: AppTheme.tabularFigures,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(width: spacing.sm),
+              Flexible(child: SbStatusChip(status: heroStatus)),
+            ],
+          ),
+          SizedBox(height: spacing.md),
+          Text(
+            '$completedCount of ${items.length} complete',
+            style: textTheme.labelMedium?.copyWith(
+              color: colors.textSecondary,
+              fontFeatures: AppTheme.tabularFigures,
+            ),
+          ),
+          SizedBox(height: spacing.sm),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(radii.pill),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 6,
+              backgroundColor: colors.surfaceSubtle,
+              valueColor: AlwaysStoppedAnimation<Color>(colors.brandPrimary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WeekStrip extends StatelessWidget {
+  final LocalDate today;
+  final List<HabitWithStreak> items;
+
+  const _WeekStrip({required this.today, required this.items});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.sbColors;
+    final spacing = context.sbSpacing;
+    final textTheme = Theme.of(context).textTheme;
+
+    const labels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    final todayIndex = today.weekday - 1; // 0 = Mon .. 6 = Sun
+    final completedCount = items.where((i) => i.snapshot.isCompletedToday).length;
+    final allDoneToday = items.isNotEmpty && completedCount == items.length;
+    final anyDoneToday = completedCount > 0;
+
+    return Row(
+      children: [
+        for (var i = 0; i < labels.length; i++)
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  labels[i],
+                  style: textTheme.labelSmall?.copyWith(
+                    color: i == todayIndex
+                        ? colors.brandOnPrimaryContainer
+                        : colors.textSecondary,
+                    fontWeight: i == todayIndex
+                        ? FontWeight.w700
+                        : FontWeight.w500,
+                  ),
+                ),
+                SizedBox(height: spacing.xs),
+                if (i == todayIndex)
+                  Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: colors.brandPrimary,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      allDoneToday
+                          ? Icons.check_rounded
+                          : anyDoneToday
+                          ? Icons.circle
+                          : Icons.circle_outlined,
+                      size: allDoneToday ? 16 : 8,
+                      color: colors.brandOnPrimary,
+                    ),
+                  )
+                else
+                  Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: colors.surfaceSubtle,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: colors.borderHairline,
+                        width: 1,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _HabitsSectionHeader extends StatelessWidget {
+  final VoidCallback onAddHabit;
+
+  const _HabitsSectionHeader({required this.onAddHabit});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.sbColors;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            header: true,
+            child: Text('Habits', style: textTheme.titleMedium),
+          ),
+        ),
+        TextButton(
+          onPressed: onAddHabit,
+          style: TextButton.styleFrom(foregroundColor: colors.brandPrimary),
+          child: const Text('+ Add'),
+        ),
+      ],
     );
   }
 }
@@ -548,7 +871,7 @@ class _TodayLoadingSkeleton extends StatelessWidget {
               height: 44,
               decoration: BoxDecoration(
                 color: colors.surfaceSubtle,
-                borderRadius: BorderRadius.circular(radii.control),
+                borderRadius: BorderRadius.circular(radii.iconBox),
               ),
             ),
             SizedBox(width: spacing.md),
@@ -582,7 +905,7 @@ class _TodayLoadingSkeleton extends StatelessWidget {
               height: spacing.touchMin,
               decoration: BoxDecoration(
                 color: colors.surfaceSubtle,
-                borderRadius: BorderRadius.circular(radii.control),
+                shape: BoxShape.circle,
               ),
             ),
           ],
