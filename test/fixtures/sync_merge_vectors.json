@@ -1,0 +1,834 @@
+{
+  "schema_version": 1,
+  "description": "Shared deterministic merge vectors for Dart SyncMergeRules and Postgres SQL parity tests (S2-4/S2-5).",
+  "habit": [
+    {
+      "name": "lww_newer_incoming_wins",
+      "local": {
+        "id": "habit-1",
+        "title": "Morning Walk",
+        "description": "10 minutes",
+        "icon_key": "walk",
+        "color_key": "cobalt",
+        "frequency_type": "daily",
+        "target_days_per_week": 7,
+        "rest_days_per_week": 0,
+        "initial_shields": 2,
+        "shields_remaining": 2,
+        "created_at": "2026-12-01T08:00:00.000Z",
+        "updated_at": "2026-12-02T08:00:00.000Z",
+        "archived_at": null,
+        "deleted_at": null
+      },
+      "incoming": {
+        "id": "habit-1",
+        "title": "Morning Run",
+        "description": "20 minutes",
+        "icon_key": "run",
+        "color_key": "emerald",
+        "frequency_type": "daily",
+        "target_days_per_week": 7,
+        "rest_days_per_week": 0,
+        "initial_shields": 2,
+        "shields_remaining": 1,
+        "created_at": "2026-12-01T08:00:00.000Z",
+        "updated_at": "2026-12-03T08:00:00.000Z",
+        "archived_at": null,
+        "deleted_at": null
+      },
+      "operation": "upsert",
+      "event_created_at": "2026-12-03T08:00:00.000Z",
+      "expected": {
+        "id": "habit-1",
+        "title": "Morning Run",
+        "description": "20 minutes",
+        "icon_key": "run",
+        "color_key": "emerald",
+        "frequency_type": "daily",
+        "target_days_per_week": 7,
+        "rest_days_per_week": 0,
+        "initial_shields": 2,
+        "shields_remaining": 1,
+        "created_at": "2026-12-01T08:00:00.000Z",
+        "updated_at": "2026-12-03T08:00:00.000Z",
+        "archived_at": null,
+        "deleted_at": null
+      },
+      "check_permuted": true
+    },
+    {
+      "name": "tie_keeps_existing",
+      "local": {
+        "id": "habit-2",
+        "title": "Server Title",
+        "description": null,
+        "icon_key": "book",
+        "color_key": "amber",
+        "frequency_type": "weekly",
+        "target_days_per_week": 4,
+        "rest_days_per_week": 3,
+        "initial_shields": 1,
+        "shields_remaining": 1,
+        "created_at": "2026-12-01T08:00:00.000Z",
+        "updated_at": "2026-12-05T10:00:00.000Z",
+        "archived_at": null,
+        "deleted_at": null
+      },
+      "incoming": {
+        "id": "habit-2",
+        "title": "Incoming Title",
+        "description": "Updated",
+        "icon_key": "book",
+        "color_key": "violet",
+        "frequency_type": "weekly",
+        "target_days_per_week": 4,
+        "rest_days_per_week": 3,
+        "initial_shields": 1,
+        "shields_remaining": 0,
+        "created_at": "2026-12-01T08:00:00.000Z",
+        "updated_at": "2026-12-05T10:00:00.000Z",
+        "archived_at": null,
+        "deleted_at": null
+      },
+      "operation": "upsert",
+      "event_created_at": "2026-12-05T10:00:00.000Z",
+      "expected": {
+        "id": "habit-2",
+        "title": "Server Title",
+        "description": null,
+        "icon_key": "book",
+        "color_key": "amber",
+        "frequency_type": "weekly",
+        "target_days_per_week": 4,
+        "rest_days_per_week": 3,
+        "initial_shields": 1,
+        "shields_remaining": 1,
+        "created_at": "2026-12-01T08:00:00.000Z",
+        "updated_at": "2026-12-05T10:00:00.000Z",
+        "archived_at": null,
+        "deleted_at": null
+      },
+      "check_permuted": false
+    },
+    {
+      "name": "monotonic_earliest_deleted_at_never_clears",
+      "local": {
+        "id": "habit-3",
+        "title": "Old Name",
+        "description": null,
+        "icon_key": "water",
+        "color_key": "teal",
+        "frequency_type": "daily",
+        "target_days_per_week": 7,
+        "rest_days_per_week": 0,
+        "initial_shields": 0,
+        "shields_remaining": 0,
+        "created_at": "2026-12-01T08:00:00.000Z",
+        "updated_at": "2026-12-04T09:00:00.000Z",
+        "archived_at": null,
+        "deleted_at": "2026-12-04T09:00:00.000Z"
+      },
+      "incoming": {
+        "id": "habit-3",
+        "title": "New Name",
+        "description": "Audit update",
+        "icon_key": "water",
+        "color_key": "teal",
+        "frequency_type": "daily",
+        "target_days_per_week": 7,
+        "rest_days_per_week": 0,
+        "initial_shields": 0,
+        "shields_remaining": 0,
+        "created_at": "2026-12-01T08:00:00.000Z",
+        "updated_at": "2026-12-06T09:00:00.000Z",
+        "archived_at": null,
+        "deleted_at": null
+      },
+      "operation": "upsert",
+      "event_created_at": "2026-12-06T09:00:00.000Z",
+      "expected": {
+        "id": "habit-3",
+        "title": "New Name",
+        "description": "Audit update",
+        "icon_key": "water",
+        "color_key": "teal",
+        "frequency_type": "daily",
+        "target_days_per_week": 7,
+        "rest_days_per_week": 0,
+        "initial_shields": 0,
+        "shields_remaining": 0,
+        "created_at": "2026-12-01T08:00:00.000Z",
+        "updated_at": "2026-12-06T09:00:00.000Z",
+        "archived_at": null,
+        "deleted_at": "2026-12-04T09:00:00.000Z"
+      },
+      "check_permuted": true
+    },
+    {
+      "name": "restore_clears_archived_at_with_newer_updated_at",
+      "local": {
+        "id": "habit-4",
+        "title": "Meditate",
+        "description": null,
+        "icon_key": "lotus",
+        "color_key": "indigo",
+        "frequency_type": "daily",
+        "target_days_per_week": 7,
+        "rest_days_per_week": 0,
+        "initial_shields": 1,
+        "shields_remaining": 1,
+        "created_at": "2026-12-01T08:00:00.000Z",
+        "updated_at": "2026-12-05T08:00:00.000Z",
+        "archived_at": "2026-12-05T08:00:00.000Z",
+        "deleted_at": null
+      },
+      "incoming": {
+        "id": "habit-4",
+        "title": "Meditate",
+        "description": null,
+        "icon_key": "lotus",
+        "color_key": "indigo",
+        "frequency_type": "daily",
+        "target_days_per_week": 7,
+        "rest_days_per_week": 0,
+        "initial_shields": 1,
+        "shields_remaining": 1,
+        "created_at": "2026-12-01T08:00:00.000Z",
+        "updated_at": "2026-12-07T08:00:00.000Z",
+        "archived_at": null,
+        "deleted_at": null
+      },
+      "operation": "upsert",
+      "event_created_at": "2026-12-07T08:00:00.000Z",
+      "expected": {
+        "id": "habit-4",
+        "title": "Meditate",
+        "description": null,
+        "icon_key": "lotus",
+        "color_key": "indigo",
+        "frequency_type": "daily",
+        "target_days_per_week": 7,
+        "rest_days_per_week": 0,
+        "initial_shields": 1,
+        "shields_remaining": 1,
+        "created_at": "2026-12-01T08:00:00.000Z",
+        "updated_at": "2026-12-07T08:00:00.000Z",
+        "archived_at": null,
+        "deleted_at": null
+      },
+      "check_permuted": true
+    },
+    {
+      "name": "archive_sets_archived_at_with_newer_updated_at",
+      "local": {
+        "id": "habit-5",
+        "title": "Stretch",
+        "description": null,
+        "icon_key": "stretch",
+        "color_key": "rose",
+        "frequency_type": "daily",
+        "target_days_per_week": 7,
+        "rest_days_per_week": 0,
+        "initial_shields": 1,
+        "shields_remaining": 1,
+        "created_at": "2026-12-01T08:00:00.000Z",
+        "updated_at": "2026-12-05T08:00:00.000Z",
+        "archived_at": null,
+        "deleted_at": null
+      },
+      "incoming": {
+        "id": "habit-5",
+        "title": "Stretch",
+        "description": null,
+        "icon_key": "stretch",
+        "color_key": "rose",
+        "frequency_type": "daily",
+        "target_days_per_week": 7,
+        "rest_days_per_week": 0,
+        "initial_shields": 1,
+        "shields_remaining": 1,
+        "created_at": "2026-12-01T08:00:00.000Z",
+        "updated_at": "2026-12-08T08:00:00.000Z",
+        "archived_at": "2026-12-08T08:00:00.000Z",
+        "deleted_at": null
+      },
+      "operation": "upsert",
+      "event_created_at": "2026-12-08T08:00:00.000Z",
+      "expected": {
+        "id": "habit-5",
+        "title": "Stretch",
+        "description": null,
+        "icon_key": "stretch",
+        "color_key": "rose",
+        "frequency_type": "daily",
+        "target_days_per_week": 7,
+        "rest_days_per_week": 0,
+        "initial_shields": 1,
+        "shields_remaining": 1,
+        "created_at": "2026-12-01T08:00:00.000Z",
+        "updated_at": "2026-12-08T08:00:00.000Z",
+        "archived_at": "2026-12-08T08:00:00.000Z",
+        "deleted_at": null
+      },
+      "check_permuted": true
+    }
+  ],
+  "habit_pause_period": [
+    {
+      "name": "monotonic_close_never_reopens",
+      "local": {
+        "id": "pause-1",
+        "habit_id": "habit-1",
+        "start_date": "2026-12-02",
+        "end_date": "2026-12-05",
+        "started_at": "2026-12-02T09:00:00.000Z",
+        "ended_at": "2026-12-05T09:00:00.000Z",
+        "created_at": "2026-12-02T09:00:00.000Z"
+      },
+      "incoming": {
+        "id": "pause-1",
+        "habit_id": "habit-1",
+        "start_date": "2026-12-02",
+        "end_date": null,
+        "started_at": "2026-12-02T09:00:00.000Z",
+        "ended_at": null,
+        "created_at": "2026-12-02T09:00:00.000Z"
+      },
+      "expected": {
+        "id": "pause-1",
+        "habit_id": "habit-1",
+        "start_date": "2026-12-02",
+        "end_date": "2026-12-05",
+        "started_at": "2026-12-02T09:00:00.000Z",
+        "ended_at": "2026-12-05T09:00:00.000Z",
+        "created_at": "2026-12-02T09:00:00.000Z"
+      },
+      "check_permuted": true
+    },
+    {
+      "name": "earlier_ended_at_wins",
+      "local": {
+        "id": "pause-2",
+        "habit_id": "habit-1",
+        "start_date": "2026-12-02",
+        "end_date": "2026-12-08",
+        "started_at": "2026-12-02T09:00:00.000Z",
+        "ended_at": "2026-12-08T12:00:00.000Z",
+        "created_at": "2026-12-02T09:00:00.000Z"
+      },
+      "incoming": {
+        "id": "pause-2",
+        "habit_id": "habit-1",
+        "start_date": "2026-12-02",
+        "end_date": "2026-12-06",
+        "started_at": "2026-12-02T09:00:00.000Z",
+        "ended_at": "2026-12-06T12:00:00.000Z",
+        "created_at": "2026-12-02T09:00:00.000Z"
+      },
+      "expected": {
+        "id": "pause-2",
+        "habit_id": "habit-1",
+        "start_date": "2026-12-02",
+        "end_date": "2026-12-06",
+        "started_at": "2026-12-02T09:00:00.000Z",
+        "ended_at": "2026-12-06T12:00:00.000Z",
+        "created_at": "2026-12-02T09:00:00.000Z"
+      },
+      "check_permuted": true
+    },
+    {
+      "name": "tie_ended_at_earlier_end_date_wins",
+      "local": {
+        "id": "pause-3",
+        "habit_id": "habit-1",
+        "start_date": "2026-12-02",
+        "end_date": "2026-12-07",
+        "started_at": "2026-12-02T09:00:00.000Z",
+        "ended_at": "2026-12-07T12:00:00.000Z",
+        "created_at": "2026-12-02T09:00:00.000Z"
+      },
+      "incoming": {
+        "id": "pause-3",
+        "habit_id": "habit-1",
+        "start_date": "2026-12-02",
+        "end_date": "2026-12-05",
+        "started_at": "2026-12-02T09:00:00.000Z",
+        "ended_at": "2026-12-07T12:00:00.000Z",
+        "created_at": "2026-12-02T09:00:00.000Z"
+      },
+      "expected": {
+        "id": "pause-3",
+        "habit_id": "habit-1",
+        "start_date": "2026-12-02",
+        "end_date": "2026-12-05",
+        "started_at": "2026-12-02T09:00:00.000Z",
+        "ended_at": "2026-12-07T12:00:00.000Z",
+        "created_at": "2026-12-02T09:00:00.000Z"
+      },
+      "check_permuted": true
+    },
+    {
+      "name": "immutable_start_date_mismatch_rejected",
+      "local": {
+        "id": "pause-4",
+        "habit_id": "habit-1",
+        "start_date": "2026-12-02",
+        "end_date": null,
+        "started_at": "2026-12-02T09:00:00.000Z",
+        "ended_at": null,
+        "created_at": "2026-12-02T09:00:00.000Z"
+      },
+      "incoming": {
+        "id": "pause-4",
+        "habit_id": "habit-1",
+        "start_date": "2026-12-03",
+        "end_date": null,
+        "started_at": "2026-12-02T09:00:00.000Z",
+        "ended_at": null,
+        "created_at": "2026-12-02T09:00:00.000Z"
+      },
+      "expected_error": "invalid_payload"
+    },
+    {
+      "name": "immutable_habit_id_mismatch_rejected",
+      "local": {
+        "id": "pause-5",
+        "habit_id": "habit-1",
+        "start_date": "2026-12-02",
+        "end_date": null,
+        "started_at": "2026-12-02T09:00:00.000Z",
+        "ended_at": null,
+        "created_at": "2026-12-02T09:00:00.000Z"
+      },
+      "incoming": {
+        "id": "pause-5",
+        "habit_id": "habit-99",
+        "start_date": "2026-12-02",
+        "end_date": null,
+        "started_at": "2026-12-02T09:00:00.000Z",
+        "ended_at": null,
+        "created_at": "2026-12-02T09:00:00.000Z"
+      },
+      "expected_error": "invalid_payload"
+    }
+  ],
+  "pause_normalization": [
+    {
+      "name": "active_habit_closes_stale_open_pause",
+      "habit": {
+        "id": "habit-1",
+        "title": "Run",
+        "description": null,
+        "icon_key": "run",
+        "color_key": "cobalt",
+        "frequency_type": "daily",
+        "target_days_per_week": 7,
+        "rest_days_per_week": 0,
+        "initial_shields": 1,
+        "shields_remaining": 1,
+        "created_at": "2026-12-01T08:00:00.000Z",
+        "updated_at": "2026-12-10T12:00:00.000Z",
+        "archived_at": null,
+        "deleted_at": null
+      },
+      "pauses": [
+        {
+          "id": "pause-open",
+          "habit_id": "habit-1",
+          "start_date": "2026-12-04",
+          "end_date": null,
+          "started_at": "2026-12-04T08:00:00.000Z",
+          "ended_at": null,
+          "created_at": "2026-12-04T08:00:00.000Z"
+        },
+        {
+          "id": "pause-closed",
+          "habit_id": "habit-1",
+          "start_date": "2026-12-01",
+          "end_date": "2026-12-02",
+          "started_at": "2026-12-01T08:00:00.000Z",
+          "ended_at": "2026-12-02T08:00:00.000Z",
+          "created_at": "2026-12-01T08:00:00.000Z"
+        }
+      ],
+      "expected_pauses": [
+        {
+          "id": "pause-open",
+          "habit_id": "habit-1",
+          "start_date": "2026-12-04",
+          "end_date": "2026-12-04",
+          "started_at": "2026-12-04T08:00:00.000Z",
+          "ended_at": "2026-12-10T12:00:00.000Z",
+          "created_at": "2026-12-04T08:00:00.000Z"
+        },
+        {
+          "id": "pause-closed",
+          "habit_id": "habit-1",
+          "start_date": "2026-12-01",
+          "end_date": "2026-12-02",
+          "started_at": "2026-12-01T08:00:00.000Z",
+          "ended_at": "2026-12-02T08:00:00.000Z",
+          "created_at": "2026-12-01T08:00:00.000Z"
+        }
+      ],
+      "expected_compensating_ids": ["pause-open"]
+    },
+    {
+      "name": "archived_habit_preserves_open_pause",
+      "habit": {
+        "id": "habit-1",
+        "title": "Run",
+        "description": null,
+        "icon_key": "run",
+        "color_key": "cobalt",
+        "frequency_type": "daily",
+        "target_days_per_week": 7,
+        "rest_days_per_week": 0,
+        "initial_shields": 1,
+        "shields_remaining": 1,
+        "created_at": "2026-12-01T08:00:00.000Z",
+        "updated_at": "2026-12-10T12:00:00.000Z",
+        "archived_at": "2026-12-10T12:00:00.000Z",
+        "deleted_at": null
+      },
+      "pauses": [
+        {
+          "id": "pause-open",
+          "habit_id": "habit-1",
+          "start_date": "2026-12-04",
+          "end_date": null,
+          "started_at": "2026-12-04T08:00:00.000Z",
+          "ended_at": null,
+          "created_at": "2026-12-04T08:00:00.000Z"
+        }
+      ],
+      "expected_pauses": [
+        {
+          "id": "pause-open",
+          "habit_id": "habit-1",
+          "start_date": "2026-12-04",
+          "end_date": null,
+          "started_at": "2026-12-04T08:00:00.000Z",
+          "ended_at": null,
+          "created_at": "2026-12-04T08:00:00.000Z"
+        }
+      ],
+      "expected_compensating_ids": []
+    }
+  ],
+  "check_in": [
+    {
+      "name": "same_key_lww_and_min_id_created_max_updated",
+      "local": {
+        "id": "ci-z",
+        "habit_id": "habit-1",
+        "local_date": "2026-12-05",
+        "note": "First note",
+        "created_at": "2026-12-05T08:00:00.000Z",
+        "updated_at": "2026-12-05T09:00:00.000Z",
+        "deleted_at": null
+      },
+      "incoming": {
+        "id": "ci-a",
+        "habit_id": "habit-1",
+        "local_date": "2026-12-05",
+        "note": "Updated note",
+        "created_at": "2026-12-05T07:30:00.000Z",
+        "updated_at": "2026-12-05T10:00:00.000Z",
+        "deleted_at": null
+      },
+      "operation": "upsert",
+      "event_created_at": "2026-12-05T10:00:00.000Z",
+      "expected": {
+        "id": "ci-a",
+        "habit_id": "habit-1",
+        "local_date": "2026-12-05",
+        "note": "Updated note",
+        "created_at": "2026-12-05T07:30:00.000Z",
+        "updated_at": "2026-12-05T10:00:00.000Z",
+        "deleted_at": null
+      },
+      "check_permuted": true
+    },
+    {
+      "name": "tombstone_beats_older_active",
+      "local": {
+        "id": "ci-b",
+        "habit_id": "habit-1",
+        "local_date": "2026-12-06",
+        "note": "Done!",
+        "created_at": "2026-12-06T08:00:00.000Z",
+        "updated_at": "2026-12-06T08:30:00.000Z",
+        "deleted_at": null
+      },
+      "incoming": {
+        "id": "ci-a",
+        "habit_id": "habit-1",
+        "local_date": "2026-12-06",
+        "note": "Done!",
+        "created_at": "2026-12-06T07:00:00.000Z",
+        "updated_at": "2026-12-06T09:00:00.000Z",
+        "deleted_at": "2026-12-06T09:00:00.000Z"
+      },
+      "operation": "upsert",
+      "event_created_at": "2026-12-06T09:00:00.000Z",
+      "expected": {
+        "id": "ci-a",
+        "habit_id": "habit-1",
+        "local_date": "2026-12-06",
+        "note": "Done!",
+        "created_at": "2026-12-06T07:00:00.000Z",
+        "updated_at": "2026-12-06T09:00:00.000Z",
+        "deleted_at": "2026-12-06T09:00:00.000Z"
+      },
+      "check_permuted": true
+    },
+    {
+      "name": "resurrection_beats_older_tombstone",
+      "local": {
+        "id": "ci-a",
+        "habit_id": "habit-1",
+        "local_date": "2026-12-07",
+        "note": "Undone",
+        "created_at": "2026-12-07T07:00:00.000Z",
+        "updated_at": "2026-12-07T08:00:00.000Z",
+        "deleted_at": "2026-12-07T08:00:00.000Z"
+      },
+      "incoming": {
+        "id": "ci-z",
+        "habit_id": "habit-1",
+        "local_date": "2026-12-07",
+        "note": "Checked back in",
+        "created_at": "2026-12-07T07:30:00.000Z",
+        "updated_at": "2026-12-07T11:00:00.000Z",
+        "deleted_at": null
+      },
+      "operation": "upsert",
+      "event_created_at": "2026-12-07T11:00:00.000Z",
+      "expected": {
+        "id": "ci-a",
+        "habit_id": "habit-1",
+        "local_date": "2026-12-07",
+        "note": "Checked back in",
+        "created_at": "2026-12-07T07:00:00.000Z",
+        "updated_at": "2026-12-07T11:00:00.000Z",
+        "deleted_at": null
+      },
+      "check_permuted": true
+    },
+    {
+      "name": "exact_updated_at_tie_tombstone_wins",
+      "local": {
+        "id": "ci-b",
+        "habit_id": "habit-1",
+        "local_date": "2026-12-08",
+        "note": "Active note",
+        "created_at": "2026-12-08T08:00:00.000Z",
+        "updated_at": "2026-12-08T10:00:00.000Z",
+        "deleted_at": null
+      },
+      "incoming": {
+        "id": "ci-a",
+        "habit_id": "habit-1",
+        "local_date": "2026-12-08",
+        "note": "Deleted note",
+        "created_at": "2026-12-08T07:00:00.000Z",
+        "updated_at": "2026-12-08T10:00:00.000Z",
+        "deleted_at": "2026-12-08T10:00:00.000Z"
+      },
+      "operation": "upsert",
+      "event_created_at": "2026-12-08T10:00:00.000Z",
+      "expected": {
+        "id": "ci-a",
+        "habit_id": "habit-1",
+        "local_date": "2026-12-08",
+        "note": "Deleted note",
+        "created_at": "2026-12-08T07:00:00.000Z",
+        "updated_at": "2026-12-08T10:00:00.000Z",
+        "deleted_at": "2026-12-08T10:00:00.000Z"
+      },
+      "check_permuted": true
+    }
+  ],
+  "shield_usage": [
+    {
+      "name": "newer_delete_tombstone_beats_older_upsert",
+      "local": {
+        "id": "sh-z",
+        "habit_id": "habit-1",
+        "covered_date": "2026-12-04",
+        "reason": "missed_day",
+        "created_at": "2026-12-04T23:00:00.000Z"
+      },
+      "incoming": {
+        "id": "sh-a",
+        "habit_id": "habit-1",
+        "covered_date": "2026-12-04",
+        "reason": "missed_day",
+        "created_at": "2026-12-04T22:00:00.000Z",
+        "deleted_at": "2026-12-05T08:00:00.000Z"
+      },
+      "operation": "delete",
+      "event_created_at": "2026-12-05T08:00:00.000Z",
+      "expected": {
+        "id": "sh-a",
+        "habit_id": "habit-1",
+        "covered_date": "2026-12-04",
+        "reason": "missed_day",
+        "created_at": "2026-12-04T22:00:00.000Z",
+        "deleted_at": "2026-12-05T08:00:00.000Z"
+      },
+      "check_permuted": true
+    },
+    {
+      "name": "newer_upsert_reactivates_older_tombstone",
+      "local": {
+        "id": "sh-a",
+        "habit_id": "habit-1",
+        "covered_date": "2026-12-05",
+        "reason": "missed_day",
+        "created_at": "2026-12-05T08:00:00.000Z",
+        "deleted_at": "2026-12-05T09:00:00.000Z"
+      },
+      "incoming": {
+        "id": "sh-z",
+        "habit_id": "habit-1",
+        "covered_date": "2026-12-05",
+        "reason": "missed_week",
+        "created_at": "2026-12-05T10:00:00.000Z"
+      },
+      "operation": "upsert",
+      "event_created_at": "2026-12-05T10:00:00.000Z",
+      "expected": {
+        "id": "sh-a",
+        "habit_id": "habit-1",
+        "covered_date": "2026-12-05",
+        "reason": "missed_week",
+        "created_at": "2026-12-05T10:00:00.000Z"
+      },
+      "check_permuted": true
+    },
+    {
+      "name": "exact_mutation_time_tie_tombstone_wins",
+      "local": {
+        "id": "sh-b",
+        "habit_id": "habit-1",
+        "covered_date": "2026-12-06",
+        "reason": "missed_day",
+        "created_at": "2026-12-06T10:00:00.000Z"
+      },
+      "incoming": {
+        "id": "sh-a",
+        "habit_id": "habit-1",
+        "covered_date": "2026-12-06",
+        "reason": "missed_day",
+        "created_at": "2026-12-06T09:00:00.000Z",
+        "deleted_at": "2026-12-06T10:00:00.000Z"
+      },
+      "operation": "upsert",
+      "event_created_at": "2026-12-06T10:00:00.000Z",
+      "expected": {
+        "id": "sh-a",
+        "habit_id": "habit-1",
+        "covered_date": "2026-12-06",
+        "reason": "missed_day",
+        "created_at": "2026-12-06T09:00:00.000Z",
+        "deleted_at": "2026-12-06T10:00:00.000Z"
+      },
+      "check_permuted": true
+    }
+  ],
+  "badge_unlock": [
+    {
+      "name": "earliest_unlocked_at_wins",
+      "local": {
+        "badge_id": "streak_7",
+        "habit_id": "habit-b",
+        "unlocked_at": "2026-12-10T10:00:00.000Z"
+      },
+      "incoming": {
+        "badge_id": "streak_7",
+        "habit_id": "habit-z",
+        "unlocked_at": "2026-12-08T10:00:00.000Z"
+      },
+      "expected": {
+        "badge_id": "streak_7",
+        "habit_id": "habit-z",
+        "unlocked_at": "2026-12-08T10:00:00.000Z"
+      },
+      "check_permuted": true
+    },
+    {
+      "name": "tie_picks_smallest_non_null_habit_id",
+      "local": {
+        "badge_id": "streak_30",
+        "habit_id": "habit-b",
+        "unlocked_at": "2026-12-15T10:00:00.000Z"
+      },
+      "incoming": {
+        "badge_id": "streak_30",
+        "habit_id": "habit-a",
+        "unlocked_at": "2026-12-15T10:00:00.000Z"
+      },
+      "expected": {
+        "badge_id": "streak_30",
+        "habit_id": "habit-a",
+        "unlocked_at": "2026-12-15T10:00:00.000Z"
+      },
+      "check_permuted": true
+    },
+    {
+      "name": "tie_null_habit_id_sorts_last",
+      "local": {
+        "badge_id": "first_checkin",
+        "habit_id": null,
+        "unlocked_at": "2026-12-01T10:00:00.000Z"
+      },
+      "incoming": {
+        "badge_id": "first_checkin",
+        "habit_id": "habit-x",
+        "unlocked_at": "2026-12-01T10:00:00.000Z"
+      },
+      "expected": {
+        "badge_id": "first_checkin",
+        "habit_id": "habit-x",
+        "unlocked_at": "2026-12-01T10:00:00.000Z"
+      },
+      "check_permuted": true
+    }
+  ],
+  "profile": [
+    {
+      "name": "lww_newer_tier_wins",
+      "local": {
+        "visibility_tier": "anonymous",
+        "updated_at": "2026-12-01T10:00:00.000Z"
+      },
+      "incoming": {
+        "visibility_tier": "public",
+        "updated_at": "2026-12-02T10:00:00.000Z"
+      },
+      "expected": {
+        "visibility_tier": "public",
+        "updated_at": "2026-12-02T10:00:00.000Z"
+      },
+      "check_permuted": true
+    },
+    {
+      "name": "tie_keeps_existing_tier",
+      "local": {
+        "visibility_tier": "anonymous",
+        "updated_at": "2026-12-05T10:00:00.000Z"
+      },
+      "incoming": {
+        "visibility_tier": "public",
+        "updated_at": "2026-12-05T10:00:00.000Z"
+      },
+      "expected": {
+        "visibility_tier": "anonymous",
+        "updated_at": "2026-12-05T10:00:00.000Z"
+      },
+      "check_permuted": false
+    }
+  ]
+}

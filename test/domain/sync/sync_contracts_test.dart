@@ -377,7 +377,7 @@ void main() {
   });
 
   group('SyncMergeRules contract stub', () {
-    test('all signatures exist and throw UnimplementedError for S2-2', () {
+    test('all frozen signatures exist and return MergeResult', () {
       final habit = HabitWirePayload(
         id: 'h1',
         title: 'Run',
@@ -422,43 +422,46 @@ void main() {
       );
 
       expect(
-        () => SyncMergeRules.mergeHabit(
+        SyncMergeRules.mergeHabit(
           local: null,
           incoming: habit,
           operation: SyncOperation.upsert,
           eventCreatedAt: t0,
-        ),
-        throwsA(isA<UnimplementedError>()),
+        ).canonical,
+        habit,
       );
       expect(
-        () => SyncMergeRules.mergePausePeriod(local: null, incoming: pause),
-        throwsA(isA<UnimplementedError>()),
+        SyncMergeRules.mergePausePeriod(local: null, incoming: pause).canonical,
+        pause,
       );
       expect(
-        () => SyncMergeRules.mergeCheckIn(
+        SyncMergeRules.mergeCheckIn(
           local: null,
           incoming: checkIn,
           operation: SyncOperation.upsert,
           eventCreatedAt: t0,
-        ),
-        throwsA(isA<UnimplementedError>()),
+        ).canonical,
+        checkIn,
       );
       expect(
-        () => SyncMergeRules.mergeShieldUsage(
+        SyncMergeRules.mergeShieldUsage(
           local: null,
           incoming: shield,
           operation: SyncOperation.upsert,
           eventCreatedAt: t0,
-        ),
-        throwsA(isA<UnimplementedError>()),
+        ).canonical,
+        shield,
       );
       expect(
-        () => SyncMergeRules.mergeBadgeUnlock(local: null, incoming: badge),
-        throwsA(isA<UnimplementedError>()),
+        SyncMergeRules.mergeBadgeUnlock(local: null, incoming: badge).canonical,
+        badge,
       );
       expect(
-        () => SyncMergeRules.applyProfileTier(local: null, incoming: profile),
-        throwsA(isA<UnimplementedError>()),
+        SyncMergeRules.applyProfileTier(
+          local: null,
+          incoming: profile,
+        ).canonical,
+        profile,
       );
     });
   });
