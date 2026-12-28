@@ -17,6 +17,7 @@ import '../../sync/data/outbox_store.dart';
 final class CloudAccountState {
   final AccountState accountState;
   final String? userId;
+  final String? primaryHandle;
   final VisibilityTier visibilityTier;
   final int pendingOutboxCount;
   final int deadOutboxCount;
@@ -30,6 +31,7 @@ final class CloudAccountState {
   const CloudAccountState({
     required this.accountState,
     this.userId,
+    this.primaryHandle,
     required this.visibilityTier,
     required this.pendingOutboxCount,
     required this.deadOutboxCount,
@@ -61,12 +63,14 @@ final class CloudAccountState {
     isOnline: isOnline,
     cloudMode: cloudMode,
     hasPendingClaimKey: false,
+    primaryHandle: null,
   );
 
   /// Creates a copy with selectively updated fields.
   CloudAccountState copyWith({
     AccountState? accountState,
     Object? userId = _sentinel,
+    Object? primaryHandle = _sentinel,
     VisibilityTier? visibilityTier,
     int? pendingOutboxCount,
     int? deadOutboxCount,
@@ -80,6 +84,9 @@ final class CloudAccountState {
     return CloudAccountState(
       accountState: accountState ?? this.accountState,
       userId: identical(userId, _sentinel) ? this.userId : userId as String?,
+      primaryHandle: identical(primaryHandle, _sentinel)
+          ? this.primaryHandle
+          : primaryHandle as String?,
       visibilityTier: visibilityTier ?? this.visibilityTier,
       pendingOutboxCount: pendingOutboxCount ?? this.pendingOutboxCount,
       deadOutboxCount: deadOutboxCount ?? this.deadOutboxCount,
@@ -104,6 +111,7 @@ final class CloudAccountState {
       (other is CloudAccountState &&
           other.accountState == accountState &&
           other.userId == userId &&
+          other.primaryHandle == primaryHandle &&
           other.visibilityTier == visibilityTier &&
           other.pendingOutboxCount == pendingOutboxCount &&
           other.deadOutboxCount == deadOutboxCount &&
@@ -118,6 +126,7 @@ final class CloudAccountState {
   int get hashCode => Object.hash(
     accountState,
     userId,
+    primaryHandle,
     visibilityTier,
     pendingOutboxCount,
     deadOutboxCount,
@@ -244,6 +253,7 @@ class CloudAccountRepository {
   Future<void> commitAccountTransition({
     required AccountState accountState,
     required String? userId,
+    Object? primaryHandle = _sentinel,
     required DateTime nowUtc,
     bool clearClaimIdempotencyKey = false,
     String? lastSyncError,
@@ -265,6 +275,9 @@ class CloudAccountRepository {
         CloudAccountCompanion(
           accountState: Value(accountState.wireValue),
           userId: Value(userId),
+          primaryHandle: identical(primaryHandle, _sentinel)
+              ? const Value.absent()
+              : Value(primaryHandle as String?),
           claimIdempotencyKey: clearClaimIdempotencyKey
               ? const Value(null)
               : const Value.absent(),
@@ -487,6 +500,7 @@ class CloudAccountRepository {
     return CloudAccountState(
       accountState: accountState,
       userId: row.userId,
+      primaryHandle: row.primaryHandle,
       visibilityTier: visibilityTier,
       pendingOutboxCount: pendingOutboxCount,
       deadOutboxCount: deadOutboxCount,

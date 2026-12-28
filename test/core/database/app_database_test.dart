@@ -124,7 +124,7 @@ void main() {
         (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
           'user_version',
         ),
-        4,
+        5,
       );
       final columns = await db
           .customSelect("PRAGMA table_info('habit_pause_periods')")
@@ -179,7 +179,7 @@ void main() {
           (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
             'user_version',
           ),
-          4,
+          5,
         );
         final outbox = await db.select(db.syncOutbox).getSingle();
         expect(outbox.id, 'outbox-v2');
@@ -217,7 +217,7 @@ void main() {
           (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
             'user_version',
           ),
-          4,
+          5,
         );
         expect(await db.select(db.habits).get(), hasLength(1));
         expect(await db.select(db.habitPausePeriods).get(), hasLength(1));
@@ -255,6 +255,56 @@ void main() {
         expect(account.lastSyncedAt, isNull);
         expect(account.lastSyncError, isNull);
         expect(account.claimIdempotencyKey, isNull);
+        expect(account.primaryHandle, isNull);
+      },
+    );
+
+    test(
+      'migrates v4 database to v5 adding cloud_account.primary_handle while preserving values',
+      () async {
+        await db.close();
+        final dir = await Directory.systemTemp.createTemp('streak-v4-');
+        addTearDown(() => dir.delete(recursive: true));
+        final path = '${dir.path}/streak.sqlite';
+
+        // Create a v5 schema via the app, seed a cloud_account row, then
+        // downgrade the file to a v4 shape by dropping primary_handle.
+        final seedDb = AppDatabase.forTesting(NativeDatabase(File(path)));
+        await seedDb
+            .into(seedDb.cloudAccount)
+            .insert(
+              CloudAccountCompanion.insert(
+                accountState: const Value('anonymous_cloud'),
+                userId: const Value('11111111-1111-1111-1111-111111111111'),
+                visibilityTier: const Value('public'),
+                lastPulledRev: const Value(42),
+                createdAt: '2026-12-27T00:00:00.000Z',
+                updatedAt: '2026-12-27T00:00:00.000Z',
+              ),
+            );
+        await seedDb.close();
+
+        final legacy = NativeDatabase(File(path), enableMigrations: false);
+        await legacy.ensureOpen(_LegacyDatabase(legacy));
+        await legacy.runCustom(
+          'ALTER TABLE cloud_account DROP COLUMN primary_handle',
+        );
+        await legacy.runCustom('PRAGMA user_version = 4');
+        await legacy.close();
+
+        db = AppDatabase.forTesting(NativeDatabase(File(path)));
+        expect(
+          (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
+            'user_version',
+          ),
+          5,
+        );
+        final account = await db.select(db.cloudAccount).getSingle();
+        expect(account.accountState, 'anonymous_cloud');
+        expect(account.userId, '11111111-1111-1111-1111-111111111111');
+        expect(account.visibilityTier, 'public');
+        expect(account.lastPulledRev, 42);
+        expect(account.primaryHandle, isNull);
       },
     );
     for (final version in [1, 2]) {

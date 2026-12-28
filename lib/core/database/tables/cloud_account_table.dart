@@ -14,6 +14,10 @@ class CloudAccount extends Table {
 
   TextColumn get userId => text().named('user_id').nullable()();
 
+  /// Account-level primary pseudonym handle adopted/preserved by Claim or
+  /// sign-in, persisted so it survives local reloads (never an email/token).
+  TextColumn get primaryHandle => text().named('primary_handle').nullable()();
+
   TextColumn get accountState => text()
       .named('account_state')
       .withDefault(const Constant('local_only'))();

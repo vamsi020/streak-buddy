@@ -140,6 +140,7 @@ void main() {
     await repo.commitAccountTransition(
       accountState: AccountState.claimed,
       userId: 'user-claimed-1',
+      primaryHandle: 'Swift-Falcon-4A9F',
       nowUtc: now,
     );
     await repo.getOrCreateClaimIdempotencyKey(now);
@@ -151,6 +152,7 @@ void main() {
     final latest = emitted.last;
     expect(latest.accountState, AccountState.claimed);
     expect(latest.userId, 'user-claimed-1');
+    expect(latest.primaryHandle, 'Swift-Falcon-4A9F');
     expect(latest.visibilityTier, VisibilityTier.public);
     expect(latest.pendingOutboxCount, 1);
     expect(latest.isSyncing, isTrue);
@@ -158,4 +160,36 @@ void main() {
     expect(latest.hasPendingClaimKey, isTrue);
     expect(latest.toString(), isNot(contains('user-claimed-1')));
   });
+
+  test(
+    'commitAccountTransition persists primaryHandle across reload and clears it on disconnect',
+    () async {
+      await repo.commitAccountTransition(
+        accountState: AccountState.claimed,
+        userId: 'user-claimed-1',
+        primaryHandle: 'Swift-Falcon-4A9F',
+        nowUtc: now,
+      );
+      var row = await repo.readAccount();
+      expect(row!.primaryHandle, 'Swift-Falcon-4A9F');
+
+      // Omitting primaryHandle preserves the persisted account handle.
+      await repo.commitAccountTransition(
+        accountState: AccountState.claimed,
+        userId: 'user-claimed-1',
+        nowUtc: now.add(const Duration(minutes: 1)),
+      );
+      row = await repo.readAccount();
+      expect(row!.primaryHandle, 'Swift-Falcon-4A9F');
+
+      await repo.commitAccountTransition(
+        accountState: AccountState.localOnly,
+        userId: null,
+        primaryHandle: null,
+        nowUtc: now.add(const Duration(minutes: 2)),
+      );
+      row = await repo.readAccount();
+      expect(row!.primaryHandle, isNull);
+    },
+  );
 }

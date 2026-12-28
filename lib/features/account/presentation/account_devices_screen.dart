@@ -128,16 +128,21 @@ class _AccountDevicesScreenState extends ConsumerState<AccountDevicesScreen> {
 
                   final isOnline = account.isOnline != false;
                   final identity = identityAsync.asData?.value;
+                  final accountPrimaryHandle =
+                      account.primaryHandle ?? controllerState.primaryHandle;
+                  final isCurrentDevicePrimary =
+                      accountPrimaryHandle == null ||
+                      (identity != null &&
+                          accountPrimaryHandle == identity.displayHandle);
 
                   final devices = widget.devicesOverride ??
                       [
                         if (identity != null)
                           BoundDeviceEntry(
-                            displayHandle:
-                                controllerState.primaryHandle ??
-                                identity.displayHandle,
-                            publicKeyFingerprint: identity.publicKeyFingerprint,
-                            isPrimary: true,
+                            displayHandle: identity.displayHandle,
+                            publicKeyFingerprint:
+                                identity.publicKeyFingerprint,
+                            isPrimary: isCurrentDevicePrimary,
                             isCurrentDevice: true,
                             linkedAt: identity.createdAt,
                           ),
@@ -164,6 +169,16 @@ class _AccountDevicesScreenState extends ConsumerState<AccountDevicesScreen> {
                           color: colors.textSecondary,
                         ),
                       ),
+                      if (accountPrimaryHandle != null &&
+                          !isCurrentDevicePrimary) ...[
+                        SizedBox(height: spacing.xs),
+                        Text(
+                          'Account primary handle: $accountPrimaryHandle',
+                          style: textTheme.labelMedium?.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ],
                       if (!isOnline) ...[
                         SizedBox(height: spacing.md),
                         const SbInfoBanner(

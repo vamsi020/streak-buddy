@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart' as supabase;
 
 import '../../../domain/sync/sync_errors.dart';
@@ -112,6 +113,7 @@ AuthException mapSupabaseAuthError(Object error) {
     );
   }
   if (error is supabase.AuthRetryableFetchException ||
+      error is http.ClientException ||
       error is SocketException ||
       error is TimeoutException) {
     return const AuthException(

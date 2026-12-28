@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:streak_buddy/core/config/supabase_config.dart';
 import 'package:streak_buddy/core/config/supabase_providers.dart';
 import 'package:streak_buddy/domain/models/local_date.dart';
@@ -171,6 +172,10 @@ void main() {
 
       expect(
         mapSupabaseSyncError(const SocketException('down')).code,
+        equals(SyncErrorCode.networkUnavailable),
+      );
+      expect(
+        mapSupabaseSyncError(http.ClientException('Failed to fetch')).code,
         equals(SyncErrorCode.networkUnavailable),
       );
       expect(

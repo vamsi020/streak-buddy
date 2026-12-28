@@ -10,6 +10,14 @@ import '../../../core/theme/widgets/sb_primitives.dart';
 import '../../../domain/sync/sync_contracts.dart';
 import '../data/cloud_account_repository.dart';
 
+/// Whether cloud sync should present as offline: either an explicit runtime
+/// connectivity signal (`isOnline == false`) or the most recent sync attempt
+/// failed with `network_unavailable` (no connectivity plugin is required).
+bool isKnownOffline(CloudAccountState account) {
+  return account.isOnline == false ||
+      account.lastSyncError == SyncErrorCode.networkUnavailable;
+}
+
 /// Maps a [CloudAccountState] snapshot into one of the 6 canonical
 /// [SbSyncStatus] display states plus supporting detail copy.
 (SbSyncStatus status, String detail) resolveSyncStatus(
@@ -36,7 +44,7 @@ import '../data/cloud_account_repository.dart';
     return (SbSyncStatus.syncing, 'Updating your cloud backup…');
   }
 
-  if (account.isOnline == false) {
+  if (isKnownOffline(account)) {
     if (account.pendingOutboxCount > 0) {
       final n = account.pendingOutboxCount;
       final word = n == 1 ? 'change' : 'changes';
@@ -299,7 +307,7 @@ class CloudVisibilitySection extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
 
     final isLocalOnly = account.accountState == AccountState.localOnly;
-    final isOfflineCloud = !isLocalOnly && account.isOnline == false;
+    final isOfflineCloud = !isLocalOnly && isKnownOffline(account);
 
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

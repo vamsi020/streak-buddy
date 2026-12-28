@@ -137,13 +137,18 @@ class SyncEngine {
 
   /// Runs a single push-before-pull sync cycle.
   ///
-  /// Concurrent calls coalesce onto the currently running future.
-  Future<SyncRunResult> syncNow() {
+  /// Concurrent calls coalesce onto the currently running future. Manual
+  /// triggers pass [ignoreBackoff] so events in transient backoff are retried
+  /// immediately after connectivity returns; background triggers respect it.
+  Future<SyncRunResult> syncNow({bool ignoreBackoff = false}) {
     final existing = _inFlight;
     if (existing != null) {
       return existing;
     }
-    final future = _runSyncCycle(isFollowUp: false);
+    final future = _runSyncCycle(
+      isFollowUp: false,
+      ignoreBackoff: ignoreBackoff,
+    );
     _inFlight = future;
     future.whenComplete(() {
       if (identical(_inFlight, future)) {
@@ -201,7 +206,10 @@ class SyncEngine {
     }
   }
 
-  Future<SyncRunResult> _runSyncCycle({required bool isFollowUp}) async {
+  Future<SyncRunResult> _runSyncCycle({
+    required bool isFollowUp,
+    bool ignoreBackoff = false,
+  }) async {
     final startedAt = _clock.nowUtc().toUtc();
 
     if (_cloudMode != CloudMode.available) {
@@ -243,7 +251,10 @@ class SyncEngine {
     // 1. Push eligible batches FIFO until empty or transient error stops push.
     while (true) {
       final batchNow = _clock.nowUtc().toUtc();
-      final items = await _outboxStore.selectEligibleBatch(batchNow);
+      final items = await _outboxStore.selectEligibleBatch(
+        batchNow,
+        ignoreBackoff: ignoreBackoff,
+      );
       if (items.isEmpty) break;
 
       final validItems = <OutboxDrainItem>[];

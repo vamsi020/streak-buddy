@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart' as supabase;
 
 import '../../../domain/sync/sync_contracts.dart';
@@ -378,6 +379,7 @@ SyncException mapSupabaseSyncError(Object error) {
     return SyncException(error.code, sanitizeSyncMessage(error.message));
   }
   if (error is SocketException ||
+      error is http.ClientException ||
       error is TimeoutException ||
       error is HttpException ||
       error is HandshakeException) {

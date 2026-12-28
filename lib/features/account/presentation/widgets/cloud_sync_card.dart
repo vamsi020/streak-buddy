@@ -91,7 +91,15 @@ class _CloudSyncCardState extends ConsumerState<CloudSyncCard> {
 
   Future<void> _handleSyncNow() async {
     try {
-      await ref.read(cloudAccountControllerProvider.notifier).syncNow();
+      final result = await ref
+          .read(cloudAccountControllerProvider.notifier)
+          .syncNow();
+      if (!mounted) return;
+      if (result.errorCode == SyncErrorCode.networkUnavailable) {
+        _showMessage('Connect to the internet to sync.');
+      } else if (result.errorCode != null) {
+        _showMessage(describeCloudError(result.errorCode));
+      }
     } on SyncException catch (error) {
       _showMessage(describeCloudError(error.code));
     } catch (_) {
@@ -156,6 +164,7 @@ class _CloudSyncCardState extends ConsumerState<CloudSyncCard> {
         final isLocalOnly = account.accountState == AccountState.localOnly;
 
         final displayHandle =
+            account.primaryHandle ??
             controllerState.primaryHandle ??
             identityAsync.asData?.value.displayHandle;
         final showAccountMergedBanner =
@@ -163,7 +172,8 @@ class _CloudSyncCardState extends ConsumerState<CloudSyncCard> {
         final showSessionExpiredBanner =
             !showAccountMergedBanner &&
             (account.lastSyncError == SyncErrorCode.sessionExpired ||
-                account.lastSyncError == SyncErrorCode.invalidToken);
+                account.lastSyncError == SyncErrorCode.invalidToken ||
+                account.lastSyncError == SyncErrorCode.authRequired);
 
         return SbSurfaceCard(
           padding: EdgeInsets.all(spacing.lg),

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/clock/clock_provider.dart';
+import '../../../core/config/supabase_config.dart';
 import '../../../core/config/supabase_providers.dart';
 import '../../../core/database/database_provider.dart';
 import '../../check_ins/application/check_in_controller.dart';
@@ -22,6 +23,11 @@ final pullStoreProvider = Provider<PullStore>((ref) {
     database: ref.watch(appDatabaseProvider),
     outboxStore: ref.watch(outboxStoreProvider),
   );
+});
+
+/// Provides the number of pending (`dead_at IS NULL`) outbox events.
+final pendingOutboxCountProvider = StreamProvider<int>((ref) {
+  return ref.watch(outboxStoreProvider).watchPendingCount();
 });
 
 /// Provides the single-flight [SyncEngine] worker wired to the active

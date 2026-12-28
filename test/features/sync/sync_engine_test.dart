@@ -253,6 +253,36 @@ void main() {
     jitteredEngine.dispose();
   });
 
+  test('manual syncNow(ignoreBackoff: true) retries backed-off events immediately', () async {
+    await setAccountState('anonymous_cloud');
+    await insertOutboxHabit(
+      eventId: 'e-1',
+      habitId: 'h-1',
+      createdAt: '2026-12-28T10:00:00.000Z',
+    );
+
+    transport.nextPushError = const SyncException(
+      SyncErrorCode.networkUnavailable,
+      'Offline',
+    );
+    final failed = await engine.syncNow();
+    expect(failed.errorCode, SyncErrorCode.networkUnavailable);
+    final row = (await db.select(db.syncOutbox).get()).single;
+    expect(row.nextAttemptAt, isNotNull);
+
+    // Background/normal trigger still respects backoff.
+    transport.nextPushError = null;
+    final blocked = await engine.syncNow();
+    expect(blocked.pushed, 0);
+    expect((await db.select(db.syncOutbox).get()).length, 1);
+
+    // Manual trigger bypasses transient backoff so connectivity recovery works.
+    final manual = await engine.syncNow(ignoreBackoff: true);
+    expect(manual.succeeded, isTrue);
+    expect(manual.pushed, 1);
+    expect(await db.select(db.syncOutbox).get(), isEmpty);
+  });
+
   test('transient push failure skips pull, records last_sync_error, and never auto-dead-letters', () async {
     await setAccountState('anonymous_cloud');
     await insertOutboxHabit(

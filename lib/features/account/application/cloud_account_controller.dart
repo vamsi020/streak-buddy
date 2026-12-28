@@ -184,9 +184,12 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
           previousAccount.accountState == AccountState.localOnly.wireValue ||
           previousAccount.userId != session.userId;
 
+      final adoptedHandle =
+          _extractDisplayHandle(bindResponse.profile) ?? identity.displayHandle;
       await _repository.commitAccountTransition(
         accountState: AccountState.anonymousCloud,
         userId: session.userId,
+        primaryHandle: adoptedHandle,
         nowUtc: now,
         clearLastSyncError: true,
         lastPulledRev: switchingUser ? 0 : null,
@@ -195,8 +198,7 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
 
       if (ref.mounted) {
         state = state.copyWith(
-          primaryHandle: _extractDisplayHandle(bindResponse.profile) ??
-              identity.displayHandle,
+          primaryHandle: adoptedHandle,
           lastErrorCode: null,
         );
       }
@@ -328,6 +330,7 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
       await _repository.commitAccountTransition(
         accountState: AccountState.claimed,
         userId: targetSession.userId,
+        primaryHandle: claimResponse.primaryHandle,
         nowUtc: _clock.nowUtc(),
         clearClaimIdempotencyKey: true,
         clearLastSyncError: true,
@@ -406,6 +409,7 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
       await _repository.commitAccountTransition(
         accountState: AccountState.claimed,
         userId: targetSession.userId,
+        primaryHandle: _extractDisplayHandle(bindResponse.profile),
         nowUtc: _clock.nowUtc(),
         clearClaimIdempotencyKey: true,
         clearLastSyncError: true,
@@ -476,6 +480,7 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
     await _repository.commitAccountTransition(
       accountState: AccountState.localOnly,
       userId: null,
+      primaryHandle: null,
       nowUtc: _clock.nowUtc(),
       clearClaimIdempotencyKey: true,
       clearLastSyncError: true,
@@ -495,6 +500,7 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
     await _repository.commitAccountTransition(
       accountState: AccountState.localOnly,
       userId: null,
+      primaryHandle: null,
       nowUtc: _clock.nowUtc(),
       clearClaimIdempotencyKey: true,
       clearLastSyncError: true,
@@ -549,6 +555,7 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
     await _repository.commitAccountTransition(
       accountState: AccountState.localOnly,
       userId: null,
+      primaryHandle: null,
       nowUtc: _clock.nowUtc(),
       clearClaimIdempotencyKey: true,
       clearLastSyncError: true,
@@ -567,7 +574,7 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
       state = state.copyWith(isSyncing: true);
     }
     try {
-      final result = await _syncEngine.syncNow();
+      final result = await _syncEngine.syncNow(ignoreBackoff: true);
       if (ref.mounted) {
         state = state.copyWith(isSyncing: false, lastErrorCode: result.errorCode);
       }

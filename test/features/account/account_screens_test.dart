@@ -620,5 +620,62 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'AccountDevicesScreen marks a secondary device truthfully with the account primary handle',
+      (tester) async {
+        final identityService = IdentityService(
+          database: db,
+          keyStore: keyStore,
+          clock: clock,
+        );
+        final identity = await identityService.ensureIdentity();
+        await identityService.acknowledgeDeviceLossDisclosure();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              appDatabaseProvider.overrideWithValue(db),
+              secureKeyStoreProvider.overrideWithValue(keyStore),
+              localDateClockProvider.overrideWithValue(clock),
+              supabaseConfigProvider.overrideWithValue(
+                const SupabaseConfig(
+                  url: 'https://example.supabase.co',
+                  anonKey: 'test-anon-key-placeholder',
+                ),
+              ),
+              supabaseClientProvider.overrideWithValue(null),
+              cloudAccountStateProvider.overrideWith(
+                (ref) => Stream.value(
+                  const CloudAccountState(
+                    accountState: AccountState.claimed,
+                    userId: 'claimed-1',
+                    primaryHandle: 'Swift-Falcon-4A9F',
+                    visibilityTier: VisibilityTier.anonymous,
+                    pendingOutboxCount: 0,
+                    deadOutboxCount: 0,
+                    isSyncing: false,
+                    isOnline: true,
+                    cloudMode: CloudMode.available,
+                    hasPendingClaimKey: false,
+                  ),
+                ),
+              ),
+            ],
+            child: const MaterialApp(home: AccountDevicesScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Account primary handle: Swift-Falcon-4A9F'),
+          findsOneWidget,
+        );
+        expect(find.text(identity.displayHandle), findsOneWidget);
+        expect(find.text('Secondary'), findsOneWidget);
+        expect(find.text('This device'), findsOneWidget);
+        expect(find.text('Primary'), findsNothing);
+      },
+    );
   });
 }

@@ -68,7 +68,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   Future<void> _validateHabitAuditTimestamps() async {
     final rows = await customSelect(
@@ -200,6 +200,8 @@ class AppDatabase extends _$AppDatabase {
             'CREATE INDEX IF NOT EXISTS idx_sync_outbox_drain '
             'ON sync_outbox(dead_at, next_attempt_at, created_at, id)',
           );
+        } else if (from < 5) {
+          await m.addColumn(cloudAccount, cloudAccount.primaryHandle);
         }
       });
     },

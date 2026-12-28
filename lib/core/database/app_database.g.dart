@@ -584,6 +584,17 @@ class $CloudAccountTable extends CloudAccount
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _primaryHandleMeta = const VerificationMeta(
+    'primaryHandle',
+  );
+  @override
+  late final GeneratedColumn<String> primaryHandle = GeneratedColumn<String>(
+    'primary_handle',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _accountStateMeta = const VerificationMeta(
     'accountState',
   );
@@ -679,6 +690,7 @@ class $CloudAccountTable extends CloudAccount
   List<GeneratedColumn> get $columns => [
     id,
     userId,
+    primaryHandle,
     accountState,
     visibilityTier,
     lastPulledRev,
@@ -707,6 +719,15 @@ class $CloudAccountTable extends CloudAccount
       context.handle(
         _userIdMeta,
         userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    }
+    if (data.containsKey('primary_handle')) {
+      context.handle(
+        _primaryHandleMeta,
+        primaryHandle.isAcceptableOrUnknown(
+          data['primary_handle']!,
+          _primaryHandleMeta,
+        ),
       );
     }
     if (data.containsKey('account_state')) {
@@ -796,6 +817,10 @@ class $CloudAccountTable extends CloudAccount
         DriftSqlType.string,
         data['${effectivePrefix}user_id'],
       ),
+      primaryHandle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}primary_handle'],
+      ),
       accountState: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}account_state'],
@@ -840,6 +865,10 @@ class $CloudAccountTable extends CloudAccount
 class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
   final String id;
   final String? userId;
+
+  /// Account-level primary pseudonym handle adopted/preserved by Claim or
+  /// sign-in, persisted so it survives local reloads (never an email/token).
+  final String? primaryHandle;
   final String accountState;
   final String visibilityTier;
   final int lastPulledRev;
@@ -851,6 +880,7 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
   const CloudAccountRow({
     required this.id,
     this.userId,
+    this.primaryHandle,
     required this.accountState,
     required this.visibilityTier,
     required this.lastPulledRev,
@@ -866,6 +896,9 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
     map['id'] = Variable<String>(id);
     if (!nullToAbsent || userId != null) {
       map['user_id'] = Variable<String>(userId);
+    }
+    if (!nullToAbsent || primaryHandle != null) {
+      map['primary_handle'] = Variable<String>(primaryHandle);
     }
     map['account_state'] = Variable<String>(accountState);
     map['visibility_tier'] = Variable<String>(visibilityTier);
@@ -890,6 +923,9 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
       userId: userId == null && nullToAbsent
           ? const Value.absent()
           : Value(userId),
+      primaryHandle: primaryHandle == null && nullToAbsent
+          ? const Value.absent()
+          : Value(primaryHandle),
       accountState: Value(accountState),
       visibilityTier: Value(visibilityTier),
       lastPulledRev: Value(lastPulledRev),
@@ -915,6 +951,7 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
     return CloudAccountRow(
       id: serializer.fromJson<String>(json['id']),
       userId: serializer.fromJson<String?>(json['userId']),
+      primaryHandle: serializer.fromJson<String?>(json['primaryHandle']),
       accountState: serializer.fromJson<String>(json['accountState']),
       visibilityTier: serializer.fromJson<String>(json['visibilityTier']),
       lastPulledRev: serializer.fromJson<int>(json['lastPulledRev']),
@@ -933,6 +970,7 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
       'userId': serializer.toJson<String?>(userId),
+      'primaryHandle': serializer.toJson<String?>(primaryHandle),
       'accountState': serializer.toJson<String>(accountState),
       'visibilityTier': serializer.toJson<String>(visibilityTier),
       'lastPulledRev': serializer.toJson<int>(lastPulledRev),
@@ -947,6 +985,7 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
   CloudAccountRow copyWith({
     String? id,
     Value<String?> userId = const Value.absent(),
+    Value<String?> primaryHandle = const Value.absent(),
     String? accountState,
     String? visibilityTier,
     int? lastPulledRev,
@@ -958,6 +997,9 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
   }) => CloudAccountRow(
     id: id ?? this.id,
     userId: userId.present ? userId.value : this.userId,
+    primaryHandle: primaryHandle.present
+        ? primaryHandle.value
+        : this.primaryHandle,
     accountState: accountState ?? this.accountState,
     visibilityTier: visibilityTier ?? this.visibilityTier,
     lastPulledRev: lastPulledRev ?? this.lastPulledRev,
@@ -975,6 +1017,9 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
     return CloudAccountRow(
       id: data.id.present ? data.id.value : this.id,
       userId: data.userId.present ? data.userId.value : this.userId,
+      primaryHandle: data.primaryHandle.present
+          ? data.primaryHandle.value
+          : this.primaryHandle,
       accountState: data.accountState.present
           ? data.accountState.value
           : this.accountState,
@@ -1003,6 +1048,7 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
     return (StringBuffer('CloudAccountRow(')
           ..write('id: $id, ')
           ..write('userId: $userId, ')
+          ..write('primaryHandle: $primaryHandle, ')
           ..write('accountState: $accountState, ')
           ..write('visibilityTier: $visibilityTier, ')
           ..write('lastPulledRev: $lastPulledRev, ')
@@ -1019,6 +1065,7 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
   int get hashCode => Object.hash(
     id,
     userId,
+    primaryHandle,
     accountState,
     visibilityTier,
     lastPulledRev,
@@ -1034,6 +1081,7 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
       (other is CloudAccountRow &&
           other.id == this.id &&
           other.userId == this.userId &&
+          other.primaryHandle == this.primaryHandle &&
           other.accountState == this.accountState &&
           other.visibilityTier == this.visibilityTier &&
           other.lastPulledRev == this.lastPulledRev &&
@@ -1047,6 +1095,7 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
 class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
   final Value<String> id;
   final Value<String?> userId;
+  final Value<String?> primaryHandle;
   final Value<String> accountState;
   final Value<String> visibilityTier;
   final Value<int> lastPulledRev;
@@ -1059,6 +1108,7 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
   const CloudAccountCompanion({
     this.id = const Value.absent(),
     this.userId = const Value.absent(),
+    this.primaryHandle = const Value.absent(),
     this.accountState = const Value.absent(),
     this.visibilityTier = const Value.absent(),
     this.lastPulledRev = const Value.absent(),
@@ -1072,6 +1122,7 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
   CloudAccountCompanion.insert({
     this.id = const Value.absent(),
     this.userId = const Value.absent(),
+    this.primaryHandle = const Value.absent(),
     this.accountState = const Value.absent(),
     this.visibilityTier = const Value.absent(),
     this.lastPulledRev = const Value.absent(),
@@ -1086,6 +1137,7 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
   static Insertable<CloudAccountRow> custom({
     Expression<String>? id,
     Expression<String>? userId,
+    Expression<String>? primaryHandle,
     Expression<String>? accountState,
     Expression<String>? visibilityTier,
     Expression<int>? lastPulledRev,
@@ -1099,6 +1151,7 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (userId != null) 'user_id': userId,
+      if (primaryHandle != null) 'primary_handle': primaryHandle,
       if (accountState != null) 'account_state': accountState,
       if (visibilityTier != null) 'visibility_tier': visibilityTier,
       if (lastPulledRev != null) 'last_pulled_rev': lastPulledRev,
@@ -1115,6 +1168,7 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
   CloudAccountCompanion copyWith({
     Value<String>? id,
     Value<String?>? userId,
+    Value<String?>? primaryHandle,
     Value<String>? accountState,
     Value<String>? visibilityTier,
     Value<int>? lastPulledRev,
@@ -1128,6 +1182,7 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
     return CloudAccountCompanion(
       id: id ?? this.id,
       userId: userId ?? this.userId,
+      primaryHandle: primaryHandle ?? this.primaryHandle,
       accountState: accountState ?? this.accountState,
       visibilityTier: visibilityTier ?? this.visibilityTier,
       lastPulledRev: lastPulledRev ?? this.lastPulledRev,
@@ -1148,6 +1203,9 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
     }
     if (userId.present) {
       map['user_id'] = Variable<String>(userId.value);
+    }
+    if (primaryHandle.present) {
+      map['primary_handle'] = Variable<String>(primaryHandle.value);
     }
     if (accountState.present) {
       map['account_state'] = Variable<String>(accountState.value);
@@ -1186,6 +1244,7 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
     return (StringBuffer('CloudAccountCompanion(')
           ..write('id: $id, ')
           ..write('userId: $userId, ')
+          ..write('primaryHandle: $primaryHandle, ')
           ..write('accountState: $accountState, ')
           ..write('visibilityTier: $visibilityTier, ')
           ..write('lastPulledRev: $lastPulledRev, ')
@@ -4577,6 +4636,7 @@ typedef $$CloudAccountTableCreateCompanionBuilder =
     CloudAccountCompanion Function({
       Value<String> id,
       Value<String?> userId,
+      Value<String?> primaryHandle,
       Value<String> accountState,
       Value<String> visibilityTier,
       Value<int> lastPulledRev,
@@ -4591,6 +4651,7 @@ typedef $$CloudAccountTableUpdateCompanionBuilder =
     CloudAccountCompanion Function({
       Value<String> id,
       Value<String?> userId,
+      Value<String?> primaryHandle,
       Value<String> accountState,
       Value<String> visibilityTier,
       Value<int> lastPulledRev,
@@ -4618,6 +4679,11 @@ class $$CloudAccountTableFilterComposer
 
   ColumnFilters<String> get userId => $composableBuilder(
     column: $table.userId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get primaryHandle => $composableBuilder(
+    column: $table.primaryHandle,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4681,6 +4747,11 @@ class $$CloudAccountTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get primaryHandle => $composableBuilder(
+    column: $table.primaryHandle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get accountState => $composableBuilder(
     column: $table.accountState,
     builder: (column) => ColumnOrderings(column),
@@ -4736,6 +4807,11 @@ class $$CloudAccountTableAnnotationComposer
 
   GeneratedColumn<String> get userId =>
       $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<String> get primaryHandle => $composableBuilder(
+    column: $table.primaryHandle,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<String> get accountState => $composableBuilder(
     column: $table.accountState,
@@ -4807,6 +4883,7 @@ class $$CloudAccountTableTableManager
               ({
                 Value<String> id = const Value.absent(),
                 Value<String?> userId = const Value.absent(),
+                Value<String?> primaryHandle = const Value.absent(),
                 Value<String> accountState = const Value.absent(),
                 Value<String> visibilityTier = const Value.absent(),
                 Value<int> lastPulledRev = const Value.absent(),
@@ -4819,6 +4896,7 @@ class $$CloudAccountTableTableManager
               }) => CloudAccountCompanion(
                 id: id,
                 userId: userId,
+                primaryHandle: primaryHandle,
                 accountState: accountState,
                 visibilityTier: visibilityTier,
                 lastPulledRev: lastPulledRev,
@@ -4833,6 +4911,7 @@ class $$CloudAccountTableTableManager
               ({
                 Value<String> id = const Value.absent(),
                 Value<String?> userId = const Value.absent(),
+                Value<String?> primaryHandle = const Value.absent(),
                 Value<String> accountState = const Value.absent(),
                 Value<String> visibilityTier = const Value.absent(),
                 Value<int> lastPulledRev = const Value.absent(),
@@ -4845,6 +4924,7 @@ class $$CloudAccountTableTableManager
               }) => CloudAccountCompanion.insert(
                 id: id,
                 userId: userId,
+                primaryHandle: primaryHandle,
                 accountState: accountState,
                 visibilityTier: visibilityTier,
                 lastPulledRev: lastPulledRev,

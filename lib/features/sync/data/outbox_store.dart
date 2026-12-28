@@ -59,16 +59,22 @@ class OutboxStore {
     DateTime nowUtc, {
     int maxEvents = maxBatchSize,
     int maxBytes = maxBatchBytes,
+    bool ignoreBackoff = false,
   }) async {
     final nowIso = nowUtc.toUtc().toIso8601String();
+    final query = _db.select(_db.syncOutbox);
+    if (ignoreBackoff) {
+      query.where((t) => t.deadAt.isNull());
+    } else {
+      query.where(
+        (t) =>
+            t.deadAt.isNull() &
+            (t.nextAttemptAt.isNull() |
+                t.nextAttemptAt.isSmallerOrEqualValue(nowIso)),
+      );
+    }
     final rows =
-        await (_db.select(_db.syncOutbox)
-              ..where(
-                (t) =>
-                    t.deadAt.isNull() &
-                    (t.nextAttemptAt.isNull() |
-                        t.nextAttemptAt.isSmallerOrEqualValue(nowIso)),
-              )
+        await (query
               ..orderBy([
                 (t) => OrderingTerm.asc(t.createdAt),
                 (t) => OrderingTerm.asc(t.id),

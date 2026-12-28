@@ -197,6 +197,7 @@ void main() {
                   anonKey: 'test-anon-key-placeholder',
                 ),
               ),
+              supabaseClientProvider.overrideWithValue(null),
             ],
             child: const StreakBuddyApp(),
           ),
