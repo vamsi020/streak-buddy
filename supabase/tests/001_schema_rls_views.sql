@@ -455,7 +455,31 @@ SELECT pg_temp.assert_true(
   )
 );
 
+SELECT pg_temp.assert_fails(
+  'authenticated cannot DELETE via public_profiles view',
+  $$DELETE FROM public.public_profiles WHERE anonymous_id = 'anon_1111111111111111'$$,
+  '42501'
+);
+
+SELECT pg_temp.assert_fails(
+  'authenticated cannot UPDATE via public_profiles view',
+  $$UPDATE public.public_profiles SET display_handle = 'Hacked-0000' WHERE anonymous_id = 'anon_1111111111111111'$$,
+  '42501'
+);
+
 RESET ROLE;
+
+SELECT pg_temp.assert_true(
+  'authenticated has SELECT-only privileges on sanitized public views',
+  has_table_privilege('authenticated', 'public.public_profiles', 'SELECT')
+    AND NOT has_table_privilege('authenticated', 'public.public_profiles', 'INSERT')
+    AND NOT has_table_privilege('authenticated', 'public.public_profiles', 'UPDATE')
+    AND NOT has_table_privilege('authenticated', 'public.public_profiles', 'DELETE')
+    AND has_table_privilege('authenticated', 'public.public_habits', 'SELECT')
+    AND NOT has_table_privilege('authenticated', 'public.public_habits', 'INSERT')
+    AND NOT has_table_privilege('authenticated', 'public.public_habits', 'UPDATE')
+    AND NOT has_table_privilege('authenticated', 'public.public_habits', 'DELETE')
+);
 
 ROLLBACK;
 

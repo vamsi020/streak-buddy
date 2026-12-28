@@ -13,6 +13,8 @@ const CORS_HEADERS: Record<string, string> = {
   "access-control-allow-headers":
     "authorization, x-client-info, apikey, content-type",
   "access-control-allow-methods": "POST, OPTIONS",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "no-referrer",
 };
 
 export function corsPreflightResponse(): Response {

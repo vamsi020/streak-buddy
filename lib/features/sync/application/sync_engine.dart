@@ -103,6 +103,8 @@ class SyncEngine {
   Future<SyncRunResult>? _inFlight;
   Timer? _debounceTimer;
   bool _disposed = false;
+  final StreamController<bool> _syncingController =
+      StreamController<bool>.broadcast();
 
   SyncEngine({
     required this._cloudMode,
@@ -118,6 +120,10 @@ class SyncEngine {
 
   /// Whether a sync cycle is currently executing.
   bool get isSyncing => _inFlight != null;
+
+  /// Broadcasts `true` when a sync cycle starts and `false` when it settles,
+  /// including background/opportunistic triggers, so UI can show `Syncing…`.
+  Stream<bool> get syncingChanges => _syncingController.stream;
 
   /// Computes bounded exponential backoff with jitter:
   /// `min(5 min * 2^(attempts - 1), 60 min) + random(0..30s)`.
@@ -150,9 +156,15 @@ class SyncEngine {
       ignoreBackoff: ignoreBackoff,
     );
     _inFlight = future;
+    if (!_syncingController.isClosed) {
+      _syncingController.add(true);
+    }
     future.whenComplete(() {
       if (identical(_inFlight, future)) {
         _inFlight = null;
+      }
+      if (!_syncingController.isClosed) {
+        _syncingController.add(false);
       }
     });
     return future;
@@ -191,6 +203,9 @@ class SyncEngine {
     _disposed = true;
     _debounceTimer?.cancel();
     _debounceTimer = null;
+    if (!_syncingController.isClosed) {
+      unawaited(_syncingController.close());
+    }
   }
 
   void _triggerNonBlocking() {

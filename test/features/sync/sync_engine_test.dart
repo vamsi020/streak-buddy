@@ -253,6 +253,26 @@ void main() {
     jitteredEngine.dispose();
   });
 
+  test('syncingChanges emits true while a cycle is active and false when settled', () async {
+    await setAccountState('anonymous_cloud');
+    await insertOutboxHabit(
+      eventId: 'e-sync-state',
+      habitId: 'h-sync-state',
+      createdAt: '2026-12-28T10:00:00.000Z',
+    );
+    final events = <bool>[];
+    final sub = engine.syncingChanges.listen(events.add);
+    addTearDown(sub.cancel);
+
+    final future = engine.syncNow();
+    expect(engine.isSyncing, isTrue);
+    await future;
+    await Future<void>.delayed(Duration.zero);
+    expect(events.first, isTrue);
+    expect(events.last, isFalse);
+    expect(engine.isSyncing, isFalse);
+  });
+
   test('manual syncNow(ignoreBackoff: true) retries backed-off events immediately', () async {
     await setAccountState('anonymous_cloud');
     await insertOutboxHabit(

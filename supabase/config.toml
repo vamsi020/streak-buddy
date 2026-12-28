@@ -37,7 +37,8 @@ enabled = true
 double_confirm_changes = true
 enable_confirmations = true
 otp_length = 6
-otp_expiry = 3600
+# 10-minute OTP lifetime (OWASP ASVS recommends short-lived OTPs).
+otp_expiry = 600
 
 [auth.email.template.confirmation]
 subject = "Your Streak Buddy verification code"

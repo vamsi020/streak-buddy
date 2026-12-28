@@ -52,7 +52,7 @@ This starts Flutter's web server on `127.0.0.1:8080` and exposes it at your conf
 
 > **Note:** On the ngrok free tier, the first visit may show an ngrok interstitial page — tap “Visit Site” to continue. The tunnel is publicly reachable while running.
 
-> **Note:** On web, `flutter_secure_storage` uses browser Web Crypto / `localStorage` instead of hardware-backed iOS Keychain / Android Keystore. Always verify hardware enclave behavior on iOS/Android before release.
+> **Note:** On web, `flutter_secure_storage` uses browser Web Crypto / `localStorage` (the AES key is stored alongside ciphertext in `localStorage`) instead of hardware-backed iOS Keychain / Android Keystore. Treat the web build as a local preview only and do not deploy it as a production security boundary without a hardened web session/secret strategy. Always verify hardware enclave behavior on iOS/Android before release.
 
 When upgrading `sqlite3` or `drift` in `pubspec.yaml`, replace `web/sqlite3.wasm` and `web/drift_worker.js` with the matching release assets.
 

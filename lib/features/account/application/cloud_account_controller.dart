@@ -111,6 +111,11 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
     _identityService = ref.watch(identityServiceProvider);
     _clock = ref.watch(localDateClockProvider);
     _uuid = _defaultUuid;
+    final syncingSub = _syncEngine.syncingChanges.listen((syncing) {
+      if (!ref.mounted || state.isSyncing == syncing) return;
+      state = state.copyWith(isSyncing: syncing);
+    });
+    ref.onDispose(syncingSub.cancel);
     return const CloudAccountControllerState();
   }
 
@@ -267,12 +272,30 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
 
     final identity = await _identityService.ensureIdentity();
     final currentAccount = await _repository.readAccount();
-    final previousSession = _authGateway.currentSession();
-    final previousSessionSnapshot = await _authGateway.captureSessionSnapshot();
+    var previousSession = _authGateway.currentSession();
+    var previousSessionSnapshot =
+        await _authGateway.captureSessionSnapshot();
+
+    final isAnonymousCloudAccount =
+        currentAccount != null &&
+        currentAccount.accountState == AccountState.anonymousCloud.wireValue;
+    // Close startup race: after a reload, session restoration may still be in
+    // flight. Never claim an anonymous cloud account without its source session
+    // (which would leave the remote anonymous partition unmerged).
+    if (isAnonymousCloudAccount &&
+        previousSession == null &&
+        _cloudMode == CloudMode.available) {
+      try {
+        previousSession = await _authGateway.restoreSession();
+        previousSessionSnapshot =
+            await _authGateway.captureSessionSnapshot();
+      } catch (_) {
+        previousSession = null;
+      }
+    }
 
     final isFromAnonymousCloud =
-        currentAccount != null &&
-        currentAccount.accountState == AccountState.anonymousCloud.wireValue &&
+        isAnonymousCloudAccount &&
         previousSession != null &&
         previousSession.isAnonymous;
 
