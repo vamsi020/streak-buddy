@@ -74,6 +74,18 @@ abstract interface class AuthGateway {
     required String code,
   });
 
+  /// Captures an opaque snapshot of the currently active/persisted session so
+  /// callers can restore it atomically if a follow-up step fails.
+  ///
+  /// Returns `null` when signed out. Implementations MUST NOT log the value.
+  Future<String?> captureSessionSnapshot();
+
+  /// Restores a session previously returned by [captureSessionSnapshot] into
+  /// both memory and secure storage.
+  ///
+  /// When [snapshot] is `null`, signs out locally and clears secure storage.
+  Future<void> restoreSessionSnapshot(String? snapshot);
+
   /// Signs out the local cloud session without deleting remote data.
   Future<void> signOut();
 
@@ -177,6 +189,14 @@ final class UnavailableAuthGateway implements AuthGateway {
     required String email,
     required String code,
   }) async {
+    throw const CloudUnavailableException();
+  }
+
+  @override
+  Future<String?> captureSessionSnapshot() async => null;
+
+  @override
+  Future<void> restoreSessionSnapshot(String? snapshot) async {
     throw const CloudUnavailableException();
   }
 
@@ -417,6 +437,50 @@ final class SupabaseAuthGateway implements AuthGateway {
   }
 
   @override
+  Future<String?> captureSessionSnapshot() async {
+    final store = _sessionStore;
+    if (store != null) {
+      try {
+        final persisted = await store.readSession();
+        if (persisted != null && persisted.trim().isNotEmpty) {
+          return persisted;
+        }
+      } catch (error) {
+        throw mapSupabaseAuthError(error);
+      }
+    }
+    final current = _auth.currentSession;
+    return current == null ? null : jsonEncode(current.toJson());
+  }
+
+  @override
+  Future<void> restoreSessionSnapshot(String? snapshot) async {
+    if (snapshot == null || snapshot.trim().isEmpty) {
+      await signOut();
+      return;
+    }
+    _suppressListenerPersistence = true;
+    try {
+      final response = await _auth.recoverSession(snapshot);
+      final session = response.session;
+      if (session == null) {
+        await _rollbackLocalSessionBestEffort();
+        await _clearSessionSilently();
+        return;
+      }
+      if (_sessionStore != null) {
+        await _enqueueStoreOp(
+          (s) => s.writeSession(jsonEncode(session.toJson())),
+        );
+      }
+    } catch (error) {
+      throw mapSupabaseAuthError(error);
+    } finally {
+      _suppressListenerPersistence = false;
+    }
+  }
+
+  @override
   Future<void> signOut() async {
     _suppressListenerPersistence = true;
     try {
@@ -441,6 +505,7 @@ final class FakeAuthGateway implements AuthGateway {
   final StreamController<CloudAuthSession?> _controller =
       StreamController<CloudAuthSession?>.broadcast();
 
+  final CloudSessionStore? _sessionStore;
   CloudAuthSession? _session;
   int _counter = 0;
 
@@ -467,8 +532,42 @@ final class FakeAuthGateway implements AuthGateway {
   int verifyOtpCalls = 0;
   int signOutCalls = 0;
 
-  FakeAuthGateway({CloudAuthSession? initialSession})
-    : _session = initialSession;
+  FakeAuthGateway({
+    CloudAuthSession? initialSession,
+    this._sessionStore,
+  }) : _session = initialSession;
+
+  String _encodeSessionSnapshot(CloudAuthSession session) => jsonEncode(
+    <String, Object?>{
+      'user_id': session.userId,
+      'access_token': session.accessToken,
+      'is_anonymous': session.isAnonymous,
+      'expires_at': session.expiresAt?.toUtc().toIso8601String(),
+    },
+  );
+
+  CloudAuthSession _decodeSessionSnapshot(String snapshot) {
+    final decoded = jsonDecode(snapshot) as Map<String, Object?>;
+    final expiresRaw = decoded['expires_at'];
+    return CloudAuthSession(
+      userId: decoded['user_id'] as String,
+      accessToken: decoded['access_token'] as String,
+      isAnonymous: decoded['is_anonymous'] as bool,
+      expiresAt: expiresRaw is String
+          ? DateTime.parse(expiresRaw).toUtc()
+          : null,
+    );
+  }
+
+  Future<void> _persistSessionIfConfigured(CloudAuthSession? session) async {
+    final store = _sessionStore;
+    if (store == null) return;
+    if (session == null) {
+      await store.clearSession();
+    } else {
+      await store.writeSession(_encodeSessionSnapshot(session));
+    }
+  }
 
   /// Emits a new session snapshot directly for tests.
   void setSession(CloudAuthSession? session) {
@@ -507,6 +606,7 @@ final class FakeAuthGateway implements AuthGateway {
       expiresAt: DateTime.utc(2027, 1, 1, 0, 0, 0),
     );
     setSession(session);
+    await _persistSessionIfConfigured(session);
     return session;
   }
 
@@ -554,7 +654,33 @@ final class FakeAuthGateway implements AuthGateway {
         );
     nextVerifiedSession = null;
     setSession(session);
+    await _persistSessionIfConfigured(session);
     return session;
+  }
+
+  @override
+  Future<String?> captureSessionSnapshot() async {
+    final current = _session;
+    if (current == null) return null;
+    final store = _sessionStore;
+    if (store != null) {
+      final persisted = await store.readSession();
+      if (persisted != null && persisted.trim().isNotEmpty) {
+        return persisted;
+      }
+    }
+    return _encodeSessionSnapshot(current);
+  }
+
+  @override
+  Future<void> restoreSessionSnapshot(String? snapshot) async {
+    if (snapshot == null || snapshot.trim().isEmpty) {
+      await signOut();
+      return;
+    }
+    final restored = _decodeSessionSnapshot(snapshot);
+    setSession(restored);
+    await _persistSessionIfConfigured(restored);
   }
 
   @override
@@ -566,6 +692,7 @@ final class FakeAuthGateway implements AuthGateway {
       throw mapSupabaseAuthError(err);
     }
     setSession(null);
+    await _persistSessionIfConfigured(null);
   }
 
   @override
