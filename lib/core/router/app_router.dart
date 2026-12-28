@@ -2,6 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/account/presentation/account_claim_screen.dart';
+import '../../features/account/presentation/account_devices_screen.dart';
+import '../../features/account/presentation/account_hub_screen.dart';
+import '../../features/account/presentation/account_sign_in_screen.dart';
 import '../../features/badges/presentation/badges_screen.dart';
 import '../../features/habits/presentation/habit_detail_screen.dart';
 import '../../features/habits/presentation/habit_form_screen.dart';
@@ -11,7 +15,7 @@ import '../../features/onboarding/presentation/onboarding_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
 import '../crypto/identity_service.dart';
 
-/// Canonical Slice 1 route paths.
+/// Canonical Slice 1 & Slice 2 route paths.
 abstract final class AppRoutes {
   static const String onboarding = '/onboarding';
   static const String today = '/';
@@ -20,6 +24,10 @@ abstract final class AppRoutes {
   static const String editHabit = '/habits/:id/edit';
   static const String badges = '/badges';
   static const String profile = '/profile';
+  static const String account = '/account';
+  static const String accountClaim = '/account/claim';
+  static const String accountSignIn = '/account/sign-in';
+  static const String accountDevices = '/account/devices';
 }
 
 /// Provides the application [GoRouter] configured with the mandatory
@@ -87,6 +95,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.profile,
         builder: (context, state) => const ProfileScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.account,
+        builder: (context, state) => const AccountHubScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.accountClaim,
+        builder: (context, state) => const AccountClaimScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.accountSignIn,
+        builder: (context, state) => const AccountSignInScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.accountDevices,
+        builder: (context, state) => const AccountDevicesScreen(),
       ),
     ],
   );

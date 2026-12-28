@@ -2,18 +2,24 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/config/supabase_config.dart';
+import '../../../core/config/supabase_providers.dart';
 import '../../../core/crypto/identity_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/widgets/sb_primitives.dart';
+import '../../../domain/sync/sync_contracts.dart';
+import '../../account/application/account_providers.dart';
+import '../../account/presentation/cloud_ui_helpers.dart';
+import '../../account/presentation/widgets/cloud_sync_card.dart';
 import '../../check_ins/application/check_in_controller.dart';
 import '../../habits/application/habit_providers.dart';
 import '../../habits/data/habit_repository.dart';
 import '../../onboarding/application/identity_providers.dart';
 
 /// Anonymous Profile & Settings screen (`/profile`) displaying the device's
-/// zero-PII cryptographic identity, Appearance theme switcher, Device-Loss
-/// Reminder banner, non-interactive Slice 2 informational card, and archived
-/// habits restoration.
+/// zero-PII cryptographic identity, state-aware storage reminder, live Cloud
+/// Sync & Account card, Appearance theme switcher, and archived habits
+/// restoration.
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
 
@@ -86,6 +92,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final identityAsync = ref.watch(identityControllerProvider);
     final archivedAsync = ref.watch(archivedHabitsProvider);
     final themeMode = ref.watch(themeModeProvider);
+    final config = ref.watch(supabaseConfigProvider);
+    final cloudAccountState =
+        config.cloudMode == CloudMode.available
+            ? ref.watch(cloudAccountStateProvider).asData?.value.accountState ??
+                  AccountState.localOnly
+            : AccountState.localOnly;
     final spacing = context.sbSpacing;
 
     final colors = context.sbColors;
@@ -156,12 +168,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         _copyFingerprint(identity.publicKeyFingerprint),
                   ),
                   SizedBox(height: spacing.lg),
-                  _DeviceLossReminderCard(identity: identity),
+                  CloudStorageReminderCard(
+                    identity: identity,
+                    accountState: cloudAccountState,
+                    cloudMode: config.cloudMode,
+                  ),
                 ],
               ),
             );
 
-            final slice2Section = const SbUpcomingFeatureCard();
+            final cloudSection = const CloudSyncCard();
 
             final appearanceSection = _AppearanceCard(
               themeMode: themeMode,
@@ -177,10 +193,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               onRetry: () => ref.invalidate(archivedHabitsProvider),
             );
 
+            final versionSuffix = config.cloudMode == CloudMode.available
+                ? 'Cloud Enabled'
+                : 'Local Only';
             final versionCaption = Padding(
               padding: EdgeInsets.symmetric(vertical: spacing.sm),
               child: Text(
-                'Streak Buddy · v1.0.0 (Offline Core)',
+                'Streak Buddy · v1.0.0 ($versionSuffix)',
                 textAlign: TextAlign.center,
                 style: textTheme.labelSmall?.copyWith(
                   color: colors.textSecondary,
@@ -211,7 +230,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                 children: [
                                   identitySection,
                                   SizedBox(height: spacing.lg),
-                                  slice2Section,
+                                  cloudSection,
                                 ],
                               ),
                             ),
@@ -252,11 +271,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     children: [
                       identitySection,
                       SizedBox(height: spacing.lg),
+                      cloudSection,
+                      SizedBox(height: spacing.lg),
                       appearanceSection,
                       SizedBox(height: spacing.lg),
                       archivedSection,
-                      SizedBox(height: spacing.lg),
-                      slice2Section,
                       SizedBox(height: spacing.md),
                       versionCaption,
                     ],
@@ -419,111 +438,6 @@ class SbIdentityCard extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _DeviceLossReminderCard extends StatelessWidget {
-  final AnonymousIdentity identity;
-
-  const _DeviceLossReminderCard({required this.identity});
-
-  @override
-  Widget build(BuildContext context) {
-    final acknowledgedAt = identity.disclosureAcknowledgedAt;
-    final timestampLine = acknowledgedAt == null
-        ? 'Device-loss notice has not been acknowledged yet.'
-        : 'Device-loss notice acknowledged on '
-              '${_formatShortDate(acknowledgedAt.toLocal())}.';
-
-    return SbWarningBanner(
-      title: 'Local-Only Storage',
-      message:
-          'Your cryptographic key and streak history are stored only on this '
-          'device in Slice 1. Clearing app storage or losing your device '
-          'cannot be undone. $timestampLine',
-      icon: Icons.security_rounded,
-    );
-  }
-}
-
-/// Strictly non-interactive informational placeholder for Slice 2 cloud sync
-/// and cryptographic account claiming.
-class SbUpcomingFeatureCard extends StatelessWidget {
-  const SbUpcomingFeatureCard({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.sbColors;
-    final spacing = context.sbSpacing;
-    final radii = context.sbRadii;
-    final textTheme = Theme.of(context).textTheme;
-
-    return Semantics(
-      container: true,
-      label:
-          'Cloud Sync and Claim Account, coming in Slice 2. Optional cloud '
-          'backup, multi-device sync, and cryptographic account claiming will '
-          'use this device keypair.',
-      child: ExcludeSemantics(
-        child: SbSurfaceCard(
-          backgroundColor: colors.surfaceSubtle,
-          borderColor: colors.borderHairline,
-          padding: EdgeInsets.all(spacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Wrap(
-                spacing: spacing.sm,
-                runSpacing: spacing.xs,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Icon(
-                    Icons.cloud_outlined,
-                    size: 20,
-                    color: colors.textSecondary,
-                  ),
-                  Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: spacing.sm,
-                      vertical: spacing.xs,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colors.surfaceCard,
-                      borderRadius: BorderRadius.circular(radii.pill),
-                      border: Border.all(
-                        color: colors.borderHairline,
-                        width: 1,
-                      ),
-                    ),
-                    child: Text(
-                      'Slice 2',
-                      style: textTheme.labelMedium?.copyWith(
-                        color: colors.textSecondary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: spacing.sm),
-              Text(
-                'Cloud Sync & Claim Account — Coming in Slice 2',
-                style: textTheme.titleMedium,
-              ),
-              SizedBox(height: spacing.xs),
-              Text(
-                'Optional cloud backup, multi-device sync, and cryptographic '
-                'account claiming will arrive in Slice 2 using this device\'s '
-                'existing keypair.',
-                style: textTheme.bodySmall?.copyWith(
-                  color: colors.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
