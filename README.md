@@ -56,6 +56,33 @@ This starts Flutter's web server on `127.0.0.1:8080` and exposes it at your conf
 
 When upgrading `sqlite3` or `drift` in `pubspec.yaml`, replace `web/sqlite3.wasm` and `web/drift_worker.js` with the matching release assets.
 
+### Local Supabase Setup (Slice 2 — Schema & RLS Harness)
+Optional local backend development uses the Supabase CLI (`supabase/`). No production project IDs, keys, emails, or secrets are committed to this repository.
+
+#### Prerequisites
+- Supabase CLI (`supabase`) and a Docker-compatible container runtime (Docker or Podman)
+- `psql` on `PATH` (for SQL/RLS tests)
+
+#### Start, Reset & Test Locally
+```bash
+supabase start
+# On rootless Podman without podman.socket enabled:
+# supabase start --exclude vector,logflare
+supabase db reset
+./supabase/tests/run.sh
+```
+
+#### Client & Edge Function Environment Placeholders
+- Flutter build-time defines (optional; omitting them runs the app in Slice 1 offline-only mode):
+  ```bash
+  flutter run \
+    --dart-define=SUPABASE_URL=http://127.0.0.1:54321 \
+    --dart-define=SUPABASE_ANON_KEY=<local-anon-key-from-supabase-status>
+  ```
+- Local Edge Function secrets (gitignored): copy local-only values into `supabase/functions/.env` (never commit real keys or service-role tokens).
+
+> **Note:** Slice 2 database schema, RLS policies, sanitized public views (`public_profiles`, `public_habits`), and local dev harness are in place. Sync RPCs, Edge Functions, and cloud UI flows are being delivered incrementally in subsequent Slice 2 subtasks.
+
 ## Architecture
 Feature-first modular layout (see `.open-factory/decisions/` for ADRs):
 - `lib/domain/` — 100% pure-Dart models, `LocalDate`, `StreakEngine`, `BadgeEvaluator`, and validation (zero Flutter/Drift imports).

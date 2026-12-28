@@ -1,0 +1,52 @@
+# Local Supabase development configuration for Streak Buddy (Slice 2).
+# Contains local-only placeholders — never commit real project IDs, keys, emails, or secrets.
+project_id = "streak-buddy-local"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 15
+
+[studio]
+enabled = true
+port = 54323
+
+[local_smtp]
+enabled = true
+port = 54324
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:3000"
+additional_redirect_urls = []
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+refresh_token_reuse_interval = 10
+enable_signup = true
+enable_anonymous_sign_ins = true
+
+[auth.email]
+enabled = true
+double_confirm_changes = true
+enable_confirmations = true
+otp_length = 6
+otp_expiry = 3600
+
+# Placeholder Edge Function JWT verification settings.
+# Uncomment as each function is implemented in S2-6 (Supabase CLI 3.8+
+# requires each declared function's index.ts to exist at start time).
+# [functions.bind-device-identity]
+# verify_jwt = true
+#
+# [functions.claim-account]
+# verify_jwt = true
+#
+# [functions.delete-cloud-account]
+# verify_jwt = true
