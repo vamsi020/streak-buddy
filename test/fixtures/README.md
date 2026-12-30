@@ -82,5 +82,66 @@ Frozen canonical AES-256-GCM associated data (AAD) vectors for
 `"<writing_id>|<cipher_version>"` (strictly excluding `author_id`) with
 expected unpadded base64url and lowercase hex bytes.
 
+## `pulse_heatmap_response_vectors.json`
+
+Frozen response-contract parity vectors for `GET /functions/v1/get-pulse-heatmap`
+(Spec 004 H1, ADR 011). `contract` pins `min_k: 20`, `rounding_step: 5`,
+`rollup_order: ["region", "country", "omit"]`, max trend/top-region counts, and
+the suppressed copy. `valid_responses[]` covers the base `7d` heatmap, a `30d`
+topic drill-down with up to 12 ISO-week trend points and up to 5 top regions,
+a suppressed base `all` empty response, and a suppressed topic-drilldown `all`
+empty response carrying explicit empty `trend`/`top_regions` arrays.
+`invalid_responses[]` pins every rejection
+path (`invalid_payload`): wrong `min_k`/`rounding_step`/`rollup_order`,
+unrounded or sub-threshold counts, disclaimer false, invalid region level,
+non-UTC/invalid `generated_at`, cell/window period mismatch, duplicate trend
+periods/top regions, invalid ISO weeks, and over-limit trend/top-region arrays.
+
+## `pulse_suppression_vectors.json`
+
+Shared suppression/rollup parity scenarios (Spec 004 H1, ADR 010/011) matching
+`supabase/tests/007_pulse_heatmap_contract.sql`: `k = 19` with 50 writings
+suppressed, `k = 20` emitted, `23 -> 25` nearest-5 rounding, residual country
+`12 + 10 = 22 -> 20` excluding emitted regions, merged alias-chain contributor
+counted once, and global trend distinct contributors across two regions counted
+once.
+
+## `pulse_index_vectors.json`
+
+Shared parity vectors for the Collective Wellbeing Index (Spec 004 H7a,
+ADR 016), matching `supabase/tests/008_pulse_index.sql`:
+
+- `method_v1`: the published `v1` method row (`dimensions_json` labels and
+  descriptions, topic -> dimension `weights_json` with `fallback`, confidence
+  method, rationale, active flag, UTC `published_at`) mirrored by the pure-Dart
+  `kPulseIndexMethodV1` constant.
+- `invalid_methods[]`: mutation cases for strict method validation (missing
+  dimension, weights not summing to 1, negative/zero-sum weights,
+  non-topic-driven dimension key, empty version/rationale, non-UTC timestamp).
+- `write_vectors[]`: per-writing topic-vector averaging (single topic, unknown
+  topic fallback, two-topic average, duplicate canonical topics).
+- `scoring_cases[]`: contributor-equal scoring fixtures with explicit
+  per-contributor topics or `writings` lists/prior activity, expected
+  dimension scores, confidence bands, and rounded contributor counts:
+  `k = 20` mixed topics; `23 -> 25`; contributor-equal vs writing-weighted
+  (prolific contributor with three topic writings); a single two-topic writing
+  (`relationships + economy`); and zero-canonical-topic writes (empty/NULL
+  `topic_ids`) contributing the equal-split fallback into the contributor mean.
+- `mean_score_vectors[]`, `rounding_vectors[]`, `band_vectors[]`,
+  `normalize_weight_vectors[]`: nearest-5 rounding, rounded mean, 95%
+  contributor-level CI bands (including clipping and minimum 5-point width),
+  and weight normalization/rejection cases.
+- `snapshot_vectors`: valid `pulse_index_snapshots` rows (`GLOBAL` and country,
+  `Z` and `+00:00` timestamps) plus mutation-based invalid snapshot cases
+  (bad ISO week, `ZZ`/bad region, unrounded/out-of-range/missing dimensions,
+  invalid confidence bands, sub-threshold or unrounded contributor count,
+  non-UTC timestamp, invalid echoed weights).
+
 ### Verification (Social Pulse)
 - **Dart (S1):** `test/domain/pulse/pulse_domain_test.dart`
+- **Dart (H1):** `test/domain/pulse/pulse_heatmap_test.dart`
+- **Dart (H7a):** `test/domain/pulse/pulse_index_test.dart`
+- **Dart (H7a):** `test/features/pulse/pulse_index_data_source_test.dart`
+- **SQL (H1):** `supabase/tests/007_pulse_heatmap_contract.sql`
+- **SQL (H7a):** `supabase/tests/008_pulse_index.sql`
+- **Deno (H2):** `supabase/functions/_tests/get_pulse_heatmap_test.ts`

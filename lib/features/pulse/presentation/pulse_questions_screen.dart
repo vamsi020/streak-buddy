@@ -9,6 +9,7 @@ import '../../../core/theme/widgets/sb_primitives.dart';
 import '../../../domain/pulse/pulse_contracts.dart';
 import '../application/pulse_providers.dart';
 import 'widgets/pulse_formatters.dart';
+import 'widgets/sb_heat_state_widgets.dart';
 import 'widgets/sb_pulse_quota_card.dart';
 
 /// Social Pulse Question Browser (`/pulse` and `/pulse/questions`).
@@ -66,6 +67,14 @@ class _PulseQuestionsScreenState extends ConsumerState<PulseQuestionsScreen> {
 
   void _openMyWritings() {
     context.push(AppRoutes.pulseWritings);
+  }
+
+  void _openHeatmap() {
+    context.push(AppRoutes.pulseHeatmap);
+  }
+
+  void _openMethodology() {
+    context.push(AppRoutes.pulseMethodology);
   }
 
   @override
@@ -139,6 +148,11 @@ class _PulseQuestionsScreenState extends ConsumerState<PulseQuestionsScreen> {
                             SbPulseQuotaCard(
                               quota: quota,
                               onExtendPressed: _openMyWritings,
+                            ),
+                            SizedBox(height: spacing.lg),
+                            SbPulseCollectiveEntryCard(
+                              onHeatmap: _openHeatmap,
+                              onMethodology: _openMethodology,
                             ),
                             SizedBox(height: spacing.lg),
                             Wrap(

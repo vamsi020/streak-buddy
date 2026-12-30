@@ -1,0 +1,687 @@
+{
+  "description": "Shared parity vectors for the Collective Wellbeing Index (Spec 004 H7a, ADR 016), consumed by Dart domain/data tests and mirrored in supabase/tests/008_pulse_index.sql.",
+  "contract": {
+    "min_k": 20,
+    "rounding_step": 5,
+    "confidence_method": "contributor_mean_95ci_min5",
+    "confidence_z": 1.96,
+    "min_band_width": 5,
+    "default_period_p_now": "2026-12-30T12:00:00Z",
+    "default_period_key": "2026-W52"
+  },
+  "method_v1": {
+    "version": "v1",
+    "dimensions_json": {
+      "consistency": {
+        "label": "Consistency",
+        "description": "Share of the week's contributors who also wrote in the same region (any region for GLOBAL) during at least one of the prior three complete ISO weeks."
+      },
+      "connection": {
+        "label": "Connection",
+        "description": "Contributor-equal average of topic-mapped connection weights for the week."
+      },
+      "expressed_strain": {
+        "label": "Expressed strain",
+        "description": "Contributor-equal average of topic-mapped expressed-strain weights for the week."
+      },
+      "agency_hopefulness": {
+        "label": "Agency & hopefulness",
+        "description": "Contributor-equal average of topic-mapped agency-and-hopefulness weights for the week."
+      }
+    },
+    "weights_json": {
+      "fallback": {
+        "connection": 0.3333333333,
+        "expressed_strain": 0.3333333333,
+        "agency_hopefulness": 0.3333333334
+      },
+      "topics": {
+        "relationships": { "connection": 1.0 },
+        "community": { "connection": 0.7, "agency_hopefulness": 0.3 },
+        "mental-health": { "expressed_strain": 0.6, "agency_hopefulness": 0.4 },
+        "work-purpose": { "agency_hopefulness": 0.6, "expressed_strain": 0.4 },
+        "habits-growth": { "agency_hopefulness": 0.8, "connection": 0.2 },
+        "rest-balance": { "agency_hopefulness": 0.5, "expressed_strain": 0.5 },
+        "health": { "expressed_strain": 0.5, "agency_hopefulness": 0.5 },
+        "identity": { "agency_hopefulness": 0.6, "connection": 0.4 },
+        "society-culture": { "connection": 0.6, "agency_hopefulness": 0.4 },
+        "economy": { "expressed_strain": 0.7, "agency_hopefulness": 0.3 },
+        "climate": { "expressed_strain": 0.5, "agency_hopefulness": 0.5 },
+        "technology": { "expressed_strain": 0.4, "connection": 0.3, "agency_hopefulness": 0.3 }
+      }
+    },
+    "confidence_method": "contributor_mean_95ci_min5",
+    "rationale": "Self-selected sample of app users; not prevalence, diagnosis, or clinical advice. Scores are contributor-equal aggregates over complete UTC ISO weeks, published only for GLOBAL and countries with at least 20 distinct contributors, rounded to the nearest 5, with 95% contributor-level confidence bands.",
+    "active": true,
+    "published_at": "2026-12-30T00:00:00Z"
+  },
+  "invalid_methods": [
+    {
+      "name": "missing_dimension_definition",
+      "base": "method_v1",
+      "mutations": [
+        { "delete": ["dimensions_json", "connection"] }
+      ]
+    },
+    {
+      "name": "topic_weights_do_not_sum_to_one",
+      "base": "method_v1",
+      "mutations": [
+        { "path": ["weights_json", "topics", "relationships", "connection"], "value": 0.9 }
+      ]
+    },
+    {
+      "name": "negative_weight",
+      "base": "method_v1",
+      "mutations": [
+        { "path": ["weights_json", "topics", "relationships", "connection"], "value": -0.5 }
+      ]
+    },
+    {
+      "name": "zero_sum_topic_vector",
+      "base": "method_v1",
+      "mutations": [
+        { "path": ["weights_json", "topics", "relationships"], "value": { "connection": 0.0 } }
+      ]
+    },
+    {
+      "name": "non_topic_driven_dimension_in_weights",
+      "base": "method_v1",
+      "mutations": [
+        { "path": ["weights_json", "fallback", "consistency"], "value": 0.0 }
+      ]
+    },
+    {
+      "name": "empty_version",
+      "base": "method_v1",
+      "mutations": [
+        { "path": ["version"], "value": " " }
+      ]
+    },
+    {
+      "name": "empty_rationale",
+      "base": "method_v1",
+      "mutations": [
+        { "path": ["rationale"], "value": "" }
+      ]
+    },
+    {
+      "name": "non_utc_published_at",
+      "base": "method_v1",
+      "mutations": [
+        { "path": ["published_at"], "value": "2026-12-30T00:00:00" }
+      ]
+    }
+  ],
+  "write_vectors": [
+    {
+      "name": "single_topic_relationship",
+      "topics": ["relationships"],
+      "expected_vector": { "connection": 1.0, "expressed_strain": 0.0, "agency_hopefulness": 0.0 },
+      "expected_scores": { "connection": 100, "expressed_strain": 0, "agency_hopefulness": 0 }
+    },
+    {
+      "name": "unknown_topic_uses_fallback",
+      "topics": ["unmapped-topic"],
+      "expected_vector": { "connection": 0.3333333333, "expressed_strain": 0.3333333333, "agency_hopefulness": 0.3333333334 },
+      "expected_scores": { "connection": 35, "expressed_strain": 35, "agency_hopefulness": 35 }
+    },
+    {
+      "name": "two_topics_average_equally",
+      "topics": ["relationships", "economy"],
+      "expected_vector": { "connection": 0.5, "expressed_strain": 0.35, "agency_hopefulness": 0.15 },
+      "expected_scores": { "connection": 50, "expressed_strain": 35, "agency_hopefulness": 15 }
+    },
+    {
+      "name": "duplicate_canonical_topics_average_equally",
+      "topics": ["relationships", "relationships"],
+      "expected_vector": { "connection": 1.0, "expressed_strain": 0.0, "agency_hopefulness": 0.0 },
+      "expected_scores": { "connection": 100, "expressed_strain": 0, "agency_hopefulness": 0 }
+    },
+    {
+      "name": "empty_topics_use_fallback",
+      "topics": [],
+      "expected_vector": { "connection": 0.3333333333, "expressed_strain": 0.3333333333, "agency_hopefulness": 0.3333333334 },
+      "expected_scores": { "connection": 35, "expressed_strain": 35, "agency_hopefulness": 35 }
+    },
+    {
+      "name": "null_topic_entries_ignored_when_other_topics_exist",
+      "topics": [null, "relationships", null],
+      "expected_vector": { "connection": 1.0, "expressed_strain": 0.0, "agency_hopefulness": 0.0 },
+      "expected_scores": { "connection": 100, "expressed_strain": 0, "agency_hopefulness": 0 }
+    }
+  ],
+  "scoring_cases": [
+    {
+      "name": "contributor_equal_k20_mixed_topics",
+      "period_key": "2026-W52",
+      "p_now": "2026-12-30T12:00:00Z",
+      "region_code": "US",
+      "contributors": [
+        { "topics": ["relationships"], "prior_active": true },
+        { "topics": ["relationships"], "prior_active": true },
+        { "topics": ["relationships"], "prior_active": true },
+        { "topics": ["relationships"], "prior_active": true },
+        { "topics": ["relationships"], "prior_active": true },
+        { "topics": ["relationships"], "prior_active": true },
+        { "topics": ["relationships"], "prior_active": true },
+        { "topics": ["relationships"], "prior_active": true },
+        { "topics": ["relationships"], "prior_active": true },
+        { "topics": ["relationships"], "prior_active": true },
+        { "topics": ["economy"], "prior_active": false },
+        { "topics": ["economy"], "prior_active": false },
+        { "topics": ["economy"], "prior_active": false },
+        { "topics": ["economy"], "prior_active": false },
+        { "topics": ["economy"], "prior_active": false },
+        { "topics": ["economy"], "prior_active": false },
+        { "topics": ["economy"], "prior_active": false },
+        { "topics": ["economy"], "prior_active": false },
+        { "topics": ["economy"], "prior_active": false },
+        { "topics": ["economy"], "prior_active": false }
+      ],
+      "expected": {
+        "dimensions_json": {
+          "consistency": 50,
+          "connection": 50,
+          "expressed_strain": 35,
+          "agency_hopefulness": 15
+        },
+        "confidence_bands_json": {
+          "consistency": { "low": 30, "high": 70 },
+          "connection": { "low": 30, "high": 70 },
+          "expressed_strain": { "low": 20, "high": 50 },
+          "agency_hopefulness": { "low": 10, "high": 20 }
+        },
+        "contributor_count_rounded": 20
+      }
+    },
+    {
+      "name": "contributor_count_k23_rounds_to_25",
+      "period_key": "2026-W52",
+      "p_now": "2026-12-30T12:00:00Z",
+      "region_code": "BR",
+      "contributors": [
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false }
+      ],
+      "expected": {
+        "dimensions_json": {
+          "consistency": 0,
+          "connection": 100,
+          "expressed_strain": 0,
+          "agency_hopefulness": 0
+        },
+        "confidence_bands_json": {
+          "consistency": { "low": 0, "high": 5 },
+          "connection": { "low": 95, "high": 100 },
+          "expressed_strain": { "low": 0, "high": 5 },
+          "agency_hopefulness": { "low": 0, "high": 5 }
+        },
+        "contributor_count_rounded": 25
+      }
+    },
+    {
+      "name": "contributor_equal_vs_writing_weighted_k20",
+      "note": "19 single-writing relationships contributors plus one prolific contributor with relationships + economy + technology writings. Contributor-equal scores are 95/0/0; a writing-weighted mean would yield 90/5/5.",
+      "period_key": "2026-W52",
+      "p_now": "2026-12-30T12:00:00Z",
+      "region_code": "IE",
+      "contributors": [
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        { "topics": ["relationships"], "prior_active": false },
+        {
+          "writings": [
+            ["relationships"],
+            ["economy"],
+            ["technology"]
+          ],
+          "prior_active": false
+        }
+      ],
+      "expected": {
+        "dimensions_json": {
+          "consistency": 0,
+          "connection": 95,
+          "expressed_strain": 0,
+          "agency_hopefulness": 0
+        },
+        "confidence_bands_json": {
+          "consistency": { "low": 0, "high": 5 },
+          "connection": { "low": 90, "high": 100 },
+          "expressed_strain": { "low": 0, "high": 5 },
+          "agency_hopefulness": { "low": 0, "high": 5 }
+        },
+        "contributor_count_rounded": 20
+      }
+    },
+    {
+      "name": "single_writing_two_topics_k20",
+      "note": "Every contributor's single writing carries relationships + economy, so the writing vector is the equal mean: connection 0.5, strain 0.35, agency 0.15.",
+      "period_key": "2026-W52",
+      "p_now": "2026-12-30T12:00:00Z",
+      "region_code": "FR",
+      "contributors": [
+        { "topics": ["relationships", "economy"], "prior_active": false },
+        { "topics": ["relationships", "economy"], "prior_active": false },
+        { "topics": ["relationships", "economy"], "prior_active": false },
+        { "topics": ["relationships", "economy"], "prior_active": false },
+        { "topics": ["relationships", "economy"], "prior_active": false },
+        { "topics": ["relationships", "economy"], "prior_active": false },
+        { "topics": ["relationships", "economy"], "prior_active": false },
+        { "topics": ["relationships", "economy"], "prior_active": false },
+        { "topics": ["relationships", "economy"], "prior_active": false },
+        { "topics": ["relationships", "economy"], "prior_active": false },
+        { "topics": ["relationships", "economy"], "prior_active": false },
+        { "topics": ["relationships", "economy"], "prior_active": false },
+        { "topics": ["relationships", "economy"], "prior_active": false },
+        { "topics": ["relationships", "economy"], "prior_active": false },
+        { "topics": ["relationships", "economy"], "prior_active": false },
+        { "topics": ["relationships", "economy"], "prior_active": false },
+        { "topics": ["relationships", "economy"], "prior_active": false },
+        { "topics": ["relationships", "economy"], "prior_active": false },
+        { "topics": ["relationships", "economy"], "prior_active": false },
+        { "topics": ["relationships", "economy"], "prior_active": false }
+      ],
+      "expected": {
+        "dimensions_json": {
+          "consistency": 0,
+          "connection": 50,
+          "expressed_strain": 35,
+          "agency_hopefulness": 15
+        },
+        "confidence_bands_json": {
+          "consistency": { "low": 0, "high": 5 },
+          "connection": { "low": 50, "high": 55 },
+          "expressed_strain": { "low": 35, "high": 40 },
+          "agency_hopefulness": { "low": 15, "high": 20 }
+        },
+        "contributor_count_rounded": 20
+      }
+    },
+    {
+      "name": "empty_topic_ids_use_fallback_in_contributor_mean_k20",
+      "note": "Each contributor has one relationships writing plus one zero-canonical-topic writing. The empty writing contributes the fallback vector to the contributor mean rather than being dropped or zeroed.",
+      "period_key": "2026-W52",
+      "p_now": "2026-12-30T12:00:00Z",
+      "region_code": "NL",
+      "contributors": [
+        { "writings": [["relationships"], []], "prior_active": false },
+        { "writings": [["relationships"], []], "prior_active": false },
+        { "writings": [["relationships"], []], "prior_active": false },
+        { "writings": [["relationships"], []], "prior_active": false },
+        { "writings": [["relationships"], []], "prior_active": false },
+        { "writings": [["relationships"], []], "prior_active": false },
+        { "writings": [["relationships"], []], "prior_active": false },
+        { "writings": [["relationships"], []], "prior_active": false },
+        { "writings": [["relationships"], []], "prior_active": false },
+        { "writings": [["relationships"], []], "prior_active": false },
+        { "writings": [["relationships"], [null]], "prior_active": false },
+        { "writings": [["relationships"], [null]], "prior_active": false },
+        { "writings": [["relationships"], [null]], "prior_active": false },
+        { "writings": [["relationships"], [null]], "prior_active": false },
+        { "writings": [["relationships"], [null]], "prior_active": false },
+        { "writings": [["relationships"], [null]], "prior_active": false },
+        { "writings": [["relationships"], [null]], "prior_active": false },
+        { "writings": [["relationships"], [null]], "prior_active": false },
+        { "writings": [["relationships"], [null]], "prior_active": false },
+        { "writings": [["relationships"], [null]], "prior_active": false }
+      ],
+      "expected": {
+        "dimensions_json": {
+          "consistency": 0,
+          "connection": 65,
+          "expressed_strain": 15,
+          "agency_hopefulness": 15
+        },
+        "confidence_bands_json": {
+          "consistency": { "low": 0, "high": 5 },
+          "connection": { "low": 65, "high": 70 },
+          "expressed_strain": { "low": 15, "high": 20 },
+          "agency_hopefulness": { "low": 15, "high": 20 }
+        },
+        "contributor_count_rounded": 20
+      }
+    }
+  ],
+  "mean_score_vectors": [
+    { "scores": [], "expected": 0 },
+    { "scores": [0], "expected": 0 },
+    { "scores": [12.5], "expected": 15 },
+    { "scores": [33.6], "expected": 35 },
+    { "scores": [99.9], "expected": 100 },
+    { "scores": [50, 50], "expected": 50 },
+    { "scores": [0, 100], "expected": 50 }
+  ],
+  "band_vectors": [
+    {
+      "name": "empty_scores_deterministic",
+      "scores": [],
+      "expected": { "low": 0, "high": 5 }
+    },
+    {
+      "name": "single_score_sixty",
+      "scores": [60],
+      "expected": { "low": 60, "high": 65 }
+    },
+    {
+      "name": "all_zero_x20_min_width",
+      "scores": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": { "low": 0, "high": 5 }
+    },
+    {
+      "name": "all_hundred_x20_min_width",
+      "scores": [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100],
+      "expected": { "low": 95, "high": 100 }
+    },
+    {
+      "name": "all_sixty_x20_min_width",
+      "scores": [60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60],
+      "expected": { "low": 60, "high": 65 }
+    },
+    {
+      "name": "mixed_ten_high_ten_low",
+      "scores": [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": { "low": 30, "high": 70 }
+    },
+    {
+      "name": "clip_low_to_zero",
+      "scores": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100],
+      "expected": { "low": 0, "high": 15 }
+    },
+    {
+      "name": "clip_high_to_hundred",
+      "scores": [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 0],
+      "expected": { "low": 85, "high": 100 }
+    }
+  ],
+  "normalize_weight_vectors": [
+    {
+      "name": "normalizes_to_unit_sum",
+      "weights": { "connection": 2.0, "expressed_strain": 1.0, "agency_hopefulness": 1.0 },
+      "expected": { "connection": 0.5, "expressed_strain": 0.25, "agency_hopefulness": 0.25 }
+    },
+    {
+      "name": "negative_rejected",
+      "weights": { "connection": 2.0, "expressed_strain": -1.0 },
+      "expected_error": "invalid_payload"
+    },
+    {
+      "name": "zero_sum_rejected",
+      "weights": { "connection": 0.0, "expressed_strain": 0.0 },
+      "expected_error": "invalid_payload"
+    },
+    {
+      "name": "empty_rejected",
+      "weights": {},
+      "expected_error": "invalid_payload"
+    }
+  ],
+  "rounding_vectors": [
+    { "value": 0, "expected": 0 },
+    { "value": 2.4, "expected": 0 },
+    { "value": 2.6, "expected": 5 },
+    { "value": 7.4, "expected": 5 },
+    { "value": 7.6, "expected": 10 },
+    { "value": 12.5, "expected": 15 },
+    { "value": 37.5, "expected": 40 },
+    { "value": 62.5, "expected": 65 },
+    { "value": 97.5, "expected": 100 },
+    { "value": 100, "expected": 100 },
+    { "value": 105, "expected": 100 },
+    { "value": -5, "expected": 0 }
+  ],
+  "snapshot_vectors": {
+    "valid": [
+      {
+        "name": "global_v1_2026_w52",
+        "row": {
+          "id": "8f1e8a9a-1111-4a11-8a11-000000000001",
+          "period_key": "2026-W52",
+          "region_code": "GLOBAL",
+          "dimensions_json": {
+            "consistency": 55,
+            "connection": 60,
+            "expressed_strain": 45,
+            "agency_hopefulness": 50
+          },
+          "weights_version": "v1",
+          "weights_json": {
+            "fallback": {
+              "connection": 0.3333333333,
+              "expressed_strain": 0.3333333333,
+              "agency_hopefulness": 0.3333333334
+            },
+            "topics": {
+              "relationships": { "connection": 1.0 },
+              "community": { "connection": 0.7, "agency_hopefulness": 0.3 },
+              "mental-health": { "expressed_strain": 0.6, "agency_hopefulness": 0.4 },
+              "work-purpose": { "agency_hopefulness": 0.6, "expressed_strain": 0.4 },
+              "habits-growth": { "agency_hopefulness": 0.8, "connection": 0.2 },
+              "rest-balance": { "agency_hopefulness": 0.5, "expressed_strain": 0.5 },
+              "health": { "expressed_strain": 0.5, "agency_hopefulness": 0.5 },
+              "identity": { "agency_hopefulness": 0.6, "connection": 0.4 },
+              "society-culture": { "connection": 0.6, "agency_hopefulness": 0.4 },
+              "economy": { "expressed_strain": 0.7, "agency_hopefulness": 0.3 },
+              "climate": { "expressed_strain": 0.5, "agency_hopefulness": 0.5 },
+              "technology": { "expressed_strain": 0.4, "connection": 0.3, "agency_hopefulness": 0.3 }
+            }
+          },
+          "confidence_bands_json": {
+            "consistency": { "low": 45, "high": 65 },
+            "connection": { "low": 45, "high": 75 },
+            "expressed_strain": { "low": 35, "high": 55 },
+            "agency_hopefulness": { "low": 40, "high": 60 }
+          },
+          "contributor_count_rounded": 125,
+          "published_at": "2026-12-30T01:00:00Z"
+        }
+      },
+      {
+        "name": "country_us_v1_2026_w52",
+        "row": {
+          "id": "8f1e8a9a-2222-4a22-8a22-000000000002",
+          "period_key": "2026-W52",
+          "region_code": "US",
+          "dimensions_json": {
+            "consistency": 50,
+            "connection": 50,
+            "expressed_strain": 35,
+            "agency_hopefulness": 15
+          },
+          "weights_version": "v1",
+          "weights_json": {
+            "fallback": {
+              "connection": 0.3333333333,
+              "expressed_strain": 0.3333333333,
+              "agency_hopefulness": 0.3333333334
+            },
+            "topics": {
+              "relationships": { "connection": 1.0 },
+              "community": { "connection": 0.7, "agency_hopefulness": 0.3 },
+              "mental-health": { "expressed_strain": 0.6, "agency_hopefulness": 0.4 },
+              "work-purpose": { "agency_hopefulness": 0.6, "expressed_strain": 0.4 },
+              "habits-growth": { "agency_hopefulness": 0.8, "connection": 0.2 },
+              "rest-balance": { "agency_hopefulness": 0.5, "expressed_strain": 0.5 },
+              "health": { "expressed_strain": 0.5, "agency_hopefulness": 0.5 },
+              "identity": { "agency_hopefulness": 0.6, "connection": 0.4 },
+              "society-culture": { "connection": 0.6, "agency_hopefulness": 0.4 },
+              "economy": { "expressed_strain": 0.7, "agency_hopefulness": 0.3 },
+              "climate": { "expressed_strain": 0.5, "agency_hopefulness": 0.5 },
+              "technology": { "expressed_strain": 0.4, "connection": 0.3, "agency_hopefulness": 0.3 }
+            }
+          },
+          "confidence_bands_json": {
+            "consistency": { "low": 30, "high": 70 },
+            "connection": { "low": 30, "high": 70 },
+            "expressed_strain": { "low": 20, "high": 50 },
+            "agency_hopefulness": { "low": 10, "high": 20 }
+          },
+          "contributor_count_rounded": 20,
+          "published_at": "2026-12-30T01:00:00+00:00"
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "invalid_period_key_format",
+        "base": "global_v1_2026_w52",
+        "mutations": [{ "path": ["period_key"], "value": "2026-53" }]
+      },
+      {
+        "name": "invalid_iso_week",
+        "base": "global_v1_2026_w52",
+        "mutations": [{ "path": ["period_key"], "value": "2026-W54" }]
+      },
+      {
+        "name": "region_zz_rejected",
+        "base": "global_v1_2026_w52",
+        "mutations": [{ "path": ["region_code"], "value": "ZZ" }]
+      },
+      {
+        "name": "region_lowercase_rejected",
+        "base": "global_v1_2026_w52",
+        "mutations": [{ "path": ["region_code"], "value": "us" }]
+      },
+      {
+        "name": "region_global_acronym_rejected",
+        "base": "global_v1_2026_w52",
+        "mutations": [{ "path": ["region_code"], "value": "global" }]
+      },
+      {
+        "name": "missing_dimension",
+        "base": "global_v1_2026_w52",
+        "mutations": [{ "delete": ["dimensions_json", "connection"] }]
+      },
+      {
+        "name": "extra_dimension",
+        "base": "global_v1_2026_w52",
+        "mutations": [{ "path": ["dimensions_json", "stability"], "value": 50 }]
+      },
+      {
+        "name": "dimension_not_multiple_of_5",
+        "base": "global_v1_2026_w52",
+        "mutations": [{ "path": ["dimensions_json", "connection"], "value": 52 }]
+      },
+      {
+        "name": "dimension_out_of_range",
+        "base": "global_v1_2026_w52",
+        "mutations": [{ "path": ["dimensions_json", "connection"], "value": 105 }]
+      },
+      {
+        "name": "dimension_non_integer",
+        "base": "global_v1_2026_w52",
+        "mutations": [{ "path": ["dimensions_json", "connection"], "value": 50.0 }]
+      },
+      {
+        "name": "band_width_below_min",
+        "base": "global_v1_2026_w52",
+        "mutations": [
+          { "path": ["confidence_bands_json", "connection"], "value": { "low": 50, "high": 50 } }
+        ]
+      },
+      {
+        "name": "band_low_above_high",
+        "base": "global_v1_2026_w52",
+        "mutations": [
+          { "path": ["confidence_bands_json", "connection"], "value": { "low": 60, "high": 55 } }
+        ]
+      },
+      {
+        "name": "band_missing_dimension",
+        "base": "global_v1_2026_w52",
+        "mutations": [{ "delete": ["confidence_bands_json", "agency_hopefulness"] }]
+      },
+      {
+        "name": "band_extra_dimension",
+        "base": "global_v1_2026_w52",
+        "mutations": [
+          { "path": ["confidence_bands_json", "stability"], "value": { "low": 40, "high": 60 } }
+        ]
+      },
+      {
+        "name": "band_endpoint_not_multiple_of_5",
+        "base": "global_v1_2026_w52",
+        "mutations": [
+          { "path": ["confidence_bands_json", "connection"], "value": { "low": 43, "high": 65 } }
+        ]
+      },
+      {
+        "name": "contributor_count_below_k",
+        "base": "global_v1_2026_w52",
+        "mutations": [{ "path": ["contributor_count_rounded"], "value": 15 }]
+      },
+      {
+        "name": "contributor_count_not_multiple_of_5",
+        "base": "global_v1_2026_w52",
+        "mutations": [{ "path": ["contributor_count_rounded"], "value": 22 }]
+      },
+      {
+        "name": "missing_id",
+        "base": "global_v1_2026_w52",
+        "mutations": [{ "delete": ["id"] }]
+      },
+      {
+        "name": "non_utc_published_at",
+        "base": "global_v1_2026_w52",
+        "mutations": [{ "path": ["published_at"], "value": "2026-12-30T01:00:00" }]
+      },
+      {
+        "name": "weights_bad_sum",
+        "base": "global_v1_2026_w52",
+        "mutations": [
+          { "path": ["weights_json", "fallback", "connection"], "value": 0.5 }
+        ]
+      },
+      {
+        "name": "weights_unknown_dimension",
+        "base": "global_v1_2026_w52",
+        "mutations": [
+          { "path": ["weights_json", "topics", "relationships", "consistency"], "value": 0.0 }
+        ]
+      },
+      {
+        "name": "weights_missing_fallback",
+        "base": "global_v1_2026_w52",
+        "mutations": [{ "delete": ["weights_json", "fallback"] }]
+      }
+    ]
+  }
+}
