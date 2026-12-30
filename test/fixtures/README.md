@@ -35,7 +35,23 @@ Shared deterministic merge test vectors for pure-Dart `SyncMergeRules` and
 Postgres RPC SQL parity tests (`sync_push` / `claim_account_merge`).
 
 - `habit[]`: LWW by `updated_at`, exact-tie keeps existing row, monotonic
-  earliest `deleted_at`, and archive/restore with newer `updated_at`.
+  earliest `deleted_at`, archive/restore with newer `updated_at`, and the
+  immutable Spec 006 `habit_kind` contract: omitted kind defaults to
+  `standard` on insert (`insert_omitted_habit_kind_defaults_standard`), an
+  update omitting `habit_kind` or explicitly sending `standard` preserves an
+  existing `reflection` kind (`update_omitting_habit_kind_preserves_reflection`,
+  `update_sending_standard_preserves_reflection`), reflection updates are
+  order-independent (`reflection_insert_and_update_permuted_parity`), and the
+  tie, archive, and tombstone branches all keep the existing kind
+  (`reflection_tie_keeps_existing_kind`, `archive_preserves_reflection_kind`,
+  `delete_tombstone_preserves_reflection_kind`).
+  > **Scope note:** shared vectors always carry non-null `local` payloads, so
+  > `insert_omitted_habit_kind_defaults_standard` encodes a legacy local row
+  > and newer incoming payload that both omit `habit_kind` (decoding to
+  > `standard` with LWW title update). Literal `local: null` insert adoption,
+  > omitted-field insert defaulting, and SQL insert behavior are additionally
+  > proved by `sync_merge_rules_test.dart` and `011_habit_kind_sync.sql`, not
+  > by that JSON vector alone.
 - `habit_pause_period[]`: immutable field mismatch rejection
   (`invalid_payload`), monotonic close (never reopens, earlier `ended_at`
   wins, tie breaks by earlier `end_date`).
@@ -81,6 +97,25 @@ Frozen canonical AES-256-GCM associated data (AAD) vectors for
 `pulse_writings` ciphertext (ADR 012). Encodes UTF-8
 `"<writing_id>|<cipher_version>"` (strictly excluding `author_id`) with
 expected unpadded base64url and lowercase hex bytes.
+
+## `reflection_streak_vectors.json`
+
+Deterministic weekly reflection streak vectors for pure-Dart
+`ReflectionStreakEngine` (Spec 006 / ADR 014 / D10). Each case specifies
+`today_local_date`, deduplicated/ignored-future `activity_dates`, and expected
+`current_streak_weeks`, `longest_streak_weeks`, `has_activity_this_week`,
+`has_activity_today`, Monday `current_week_key`, and sorted
+`active_week_keys`:
+
+- Empty history, single-day activity, and duplicate dates within one week.
+- Three consecutive active weeks including the current week.
+- Open current week with no activity yet preserving the prior consecutive run.
+- A gap resetting the current streak while retaining the historical longest
+  run, including a gap in the immediately preceding week.
+- Sunday/Monday week boundaries, including Sunday activity belonging to the
+  previous Monday–Sunday week on a new Monday.
+- Cross-year boundary weeks and ignoring activity dates after today.
+- No shields and no interaction with habit `StreakEngine` state.
 
 ## `pulse_heatmap_response_vectors.json`
 
@@ -140,6 +175,7 @@ ADR 016), matching `supabase/tests/008_pulse_index.sql`:
 
 ### Verification (Social Pulse)
 - **Dart (S1):** `test/domain/pulse/pulse_domain_test.dart`
+- **Dart (Spec 006 R1):** `test/domain/pulse/pulse_reflection_streak_test.dart` (`reflection_streak_vectors.json` + D10 independence)
 - **Dart (H1):** `test/domain/pulse/pulse_heatmap_test.dart` (`pulse_heatmap_response_vectors.json` + `pulse_suppression_vectors.json`), `test/domain/pulse/pulse_regions_test.dart`
 - **Dart (H4):** `test/features/pulse/pulse_heatmap_remote_data_source_test.dart`, `test/features/pulse/pulse_heatmap_controller_test.dart`
 - **Dart (H5):** `test/features/pulse/pulse_heatmap_formatters_test.dart`, `test/features/pulse/pulse_heatmap_ui_test.dart`
@@ -150,7 +186,29 @@ ADR 016), matching `supabase/tests/008_pulse_index.sql`:
 - **Deno (H2):** `supabase/functions/_tests/get_pulse_heatmap_test.ts` (`pulse_heatmap_response_vectors.json`)
 - **Local E2E (H6):** `scripts/e2e-local-stack.ts` via `./scripts/run-local-e2e.sh` (isolated synthetic heatmap/index privacy checks)
 
+### Verification (Spec 006 R1)
+- **Dart:** `test/domain/models/habit_kind_test.dart`, `test/domain/sync/sync_contracts_test.dart` (`HabitKind` + optional wire `habit_kind`), `test/core/database/app_database_test.dart` (populated v6→v7 migration), `test/domain/pulse/pulse_reflection_streak_test.dart` (`reflection_streak_vectors.json`).
+- **SQL:** `supabase/tests/010_reflection_habit_activity_rls.sql` (`habits.habit_kind` default/CHECK and `pulse_activity_days` RLS/owner-only/cascade).
+
+### Verification (Spec 006 R2 — `habit_kind` through repository and sync)
+- **Dart:** `test/features/habits/habit_repository_test.dart` (create-with-kind, immutable update/archive/restore/delete, outbox `habit_kind`), `test/domain/sync/sync_merge_rules_test.dart` (`sync_merge_vectors.json` immutable-kind vectors), `test/features/sync/pull_store_test.dart` (reflection kind applied on insert, preserved on staged pull and canonical push updates).
+- **SQL:** `supabase/tests/011_habit_kind_sync.sql` (insert/canonical/pull `habit_kind`, omitted-field and explicit `standard` updates preserve reflection, invalid insert rejection, claim merge preservation, anon/other-user isolation) plus `002_sync_rpcs_and_parity.sql` expected canonicals.
+
+### Verification (Spec 006 R3 — activity recording, streak engine and check-in hook)
+- **Dart:** `test/domain/pulse/pulse_reflection_streak_test.dart` (`reflection_streak_vectors.json` + D10 independence), `test/features/pulse/pulse_reflection_activity_test.dart` (create/extend record today's local date idempotently; later-day extension records the new date and new-day check-in; outbox insert failure rolls back writing + activity date in the same transaction; delete on a fresh date and drafts/sync pulls/re-encryption record nothing; check-in hook failure keeps writing), `test/features/pulse/pulse_reflection_streak_provider_test.dart` (ascending `reflectionActivityDatesProvider` + separate `reflectionStreakProvider`), `test/features/pulse/reflection_streak_independence_test.dart` (zero cross-impact between habit `StreakEngine`/shields and reflection weeks).
+
+### Verification (Spec 006 R4 — activity date cloud sync and account lifecycle)
+- **Dart:** `test/features/pulse/pulse_activity_sync_test.dart` (unsynced-only push, full sorted union apply, idempotent re-sync, new-device restore matching the reflection streak without habit/check-in/writing rows, non-fatal failure retention, `CloudMode.unavailable`, absent/`local_only` zero-network gate across direct + lifecycle triggers, first-error precedence when activity and pull/push fail, `account_merged` surfacing without push/pull retry storm, held pushes still sync key-independent dates, 1,000-date chunking, dispose cancels pending debounce and a pending follow-up, coalesced triggers run exactly one bounded follow-up, failed first cycle still runs its queued follow-up, queued follow-up inherits `ignoreBackoff`), `test/features/pulse/pulse_activity_lifecycle_test.dart` (production provider/controller sign-in and claim restore/merge via default pulse sync hook, anonymous cloud enable trigger, local-only zero gateway calls, writing save schedules pulse sync when active and works offline with zero network, throwing sync hook swallowed for enable/claim/sign-in, app resume before startup restore completes stays idle until bootstrap is ready), `test/features/pulse/pulse_writing_mutation_hook_test.dart` (create/extend/delete invoke synchronous `onMutation` once after commit, already-deleted delete does not, drafts/failures do not, throwing hook never fails saves), `test/features/pulse/pulse_remote_gateway_test.dart` (`pulse_activity_sync` snake_case RPC params, strict response parsing, 1,000-date constructor/gateway enforcement, sanitized error mapping including `account_merged`, unavailable/fake gateways, provider wiring), `test/features/account/cloud_account_controller_test.dart` (cloud deletion keeps local `reflection_activity_days` for both scopes).
+- **SQL:** `supabase/tests/012_reflection_activity_sync.sql` (`pulse_activity_sync` auth/device-binding parity, empty `search_path`/PUBLIC+anon EXECUTE denial, NULL/NULL-element/multidimensional/1,000-limit/BC/`-infinity`/UTC+1-vs-UTC+2 validation, union insert + idempotent replay + full sorted return, owner-only RLS and direct-write denial; `claim_account_merge` date union with exact unchanged `merged_counts` and replay idempotency; anon/other-user isolation). Independent QA suite `supabase/tests/013_qa_reflection_ritual.sql` re-verifies the Spec 006 schema/RLS/RPC/claim/deletion contracts black-box.
+- **Deno:** `supabase/functions/_tests/handlers_test.ts` (`deleteUserPulseRows` deletes `pulse_activity_days`; both `cloud_copy` and `account` scopes invoke pulse row deletion).
+- **Local-stack E2E:** `scripts/e2e-local-stack.ts` via `./scripts/run-local-e2e.sh` (live `sync_push`/`sync_pull` `habit_kind`, `pulse_activity_sync` union/limits/auth/RLS, claim date union and unchanged `merged_counts`, new-device restore, and `delete-cloud-account` date removal for both scopes).
+
 ### Verification (Spec 004 independent QA)
 - **SQL black-box (QA):** `supabase/tests/009_qa_pulse_heatmap_index.sql` (`./supabase/tests/run.sh`).
 - **Flutter black-box (QA):** `test/qa/pulse_heatmap_methodology_blackbox_test.dart` (`flutter test test/qa`).
 - **Local-stack E2E:** `./scripts/run-local-e2e.sh` exercises live `get-pulse-heatmap` and `compute_pulse_index_snapshot` privacy/suppression/window/drill-down/index scenarios.
+
+### Verification (Spec 006 independent QA)
+- **SQL black-box (QA):** `supabase/tests/013_qa_reflection_ritual.sql` (`./supabase/tests/run.sh`).
+- **Flutter black-box (QA):** `test/qa/reflection_ritual_domain_blackbox_test.dart`, `test/qa/reflection_ritual_persistence_blackbox_test.dart`, `test/qa/reflection_ritual_sync_lifecycle_blackbox_test.dart`, `test/qa/reflection_ritual_ui_blackbox_test.dart` (`flutter test test/qa`).
+- **Local-stack E2E:** `./scripts/run-local-e2e.sh` exercises live Spec 006 `habit_kind`, `pulse_activity_sync`, claim union, new-device restore, and cloud-deletion scenarios.

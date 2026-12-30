@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:streak_buddy/domain/models/habit_models.dart';
 import 'package:streak_buddy/domain/models/local_date.dart';
 import 'package:streak_buddy/domain/sync/sync_contracts.dart';
 
@@ -304,6 +305,96 @@ void main() {
       archivedAt: archivedAt,
       deletedAt: deletedAt,
     );
+
+    test('mergeHabit makes habit_kind immutable after insert', () {
+      HabitWirePayload habit({
+        String id = 'h-kind',
+        String title = 'Reflect',
+        required DateTime updatedAt,
+        HabitKind habitKind = HabitKind.standard,
+        DateTime? deletedAt,
+      }) => HabitWirePayload(
+        id: id,
+        title: title,
+        iconKey: 'journal',
+        colorKey: 'violet',
+        habitKind: habitKind,
+        frequencyType: 'daily',
+        targetDaysPerWeek: 7,
+        restDaysPerWeek: 0,
+        initialShields: 1,
+        shieldsRemaining: 1,
+        createdAt: t0,
+        updatedAt: updatedAt,
+        deletedAt: deletedAt,
+      );
+
+      // New row (local == null) adopts the incoming kind.
+      final insertedReflection = SyncMergeRules.mergeHabit(
+        local: null,
+        incoming: habit(updatedAt: t1, habitKind: HabitKind.reflection),
+        operation: SyncOperation.upsert,
+        eventCreatedAt: t1,
+      );
+      expect(insertedReflection.canonical.habitKind, HabitKind.reflection);
+      expect(insertedReflection.didChangeLocal, isTrue);
+
+      // New row with omitted wire field decodes to standard.
+      final insertedStandard = SyncMergeRules.mergeHabit(
+        local: null,
+        incoming: HabitWirePayload.fromJson(
+          habit(updatedAt: t1).toJson()..remove('habit_kind'),
+        ),
+        operation: SyncOperation.upsert,
+        eventCreatedAt: t1,
+      );
+      expect(insertedStandard.canonical.habitKind, HabitKind.standard);
+
+      // Existing reflection row ignores a newer standard/omitted update.
+      final reflectionLocal = habit(
+        updatedAt: t1,
+        habitKind: HabitKind.reflection,
+      );
+      final standardIncoming = habit(
+        updatedAt: t2,
+        title: 'Updated title',
+        habitKind: HabitKind.standard,
+      );
+      final preserved = SyncMergeRules.mergeHabit(
+        local: reflectionLocal,
+        incoming: standardIncoming,
+        operation: SyncOperation.upsert,
+        eventCreatedAt: t2,
+      );
+      expect(preserved.canonical.title, 'Updated title');
+      expect(preserved.canonical.habitKind, HabitKind.reflection);
+      expect(preserved.didChangeLocal, isTrue);
+
+      // Tie with only a kind difference keeps the exact existing row.
+      final tieLocal = habit(updatedAt: t2, habitKind: HabitKind.reflection);
+      final kindOnlyIncoming = habit(
+        updatedAt: t2,
+        habitKind: HabitKind.standard,
+      );
+      final kindOnly = SyncMergeRules.mergeHabit(
+        local: tieLocal,
+        incoming: kindOnlyIncoming,
+        operation: SyncOperation.upsert,
+        eventCreatedAt: t2,
+      );
+      expect(kindOnly.canonical, tieLocal);
+      expect(kindOnly.didChangeLocal, isFalse);
+
+      // Existing reflection row kept even when a tombstone wins.
+      final tombstoned = SyncMergeRules.mergeHabit(
+        local: reflectionLocal,
+        incoming: habit(updatedAt: t2, habitKind: HabitKind.standard),
+        operation: SyncOperation.delete,
+        eventCreatedAt: t2,
+      );
+      expect(tombstoned.canonical.deletedAt, t2);
+      expect(tombstoned.canonical.habitKind, HabitKind.reflection);
+    });
 
     test('mergeHabit handles null local, explicit delete, and id mismatch', () {
       final h = makeHabit();

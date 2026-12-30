@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -8,6 +10,7 @@ import '../../../core/config/supabase_providers.dart';
 import '../../../core/crypto/identity_service.dart';
 import '../../../domain/sync/sync_contracts.dart';
 import '../../onboarding/application/identity_providers.dart';
+import '../../pulse/application/pulse_providers.dart';
 import '../../sync/application/sync_engine.dart';
 import '../../sync/application/sync_providers.dart';
 import '../../sync/data/sync_data_providers.dart';
@@ -161,12 +164,33 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
   }
 
   Future<void> _checkPulseAccountKeyBestEffort() async {
-    final hook = ref.read(pulseAccountKeyCheckHookProvider);
-    if (hook == null) return;
+    if (!ref.mounted) return;
     try {
+      final hook = ref.read(pulseAccountKeyCheckHookProvider);
+      if (hook == null) return;
       await hook();
     } catch (_) {
       // Non-fatal: Pulse recovery check must never break account claim/sign-in.
+    }
+  }
+
+  /// Requests a best-effort Social Pulse sync after account activation
+  /// (anonymous cloud enable, claim, sign-in) once the session and device
+  /// binding have committed. `pulseActivitySync` / new-device activity-date
+  /// restore run even when pulse pushes are held; failures are non-fatal.
+  ///
+  /// Callers must not await this inline: account transitions fire it
+  /// fire-and-forget so they never block on Pulse network work. All failures
+  /// (including synchronous hook throws) are swallowed so no unhandled async
+  /// error escapes.
+  Future<void> _requestPulseSyncBestEffort() async {
+    if (!ref.mounted) return;
+    try {
+      final hook = ref.read(pulseSyncRequestHookProvider);
+      if (hook == null) return;
+      await hook();
+    } catch (_) {
+      // Non-fatal: Pulse sync must never break account enable/claim/sign-in.
     }
   }
 
@@ -239,6 +263,7 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
     }
 
     _syncEngine.scheduleMutationSync();
+    unawaited(_requestPulseSyncBestEffort());
   }
 
   /// Requests a Supabase email one-time code.
@@ -407,6 +432,7 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
     }
 
     await _checkPulseAccountKeyBestEffort();
+    unawaited(_requestPulseSyncBestEffort());
     await syncNow();
     return claimResponse;
   }
@@ -483,6 +509,7 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
     }
 
     await _checkPulseAccountKeyBestEffort();
+    unawaited(_requestPulseSyncBestEffort());
     await syncNow();
     return bindResponse;
   }
@@ -607,6 +634,10 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
     }
 
     await _signOutBestEffort();
+    // Cloud deletion intentionally preserves local SQLite data — including
+    // local `reflection_activity_days` rows and their `synced_at` values.
+    // Those dates stay device-local and are not auto-re-uploaded to a later
+    // account, avoiding accidental cross-account date leakage.
     await _repository.commitAccountTransition(
       accountState: AccountState.localOnly,
       userId: null,

@@ -1,3 +1,4 @@
+import '../models/local_date.dart';
 import 'pulse_models.dart';
 import 'pulse_quota.dart';
 
@@ -437,6 +438,118 @@ final class PulseCatalogResponse {
     'questions_version': questionsVersion,
     'topics_version': topicsVersion,
   };
+}
+
+/// Request payload for `pulse_activity_sync(p_device_public_key, p_dates)`
+/// (Spec 006 / ADR 014).
+///
+/// The RPC accepts a raw `date[]` parameter; [toDateStrings] produces the exact
+/// `YYYY-MM-DD` array sent as `p_dates` and [toJson] wraps it for wire tests.
+/// At most [maxDatesPerCall] dates may be sent per call (the server rejects
+/// larger payloads with `invalid_payload`; the client chunks unsynced dates).
+final class PulseActivitySyncRequest {
+  static const int maxDatesPerCall = 1000;
+
+  final List<LocalDate> dates;
+
+  /// Creates a validated request and copies [dates] into an unmodifiable list.
+  ///
+  /// Throws [PulseException] with [PulseErrorCode.invalidPayload] when more
+  /// than [maxDatesPerCall] dates are supplied (enforced by the public
+  /// constructor as well as [fromJson]).
+  PulseActivitySyncRequest({required List<LocalDate> dates})
+    : dates = List<LocalDate>.unmodifiable(dates) {
+    if (this.dates.length > maxDatesPerCall) {
+      throw PulseException(
+        PulseErrorCode.invalidPayload,
+        'pulse_activity_sync accepts at most $maxDatesPerCall dates per call.',
+      );
+    }
+  }
+
+  factory PulseActivitySyncRequest.fromJson(Map<String, Object?> json) {
+    final raw = json['dates'];
+    if (raw is! List) {
+      throw const PulseException(
+        PulseErrorCode.invalidPayload,
+        'Missing or invalid "dates" list in pulse_activity_sync request.',
+      );
+    }
+    if (raw.length > maxDatesPerCall) {
+      throw PulseException(
+        PulseErrorCode.invalidPayload,
+        'pulse_activity_sync accepts at most $maxDatesPerCall dates per call.',
+      );
+    }
+    return PulseActivitySyncRequest(
+      dates: <LocalDate>[for (final entry in raw) _parseActivityDate(entry)],
+    );
+  }
+
+  /// Exact `p_dates` array sent to the RPC (strict `YYYY-MM-DD` strings).
+  ///
+  /// Also re-checks [maxDatesPerCall] so passing a mutated list can never
+  /// bypass the constructor limit.
+  List<String> toDateStrings() {
+    if (dates.length > maxDatesPerCall) {
+      throw PulseException(
+        PulseErrorCode.invalidPayload,
+        'pulse_activity_sync accepts at most $maxDatesPerCall dates per call.',
+      );
+    }
+    return [for (final date in dates) date.toIsoString()];
+  }
+
+  Map<String, Object?> toJson() => <String, Object?>{'dates': toDateStrings()};
+}
+
+/// Response for `pulse_activity_sync(p_device_public_key, p_dates)`
+/// (Spec 006 / ADR 014).
+///
+/// Wire shape: `{"dates": ["YYYY-MM-DD", ...]}` containing ALL of the caller's
+/// stored activity dates, sorted ascending and unique. [fromJson] validates
+/// every entry strictly, deduplicates, and sorts defensively. No text, writing
+/// ID, or topic is ever present.
+final class PulseActivitySyncResponse {
+  final List<LocalDate> dates;
+
+  const PulseActivitySyncResponse({required this.dates});
+
+  factory PulseActivitySyncResponse.fromJson(Map<String, Object?> json) {
+    final raw = json['dates'];
+    if (raw is! List) {
+      throw const PulseException(
+        PulseErrorCode.invalidPayload,
+        'Missing or invalid "dates" list in pulse_activity_sync response.',
+      );
+    }
+    final parsed = <LocalDate>{
+      for (final entry in raw) _parseActivityDate(entry),
+    };
+    final sorted = parsed.toList()..sort();
+    return PulseActivitySyncResponse(dates: List.unmodifiable(sorted));
+  }
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'dates': [for (final date in dates) date.toIsoString()],
+  };
+}
+
+LocalDate _parseActivityDate(Object? raw) {
+  if (raw is! String) {
+    throw const PulseException(
+      PulseErrorCode.invalidPayload,
+      'Activity dates must be YYYY-MM-DD strings.',
+    );
+  }
+  try {
+    return LocalDate.parse(raw);
+  } on FormatException {
+    throw const PulseException(
+      PulseErrorCode.invalidPayload,
+      'Activity dates must be valid YYYY-MM-DD calendar dates.',
+    );
+  }
 }
 
 /// Request body signed inside the Ed25519 envelope for

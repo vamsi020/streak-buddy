@@ -5,9 +5,23 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/clock/local_date_clock.dart';
 import '../../../core/database/app_database.dart';
+import '../../../domain/models/habit_models.dart';
+import '../../../domain/models/local_date.dart';
 import '../../../domain/pulse/pulse_contracts.dart';
+import '../../badges/data/badge_repository.dart';
+import '../../check_ins/application/check_in_controller.dart';
+import '../../check_ins/data/check_in_repository.dart';
+import '../../habits/data/habit_repository.dart';
 import 'pulse_encryption_service.dart';
 import 'pulse_key_store.dart';
+
+/// Performs today's idempotent check-in for one active reflection habit after
+/// a reflection writing save commits.
+///
+/// Tests may inject a fake that records habit IDs or throws to simulate
+/// check-in failures. When omitted, [PulseWritingRepository] uses a real
+/// [CheckInController] wired to the same database and clock.
+typedef ReflectionHabitCheckIn = Future<void> Function(String habitId);
 
 /// Decryption status for a locally stored `pulse_writings` row.
 enum PulseDecryptStatus {
@@ -72,24 +86,73 @@ final class PulseDraft {
 /// - Creating, extending, or deleting a writing updates `pulse_writings`,
 ///   enqueues the ciphertext-only `sync_outbox` event, and clears any
 ///   associated draft inside a single Drift transaction.
+/// - A successful create or extend also records today's local date in
+///   `reflection_activity_days` inside that same transaction (idempotently).
+///   Delete, autosaved drafts, sync pulls, and re-encryption never record an
+///   activity date.
+/// - After a create/extend transaction commits, every active reflection habit
+///   (`habit_kind = 'reflection'`, not archived, not deleted) is checked in for
+///   today through [CheckInController.checkInToday]. Check-in failures are
+///   isolated per habit and never fail or roll back the writing.
 final class PulseWritingRepository {
   final AppDatabase _db;
   final PulseKeyStore _keyStore;
   final PulseEncryptionService _encryptionService;
   final LocalDateClock _clock;
+  final ReflectionHabitCheckIn? _checkInReflectionHabit;
+
+  /// Optional best-effort notification after a writing create, extend, or
+  /// delete transaction commits.
+  ///
+  /// Synchronous callback only: it is invoked inline after commit and any
+  /// synchronous throw is swallowed. Async work must therefore be scheduled
+  /// without awaiting (for example `PulseSyncEngine.scheduleMutationSync()`);
+  /// the hook never fails or rolls back a local save.
+  ///
+  /// Production wires this to `PulseSyncEngine.scheduleMutationSync()`;
+  /// offline/local-only callers can omit it (or gate it before scheduling)
+  /// without affecting local saves.
+  final void Function()? onMutation;
+
   final Uuid _uuid;
+
+  CheckInController? _defaultCheckInController;
 
   PulseWritingRepository({
     required AppDatabase database,
     required this._keyStore,
     required this._encryptionService,
     required this._clock,
+    this._checkInReflectionHabit,
+    this.onMutation,
     Uuid? uuid,
   }) : _db = database,
        _uuid = uuid ?? const Uuid();
 
+  /// Best-effort, non-fatal notification after a writing create, extend, or
+  /// delete transaction commits. A sync scheduling hook must never fail or
+  /// roll back a local save.
+  void _notifyMutation() {
+    try {
+      onMutation?.call();
+    } catch (_) {
+      // Never propagate scheduling failures into local persistence.
+    }
+  }
+
   /// Creates and encrypts a new writing, atomically enforcing the 3-per-week
   /// local calendar quota (D4) inside a Drift transaction.
+  ///
+  /// On success, today's device-local date (`clock.todayLocalDate()`) is
+  /// inserted into `reflection_activity_days` inside the same transaction with
+  /// `InsertMode.insertOrIgnore` (idempotent; `synced_at` stays `null` and no
+  /// text, writing ID, or topic is stored). Any validation, quota, key, or
+  /// write failure rolls back the activity date with the writing.
+  ///
+  /// After the transaction commits, every active reflection habit
+  /// (`habit_kind = 'reflection'`, not archived, not deleted) is checked in for
+  /// today via [CheckInController.checkInToday]. Check-in failures are caught
+  /// per habit and never fail or roll back the writing or activity date.
   ///
   /// Defaults [syncState] to [PulseSyncState.pending] so the outbox event is
   /// visibly queued for `pulse_push`; strictly local/offline callers may pass
@@ -112,7 +175,8 @@ final class PulseWritingRepository {
     final writingId = _uuid.v4();
     final nowUtc = _clock.nowUtc().toUtc();
     final nowIso = nowUtc.toIso8601String();
-    final weekKey = weekKeyStringForLocalDate(_clock.todayLocalDate());
+    final todayLocalDate = _clock.todayLocalDate();
+    final weekKey = weekKeyStringForLocalDate(todayLocalDate);
 
     // Encrypt outside the SQLite transaction so platform secure-storage I/O
     // does not hold the DB write lock, and plaintext never enters the TX.
@@ -138,11 +202,9 @@ final class PulseWritingRepository {
     ).toJson();
 
     await _db.transaction(() async {
-      final currentWeekRows = await (_db.select(_db.pulseWritings)
-            ..where(
-              (t) => t.weekKey.equals(weekKey) & t.deletedAt.isNull(),
-            ))
-          .get();
+      final currentWeekRows = await (_db.select(
+        _db.pulseWritings,
+      )..where((t) => t.weekKey.equals(weekKey) & t.deletedAt.isNull())).get();
 
       final quota = evaluateWeeklyQuota(
         currentWeekRows.map(_rowToMetadata),
@@ -173,6 +235,8 @@ final class PulseWritingRepository {
             ),
           );
 
+      await _recordReflectionActivityDate(todayLocalDate);
+
       await _enqueueOutboxEvent(
         entityType: PulseOutboxEntityType.writingUpsert,
         entityId: writingId,
@@ -183,6 +247,9 @@ final class PulseWritingRepository {
 
       await _deleteDraftKeys(<String>{writingId, ?draftKey});
     });
+
+    await _checkInActiveReflectionHabits();
+    _notifyMutation();
 
     final metadata = PulseWritingMetadata(
       id: writingId,
@@ -209,6 +276,14 @@ final class PulseWritingRepository {
   /// `week_key`, `created_at`, `question_id`, `author_id`, and `revision`,
   /// re-encrypts with a **fresh random 96-bit nonce** and the same `PulseAad`,
   /// enqueues `pulse_writing_upsert`, and clears any associated draft.
+  ///
+  /// On success, today's device-local date is recorded in
+  /// `reflection_activity_days` inside the same transaction (idempotent;
+  /// `synced_at` stays `null` and no text, writing ID, or topic is stored).
+  /// Missing/deleted writings, locked keys, validation failures, and write
+  /// failures leave no activity date behind. After commit, every active
+  /// reflection habit is checked in for today; check-in failures are caught
+  /// per habit and never fail or roll back the extension.
   Future<PulseDecryptedWriting> extendWriting({
     required String writingId,
     required String bodyText,
@@ -243,6 +318,7 @@ final class PulseWritingRepository {
 
     final nowUtc = _clock.nowUtc().toUtc();
     final nowIso = nowUtc.toIso8601String();
+    final todayLocalDate = _clock.todayLocalDate();
     final createdAtUtc = DateTime.parse(existing.createdAt).toUtc();
 
     final outboxPayload = PulseWritingWire(
@@ -280,6 +356,8 @@ final class PulseWritingRepository {
         ),
       );
 
+      await _recordReflectionActivityDate(todayLocalDate);
+
       await _enqueueOutboxEvent(
         entityType: PulseOutboxEntityType.writingUpsert,
         entityId: existing.id,
@@ -290,6 +368,9 @@ final class PulseWritingRepository {
 
       await _deleteDraftKeys(<String>{writingId, ?draftKey});
     });
+
+    await _checkInActiveReflectionHabits();
+    _notifyMutation();
 
     final metadata = PulseWritingMetadata(
       id: existing.id,
@@ -316,7 +397,9 @@ final class PulseWritingRepository {
   /// slot if `week_key` matches the current local week (D4).
   ///
   /// Enqueues `pulse_writing_delete` with ciphertext + tombstone metadata only
-  /// (never plaintext) and removes any associated draft atomically.
+  /// (never plaintext) and removes any associated draft atomically. Deleting a
+  /// writing never records a reflection activity date and never removes its
+  /// existing activity date or check-in (ADR 014).
   Future<void> deleteWriting({
     required String writingId,
     PulseSyncState syncState = PulseSyncState.pending,
@@ -324,6 +407,7 @@ final class PulseWritingRepository {
   }) async {
     final nowUtc = _clock.nowUtc().toUtc();
     final nowIso = nowUtc.toIso8601String();
+    var mutated = false;
 
     await _db.transaction(() async {
       final existing = await (_db.select(
@@ -373,13 +457,19 @@ final class PulseWritingRepository {
       );
 
       await _deleteDraftKeys(<String>{writingId, ?draftKey});
+      mutated = true;
     });
+
+    if (mutated) {
+      _notifyMutation();
+    }
   }
 
   /// Saves an encrypted local-only draft in `pulse_drafts`.
   ///
-  /// Drafts are never synced, never enter `sync_outbox`, and never count toward
-  /// the weekly creation quota.
+  /// Drafts are never synced, never enter `sync_outbox`, never count toward
+  /// the weekly creation quota, and never record a reflection activity date
+  /// or trigger a reflection habit check-in.
   Future<void> saveDraft({
     required String draftKey,
     required String bodyText,
@@ -520,9 +610,9 @@ final class PulseWritingRepository {
   Future<PulseQuotaSnapshot> getQuotaSnapshot() async {
     final today = _clock.todayLocalDate();
     final weekKey = weekKeyStringForLocalDate(today);
-    final rows = await (_db.select(_db.pulseWritings)
-          ..where((t) => t.weekKey.equals(weekKey) & t.deletedAt.isNull()))
-        .get();
+    final rows = await (_db.select(
+      _db.pulseWritings,
+    )..where((t) => t.weekKey.equals(weekKey) & t.deletedAt.isNull())).get();
     return evaluateWeeklyQuota(rows.map(_rowToMetadata), today);
   }
 
@@ -537,6 +627,164 @@ final class PulseWritingRepository {
         _clock.todayLocalDate(),
       );
     });
+  }
+
+  /// Returns all recorded reflection activity dates ordered ascending.
+  ///
+  /// Only date-only rows from `reflection_activity_days` are exposed; no text,
+  /// writing ID, or topic exists in this table.
+  Future<List<LocalDate>> getReflectionActivityDates() async {
+    final rows = await (_db.select(
+      _db.reflectionActivityDays,
+    )..orderBy([(t) => OrderingTerm.asc(t.activityDate)])).get();
+    return List<LocalDate>.unmodifiable([
+      for (final row in rows) LocalDate.parse(row.activityDate),
+    ]);
+  }
+
+  /// Streams the distinct non-null `question_id` values of **all** local
+  /// `pulse_writings` rows, including soft-deleted rows.
+  ///
+  /// The query projects only the `question_id` column (no ciphertext or body
+  /// metadata is loaded) while still reacting to inserts, updates, and deletes
+  /// on `pulse_writings`. Drafts (`pulse_drafts`) never appear here, so a saved
+  /// draft never marks a Weekly Reset question as read. Deleting a writing
+  /// keeps its question answered.
+  Stream<Set<String>> watchAnsweredQuestionIds() {
+    final query = _db.selectOnly(_db.pulseWritings)
+      ..addColumns([_db.pulseWritings.questionId]);
+    return query.watch().map((rows) {
+      final ids = <String>{};
+      for (final row in rows) {
+        final questionId = row.read(_db.pulseWritings.questionId);
+        if (questionId != null && questionId.isNotEmpty) {
+          ids.add(questionId);
+        }
+      }
+      return Set<String>.unmodifiable(ids);
+    });
+  }
+
+  /// Returns the active reflection habit IDs that currently have an active
+  /// (non-deleted) check-in for `clock.todayLocalDate()`, ordered by the
+  /// habit's active ordering (`created_at ASC, id ASC`).
+  ///
+  /// Used after a successful create/extend save to decide whether the combined
+  /// `Reflection saved · Checked in` confirmation (and its Undo) applies.
+  /// Returns an empty list when no active reflection habit exists, archived
+  /// habits are excluded, or the post-save check-in hook failed.
+  Future<List<String>> getActiveReflectionHabitIdsCheckedInToday() async {
+    final todayIso = _clock.todayLocalDate().toIsoString();
+    final habitRows =
+        await (_db.select(_db.habits)
+              ..where(
+                (h) =>
+                    h.habitKind.equals(HabitKind.reflection.wireValue) &
+                    h.archivedAt.isNull() &
+                    h.deletedAt.isNull(),
+              )
+              ..orderBy([
+                (h) => OrderingTerm.asc(h.createdAt),
+                (h) => OrderingTerm.asc(h.id),
+              ]))
+            .get();
+    if (habitRows.isEmpty) {
+      return const <String>[];
+    }
+
+    final checkInRows = await (_db.select(
+      _db.checkIns,
+    )..where((c) => c.deletedAt.isNull() & c.localDate.equals(todayIso))).get();
+    if (checkInRows.isEmpty) {
+      return const <String>[];
+    }
+    final checkedInHabitIds = <String>{
+      for (final row in checkInRows) row.habitId,
+    };
+
+    return List<String>.unmodifiable([
+      for (final habit in habitRows)
+        if (checkedInHabitIds.contains(habit.id)) habit.id,
+    ]);
+  }
+
+  /// Streams all recorded reflection activity dates ordered ascending.
+  Stream<List<LocalDate>> watchReflectionActivityDates() {
+    final query = _db.select(_db.reflectionActivityDays)
+      ..orderBy([(t) => OrderingTerm.asc(t.activityDate)]);
+    return query.watch().map(
+      (rows) => List<LocalDate>.unmodifiable([
+        for (final row in rows) LocalDate.parse(row.activityDate),
+      ]),
+    );
+  }
+
+  /// Inserts [localDate] into `reflection_activity_days` idempotently.
+  ///
+  /// Must be called inside the same Drift transaction as the writing save so
+  /// any failure rolls the date back with the writing. `synced_at` remains
+  /// `null` for local rows; no text, writing ID, or topic is stored.
+  Future<void> _recordReflectionActivityDate(LocalDate localDate) {
+    return _db
+        .into(_db.reflectionActivityDays)
+        .insert(
+          ReflectionActivityDaysCompanion.insert(
+            activityDate: localDate.toIsoString(),
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+  }
+
+  /// Attempts an idempotent today check-in for every active reflection habit
+  /// after a writing save transaction has committed.
+  ///
+  /// Runs outside the writing transaction so no failure here can roll back the
+  /// writing or its activity date. Each active reflection habit is attempted
+  /// independently; failures are swallowed per habit so one failing check-in
+  /// neither blocks other active reflection habits nor fails the save.
+  Future<void> _checkInActiveReflectionHabits() async {
+    try {
+      final rows =
+          await (_db.select(_db.habits)
+                ..where(
+                  (h) =>
+                      h.habitKind.equals(HabitKind.reflection.wireValue) &
+                      h.archivedAt.isNull() &
+                      h.deletedAt.isNull(),
+                )
+                ..orderBy([
+                  (h) => OrderingTerm.asc(h.createdAt),
+                  (h) => OrderingTerm.asc(h.id),
+                ]))
+              .get();
+
+      for (final row in rows) {
+        try {
+          await _checkInHabit(row.id);
+        } catch (_) {
+          // Per-habit isolation: a failed check-in must never fail or roll back
+          // the committed writing or activity date.
+        }
+      }
+    } catch (_) {
+      // Any failure while discovering reflection habits is likewise non-fatal.
+    }
+  }
+
+  Future<void> _checkInHabit(String habitId) async {
+    final override = _checkInReflectionHabit;
+    if (override != null) {
+      await override(habitId);
+      return;
+    }
+    final controller = _defaultCheckInController ??= CheckInController(
+      database: _db,
+      clock: _clock,
+      checkInRepository: CheckInRepository(database: _db, clock: _clock),
+      badgeRepository: BadgeRepository(database: _db, clock: _clock),
+      habitRepository: HabitRepository(database: _db, clock: _clock),
+    );
+    await controller.checkInToday(habitId: habitId);
   }
 
   void _validateBodyForSave(String bodyText) {

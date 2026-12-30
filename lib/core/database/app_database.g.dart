@@ -1368,6 +1368,18 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, HabitRow> {
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _habitKindMeta = const VerificationMeta(
+    'habitKind',
+  );
+  @override
+  late final GeneratedColumn<String> habitKind = GeneratedColumn<String>(
+    'habit_kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('standard'),
+  );
   static const VerificationMeta _frequencyTypeMeta = const VerificationMeta(
     'frequencyType',
   );
@@ -1476,6 +1488,7 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, HabitRow> {
     description,
     iconKey,
     colorKey,
+    habitKind,
     frequencyType,
     targetDaysPerWeek,
     restDaysPerWeek,
@@ -1535,6 +1548,12 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, HabitRow> {
       );
     } else if (isInserting) {
       context.missing(_colorKeyMeta);
+    }
+    if (data.containsKey('habit_kind')) {
+      context.handle(
+        _habitKindMeta,
+        habitKind.isAcceptableOrUnknown(data['habit_kind']!, _habitKindMeta),
+      );
     }
     if (data.containsKey('frequency_type')) {
       context.handle(
@@ -1644,6 +1663,10 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, HabitRow> {
         DriftSqlType.string,
         data['${effectivePrefix}color_key'],
       )!,
+      habitKind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}habit_kind'],
+      )!,
       frequencyType: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}frequency_type'],
@@ -1695,6 +1718,10 @@ class HabitRow extends DataClass implements Insertable<HabitRow> {
   final String? description;
   final String iconKey;
   final String colorKey;
+
+  /// Semantic kind (`standard` or `reflection`), fixed at creation; existing
+  /// rows default to `standard` (v7).
+  final String habitKind;
   final String frequencyType;
   final int targetDaysPerWeek;
   final int restDaysPerWeek;
@@ -1710,6 +1737,7 @@ class HabitRow extends DataClass implements Insertable<HabitRow> {
     this.description,
     required this.iconKey,
     required this.colorKey,
+    required this.habitKind,
     required this.frequencyType,
     required this.targetDaysPerWeek,
     required this.restDaysPerWeek,
@@ -1730,6 +1758,7 @@ class HabitRow extends DataClass implements Insertable<HabitRow> {
     }
     map['icon_key'] = Variable<String>(iconKey);
     map['color_key'] = Variable<String>(colorKey);
+    map['habit_kind'] = Variable<String>(habitKind);
     map['frequency_type'] = Variable<String>(frequencyType);
     map['target_days_per_week'] = Variable<int>(targetDaysPerWeek);
     map['rest_days_per_week'] = Variable<int>(restDaysPerWeek);
@@ -1755,6 +1784,7 @@ class HabitRow extends DataClass implements Insertable<HabitRow> {
           : Value(description),
       iconKey: Value(iconKey),
       colorKey: Value(colorKey),
+      habitKind: Value(habitKind),
       frequencyType: Value(frequencyType),
       targetDaysPerWeek: Value(targetDaysPerWeek),
       restDaysPerWeek: Value(restDaysPerWeek),
@@ -1782,6 +1812,7 @@ class HabitRow extends DataClass implements Insertable<HabitRow> {
       description: serializer.fromJson<String?>(json['description']),
       iconKey: serializer.fromJson<String>(json['iconKey']),
       colorKey: serializer.fromJson<String>(json['colorKey']),
+      habitKind: serializer.fromJson<String>(json['habitKind']),
       frequencyType: serializer.fromJson<String>(json['frequencyType']),
       targetDaysPerWeek: serializer.fromJson<int>(json['targetDaysPerWeek']),
       restDaysPerWeek: serializer.fromJson<int>(json['restDaysPerWeek']),
@@ -1802,6 +1833,7 @@ class HabitRow extends DataClass implements Insertable<HabitRow> {
       'description': serializer.toJson<String?>(description),
       'iconKey': serializer.toJson<String>(iconKey),
       'colorKey': serializer.toJson<String>(colorKey),
+      'habitKind': serializer.toJson<String>(habitKind),
       'frequencyType': serializer.toJson<String>(frequencyType),
       'targetDaysPerWeek': serializer.toJson<int>(targetDaysPerWeek),
       'restDaysPerWeek': serializer.toJson<int>(restDaysPerWeek),
@@ -1820,6 +1852,7 @@ class HabitRow extends DataClass implements Insertable<HabitRow> {
     Value<String?> description = const Value.absent(),
     String? iconKey,
     String? colorKey,
+    String? habitKind,
     String? frequencyType,
     int? targetDaysPerWeek,
     int? restDaysPerWeek,
@@ -1835,6 +1868,7 @@ class HabitRow extends DataClass implements Insertable<HabitRow> {
     description: description.present ? description.value : this.description,
     iconKey: iconKey ?? this.iconKey,
     colorKey: colorKey ?? this.colorKey,
+    habitKind: habitKind ?? this.habitKind,
     frequencyType: frequencyType ?? this.frequencyType,
     targetDaysPerWeek: targetDaysPerWeek ?? this.targetDaysPerWeek,
     restDaysPerWeek: restDaysPerWeek ?? this.restDaysPerWeek,
@@ -1854,6 +1888,7 @@ class HabitRow extends DataClass implements Insertable<HabitRow> {
           : this.description,
       iconKey: data.iconKey.present ? data.iconKey.value : this.iconKey,
       colorKey: data.colorKey.present ? data.colorKey.value : this.colorKey,
+      habitKind: data.habitKind.present ? data.habitKind.value : this.habitKind,
       frequencyType: data.frequencyType.present
           ? data.frequencyType.value
           : this.frequencyType,
@@ -1886,6 +1921,7 @@ class HabitRow extends DataClass implements Insertable<HabitRow> {
           ..write('description: $description, ')
           ..write('iconKey: $iconKey, ')
           ..write('colorKey: $colorKey, ')
+          ..write('habitKind: $habitKind, ')
           ..write('frequencyType: $frequencyType, ')
           ..write('targetDaysPerWeek: $targetDaysPerWeek, ')
           ..write('restDaysPerWeek: $restDaysPerWeek, ')
@@ -1906,6 +1942,7 @@ class HabitRow extends DataClass implements Insertable<HabitRow> {
     description,
     iconKey,
     colorKey,
+    habitKind,
     frequencyType,
     targetDaysPerWeek,
     restDaysPerWeek,
@@ -1925,6 +1962,7 @@ class HabitRow extends DataClass implements Insertable<HabitRow> {
           other.description == this.description &&
           other.iconKey == this.iconKey &&
           other.colorKey == this.colorKey &&
+          other.habitKind == this.habitKind &&
           other.frequencyType == this.frequencyType &&
           other.targetDaysPerWeek == this.targetDaysPerWeek &&
           other.restDaysPerWeek == this.restDaysPerWeek &&
@@ -1942,6 +1980,7 @@ class HabitsCompanion extends UpdateCompanion<HabitRow> {
   final Value<String?> description;
   final Value<String> iconKey;
   final Value<String> colorKey;
+  final Value<String> habitKind;
   final Value<String> frequencyType;
   final Value<int> targetDaysPerWeek;
   final Value<int> restDaysPerWeek;
@@ -1958,6 +1997,7 @@ class HabitsCompanion extends UpdateCompanion<HabitRow> {
     this.description = const Value.absent(),
     this.iconKey = const Value.absent(),
     this.colorKey = const Value.absent(),
+    this.habitKind = const Value.absent(),
     this.frequencyType = const Value.absent(),
     this.targetDaysPerWeek = const Value.absent(),
     this.restDaysPerWeek = const Value.absent(),
@@ -1975,6 +2015,7 @@ class HabitsCompanion extends UpdateCompanion<HabitRow> {
     this.description = const Value.absent(),
     required String iconKey,
     required String colorKey,
+    this.habitKind = const Value.absent(),
     required String frequencyType,
     required int targetDaysPerWeek,
     required int restDaysPerWeek,
@@ -2000,6 +2041,7 @@ class HabitsCompanion extends UpdateCompanion<HabitRow> {
     Expression<String>? description,
     Expression<String>? iconKey,
     Expression<String>? colorKey,
+    Expression<String>? habitKind,
     Expression<String>? frequencyType,
     Expression<int>? targetDaysPerWeek,
     Expression<int>? restDaysPerWeek,
@@ -2017,6 +2059,7 @@ class HabitsCompanion extends UpdateCompanion<HabitRow> {
       if (description != null) 'description': description,
       if (iconKey != null) 'icon_key': iconKey,
       if (colorKey != null) 'color_key': colorKey,
+      if (habitKind != null) 'habit_kind': habitKind,
       if (frequencyType != null) 'frequency_type': frequencyType,
       if (targetDaysPerWeek != null) 'target_days_per_week': targetDaysPerWeek,
       if (restDaysPerWeek != null) 'rest_days_per_week': restDaysPerWeek,
@@ -2036,6 +2079,7 @@ class HabitsCompanion extends UpdateCompanion<HabitRow> {
     Value<String?>? description,
     Value<String>? iconKey,
     Value<String>? colorKey,
+    Value<String>? habitKind,
     Value<String>? frequencyType,
     Value<int>? targetDaysPerWeek,
     Value<int>? restDaysPerWeek,
@@ -2053,6 +2097,7 @@ class HabitsCompanion extends UpdateCompanion<HabitRow> {
       description: description ?? this.description,
       iconKey: iconKey ?? this.iconKey,
       colorKey: colorKey ?? this.colorKey,
+      habitKind: habitKind ?? this.habitKind,
       frequencyType: frequencyType ?? this.frequencyType,
       targetDaysPerWeek: targetDaysPerWeek ?? this.targetDaysPerWeek,
       restDaysPerWeek: restDaysPerWeek ?? this.restDaysPerWeek,
@@ -2083,6 +2128,9 @@ class HabitsCompanion extends UpdateCompanion<HabitRow> {
     }
     if (colorKey.present) {
       map['color_key'] = Variable<String>(colorKey.value);
+    }
+    if (habitKind.present) {
+      map['habit_kind'] = Variable<String>(habitKind.value);
     }
     if (frequencyType.present) {
       map['frequency_type'] = Variable<String>(frequencyType.value);
@@ -2125,6 +2173,7 @@ class HabitsCompanion extends UpdateCompanion<HabitRow> {
           ..write('description: $description, ')
           ..write('iconKey: $iconKey, ')
           ..write('colorKey: $colorKey, ')
+          ..write('habitKind: $habitKind, ')
           ..write('frequencyType: $frequencyType, ')
           ..write('targetDaysPerWeek: $targetDaysPerWeek, ')
           ..write('restDaysPerWeek: $restDaysPerWeek, ')
@@ -6921,6 +6970,242 @@ class PulseKeyEnvelopeMetaCompanion
   }
 }
 
+class $ReflectionActivityDaysTable extends ReflectionActivityDays
+    with TableInfo<$ReflectionActivityDaysTable, ReflectionActivityDayRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ReflectionActivityDaysTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _activityDateMeta = const VerificationMeta(
+    'activityDate',
+  );
+  @override
+  late final GeneratedColumn<String> activityDate = GeneratedColumn<String>(
+    'activity_date',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _syncedAtMeta = const VerificationMeta(
+    'syncedAt',
+  );
+  @override
+  late final GeneratedColumn<String> syncedAt = GeneratedColumn<String>(
+    'synced_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [activityDate, syncedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'reflection_activity_days';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ReflectionActivityDayRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('activity_date')) {
+      context.handle(
+        _activityDateMeta,
+        activityDate.isAcceptableOrUnknown(
+          data['activity_date']!,
+          _activityDateMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_activityDateMeta);
+    }
+    if (data.containsKey('synced_at')) {
+      context.handle(
+        _syncedAtMeta,
+        syncedAt.isAcceptableOrUnknown(data['synced_at']!, _syncedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {activityDate};
+  @override
+  ReflectionActivityDayRow map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ReflectionActivityDayRow(
+      activityDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}activity_date'],
+      )!,
+      syncedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}synced_at'],
+      ),
+    );
+  }
+
+  @override
+  $ReflectionActivityDaysTable createAlias(String alias) {
+    return $ReflectionActivityDaysTable(attachedDatabase, alias);
+  }
+}
+
+class ReflectionActivityDayRow extends DataClass
+    implements Insertable<ReflectionActivityDayRow> {
+  /// Local calendar date `YYYY-MM-DD` with at least one create/extend.
+  final String activityDate;
+
+  /// UTC ISO-8601 timestamp when this date was last synced, or `null`.
+  final String? syncedAt;
+  const ReflectionActivityDayRow({required this.activityDate, this.syncedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['activity_date'] = Variable<String>(activityDate);
+    if (!nullToAbsent || syncedAt != null) {
+      map['synced_at'] = Variable<String>(syncedAt);
+    }
+    return map;
+  }
+
+  ReflectionActivityDaysCompanion toCompanion(bool nullToAbsent) {
+    return ReflectionActivityDaysCompanion(
+      activityDate: Value(activityDate),
+      syncedAt: syncedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(syncedAt),
+    );
+  }
+
+  factory ReflectionActivityDayRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ReflectionActivityDayRow(
+      activityDate: serializer.fromJson<String>(json['activityDate']),
+      syncedAt: serializer.fromJson<String?>(json['syncedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'activityDate': serializer.toJson<String>(activityDate),
+      'syncedAt': serializer.toJson<String?>(syncedAt),
+    };
+  }
+
+  ReflectionActivityDayRow copyWith({
+    String? activityDate,
+    Value<String?> syncedAt = const Value.absent(),
+  }) => ReflectionActivityDayRow(
+    activityDate: activityDate ?? this.activityDate,
+    syncedAt: syncedAt.present ? syncedAt.value : this.syncedAt,
+  );
+  ReflectionActivityDayRow copyWithCompanion(
+    ReflectionActivityDaysCompanion data,
+  ) {
+    return ReflectionActivityDayRow(
+      activityDate: data.activityDate.present
+          ? data.activityDate.value
+          : this.activityDate,
+      syncedAt: data.syncedAt.present ? data.syncedAt.value : this.syncedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReflectionActivityDayRow(')
+          ..write('activityDate: $activityDate, ')
+          ..write('syncedAt: $syncedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(activityDate, syncedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ReflectionActivityDayRow &&
+          other.activityDate == this.activityDate &&
+          other.syncedAt == this.syncedAt);
+}
+
+class ReflectionActivityDaysCompanion
+    extends UpdateCompanion<ReflectionActivityDayRow> {
+  final Value<String> activityDate;
+  final Value<String?> syncedAt;
+  final Value<int> rowid;
+  const ReflectionActivityDaysCompanion({
+    this.activityDate = const Value.absent(),
+    this.syncedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ReflectionActivityDaysCompanion.insert({
+    required String activityDate,
+    this.syncedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : activityDate = Value(activityDate);
+  static Insertable<ReflectionActivityDayRow> custom({
+    Expression<String>? activityDate,
+    Expression<String>? syncedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (activityDate != null) 'activity_date': activityDate,
+      if (syncedAt != null) 'synced_at': syncedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ReflectionActivityDaysCompanion copyWith({
+    Value<String>? activityDate,
+    Value<String?>? syncedAt,
+    Value<int>? rowid,
+  }) {
+    return ReflectionActivityDaysCompanion(
+      activityDate: activityDate ?? this.activityDate,
+      syncedAt: syncedAt ?? this.syncedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (activityDate.present) {
+      map['activity_date'] = Variable<String>(activityDate.value);
+    }
+    if (syncedAt.present) {
+      map['synced_at'] = Variable<String>(syncedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReflectionActivityDaysCompanion(')
+          ..write('activityDate: $activityDate, ')
+          ..write('syncedAt: $syncedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -6941,6 +7226,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $PulseDraftsTable pulseDrafts = $PulseDraftsTable(this);
   late final $PulseKeyEnvelopeMetaTable pulseKeyEnvelopeMeta =
       $PulseKeyEnvelopeMetaTable(this);
+  late final $ReflectionActivityDaysTable reflectionActivityDays =
+      $ReflectionActivityDaysTable(this);
   late final Index idxCheckInsHabitDate = Index(
     'idx_check_ins_habit_date',
     'CREATE INDEX idx_check_ins_habit_date ON check_ins (habit_id, local_date)',
@@ -6971,6 +7258,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     pulseWritings,
     pulseDrafts,
     pulseKeyEnvelopeMeta,
+    reflectionActivityDays,
     idxCheckInsHabitDate,
     idxSyncOutboxDrain,
     idxPulseWritingsWeekActive,
@@ -7629,6 +7917,7 @@ typedef $$HabitsTableCreateCompanionBuilder = HabitsCompanion Function({
   Value<String?> description,
   required String iconKey,
   required String colorKey,
+  Value<String> habitKind,
   required String frequencyType,
   required int targetDaysPerWeek,
   required int restDaysPerWeek,
@@ -7646,6 +7935,7 @@ typedef $$HabitsTableUpdateCompanionBuilder = HabitsCompanion Function({
   Value<String?> description,
   Value<String> iconKey,
   Value<String> colorKey,
+  Value<String> habitKind,
   Value<String> frequencyType,
   Value<int> targetDaysPerWeek,
   Value<int> restDaysPerWeek,
@@ -7769,6 +8059,11 @@ class $$HabitsTableFilterComposer
 
   ColumnFilters<String> get colorKey => $composableBuilder(
     column: $table.colorKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get habitKind => $composableBuilder(
+    column: $table.habitKind,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7952,6 +8247,11 @@ class $$HabitsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get habitKind => $composableBuilder(
+    column: $table.habitKind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get frequencyType => $composableBuilder(
     column: $table.frequencyType,
     builder: (column) => ColumnOrderings(column),
@@ -8023,6 +8323,9 @@ class $$HabitsTableAnnotationComposer
 
   GeneratedColumn<String> get colorKey =>
       $composableBuilder(column: $table.colorKey, builder: (column) => column);
+
+  GeneratedColumn<String> get habitKind =>
+      $composableBuilder(column: $table.habitKind, builder: (column) => column);
 
   GeneratedColumn<String> get frequencyType => $composableBuilder(
     column: $table.frequencyType,
@@ -8203,6 +8506,7 @@ class $$HabitsTableTableManager
                 Value<String?> description = const Value.absent(),
                 Value<String> iconKey = const Value.absent(),
                 Value<String> colorKey = const Value.absent(),
+                Value<String> habitKind = const Value.absent(),
                 Value<String> frequencyType = const Value.absent(),
                 Value<int> targetDaysPerWeek = const Value.absent(),
                 Value<int> restDaysPerWeek = const Value.absent(),
@@ -8219,6 +8523,7 @@ class $$HabitsTableTableManager
                 description: description,
                 iconKey: iconKey,
                 colorKey: colorKey,
+                habitKind: habitKind,
                 frequencyType: frequencyType,
                 targetDaysPerWeek: targetDaysPerWeek,
                 restDaysPerWeek: restDaysPerWeek,
@@ -8237,6 +8542,7 @@ class $$HabitsTableTableManager
                 Value<String?> description = const Value.absent(),
                 required String iconKey,
                 required String colorKey,
+                Value<String> habitKind = const Value.absent(),
                 required String frequencyType,
                 required int targetDaysPerWeek,
                 required int restDaysPerWeek,
@@ -8253,6 +8559,7 @@ class $$HabitsTableTableManager
                 description: description,
                 iconKey: iconKey,
                 colorKey: colorKey,
+                habitKind: habitKind,
                 frequencyType: frequencyType,
                 targetDaysPerWeek: targetDaysPerWeek,
                 restDaysPerWeek: restDaysPerWeek,
@@ -11377,6 +11684,182 @@ typedef $$PulseKeyEnvelopeMetaTableProcessedTableManager =
       PulseKeyEnvelopeMetaRow,
       PrefetchHooks Function()
     >;
+typedef $$ReflectionActivityDaysTableCreateCompanionBuilder =
+    ReflectionActivityDaysCompanion Function({
+      required String activityDate,
+      Value<String?> syncedAt,
+      Value<int> rowid,
+    });
+typedef $$ReflectionActivityDaysTableUpdateCompanionBuilder =
+    ReflectionActivityDaysCompanion Function({
+      Value<String> activityDate,
+      Value<String?> syncedAt,
+      Value<int> rowid,
+    });
+
+class $$ReflectionActivityDaysTableFilterComposer
+    extends Composer<_$AppDatabase, $ReflectionActivityDaysTable> {
+  $$ReflectionActivityDaysTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get activityDate => $composableBuilder(
+    column: $table.activityDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get syncedAt => $composableBuilder(
+    column: $table.syncedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ReflectionActivityDaysTableOrderingComposer
+    extends Composer<_$AppDatabase, $ReflectionActivityDaysTable> {
+  $$ReflectionActivityDaysTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get activityDate => $composableBuilder(
+    column: $table.activityDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get syncedAt => $composableBuilder(
+    column: $table.syncedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ReflectionActivityDaysTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ReflectionActivityDaysTable> {
+  $$ReflectionActivityDaysTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get activityDate => $composableBuilder(
+    column: $table.activityDate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get syncedAt =>
+      $composableBuilder(column: $table.syncedAt, builder: (column) => column);
+}
+
+class $$ReflectionActivityDaysTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ReflectionActivityDaysTable,
+          ReflectionActivityDayRow,
+          $$ReflectionActivityDaysTableFilterComposer,
+          $$ReflectionActivityDaysTableOrderingComposer,
+          $$ReflectionActivityDaysTableAnnotationComposer,
+          $$ReflectionActivityDaysTableCreateCompanionBuilder,
+          $$ReflectionActivityDaysTableUpdateCompanionBuilder,
+          (
+            ReflectionActivityDayRow,
+            BaseReferences<
+              _$AppDatabase,
+              $ReflectionActivityDaysTable,
+              ReflectionActivityDayRow
+            >,
+          ),
+          ReflectionActivityDayRow,
+          PrefetchHooks Function()
+        > {
+  $$ReflectionActivityDaysTableTableManager(
+    _$AppDatabase db,
+    $ReflectionActivityDaysTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ReflectionActivityDaysTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$ReflectionActivityDaysTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$ReflectionActivityDaysTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> activityDate = const Value.absent(),
+                Value<String?> syncedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ReflectionActivityDaysCompanion(
+                activityDate: activityDate,
+                syncedAt: syncedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String activityDate,
+                Value<String?> syncedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ReflectionActivityDaysCompanion.insert(
+                activityDate: activityDate,
+                syncedAt: syncedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $ReflectionActivityDaysTable,
+                    ReflectionActivityDayRow
+                  >(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $ReflectionActivityDaysTable,
+                    ReflectionActivityDayRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ReflectionActivityDaysTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ReflectionActivityDaysTable,
+      ReflectionActivityDayRow,
+      $$ReflectionActivityDaysTableFilterComposer,
+      $$ReflectionActivityDaysTableOrderingComposer,
+      $$ReflectionActivityDaysTableAnnotationComposer,
+      $$ReflectionActivityDaysTableCreateCompanionBuilder,
+      $$ReflectionActivityDaysTableUpdateCompanionBuilder,
+      (
+        ReflectionActivityDayRow,
+        BaseReferences<
+          _$AppDatabase,
+          $ReflectionActivityDaysTable,
+          ReflectionActivityDayRow
+        >,
+      ),
+      ReflectionActivityDayRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -11407,4 +11890,9 @@ class $AppDatabaseManager {
       $$PulseDraftsTableTableManager(_db, _db.pulseDrafts);
   $$PulseKeyEnvelopeMetaTableTableManager get pulseKeyEnvelopeMeta =>
       $$PulseKeyEnvelopeMetaTableTableManager(_db, _db.pulseKeyEnvelopeMeta);
+  $$ReflectionActivityDaysTableTableManager get reflectionActivityDays =>
+      $$ReflectionActivityDaysTableTableManager(
+        _db,
+        _db.reflectionActivityDays,
+      );
 }

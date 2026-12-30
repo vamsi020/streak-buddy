@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:streak_buddy/domain/models/habit_models.dart';
 import 'package:streak_buddy/domain/models/local_date.dart';
 import 'package:streak_buddy/domain/sync/sync_contracts.dart';
 
@@ -201,6 +202,7 @@ void main() {
           'updated_at',
           'archived_at',
           'deleted_at',
+          'habit_kind',
         },
       );
       expect(
@@ -229,6 +231,89 @@ void main() {
         (events[5].toJson()['payload'] as Map<String, Object?>).keys.toSet(),
         <String>{'visibility_tier', 'updated_at'},
       );
+    });
+
+    test('habit_kind defaults to standard and round-trips reflection', () {
+      final baseJson = <String, Object?>{
+        'id': 'habit-kind-1',
+        'title': 'Reflect',
+        'description': null,
+        'icon_key': 'journal',
+        'color_key': 'violet',
+        'frequency_type': 'daily',
+        'target_days_per_week': 7,
+        'rest_days_per_week': 0,
+        'initial_shields': 1,
+        'shields_remaining': 1,
+        'created_at': t0.toIso8601String(),
+        'updated_at': t1.toIso8601String(),
+        'archived_at': null,
+        'deleted_at': null,
+      };
+
+      final absent =
+          decodeOutboxPayload(SyncEntityType.habit, baseJson)
+              as HabitWirePayload;
+      expect(absent.habitKind, HabitKind.standard);
+      expect(absent.toJson()['habit_kind'], 'standard');
+
+      final standard =
+          decodeOutboxPayload(SyncEntityType.habit, <String, Object?>{
+                ...baseJson,
+                'habit_kind': 'standard',
+              })
+              as HabitWirePayload;
+      expect(standard.habitKind, HabitKind.standard);
+
+      final reflection =
+          decodeOutboxPayload(SyncEntityType.habit, <String, Object?>{
+                ...baseJson,
+                'habit_kind': 'reflection',
+              })
+              as HabitWirePayload;
+      expect(reflection.habitKind, HabitKind.reflection);
+      expect(reflection.toJson()['habit_kind'], 'reflection');
+
+      final roundTrip =
+          decodeOutboxPayload(SyncEntityType.habit, reflection.toJson())
+              as HabitWirePayload;
+      expect(roundTrip, reflection);
+    });
+
+    test('habit_kind rejects invalid values and non-string types safely', () {
+      final baseJson = <String, Object?>{
+        'id': 'habit-kind-bad',
+        'title': 'Reflect',
+        'description': null,
+        'icon_key': 'journal',
+        'color_key': 'violet',
+        'frequency_type': 'daily',
+        'target_days_per_week': 7,
+        'rest_days_per_week': 0,
+        'initial_shields': 1,
+        'shields_remaining': 1,
+        'created_at': t0.toIso8601String(),
+        'updated_at': t1.toIso8601String(),
+        'archived_at': null,
+        'deleted_at': null,
+      };
+
+      for (final invalid in <Object?>['mindfulness', '', 1, true]) {
+        expect(
+          () => decodeOutboxPayload(SyncEntityType.habit, <String, Object?>{
+            ...baseJson,
+            'habit_kind': invalid,
+          }),
+          throwsA(
+            isA<SyncException>().having(
+              (e) => e.code,
+              'code',
+              SyncErrorCode.invalidPayload,
+            ),
+          ),
+          reason: 'habit_kind=$invalid',
+        );
+      }
     });
 
     test('reads optional deleted_at on pause and shield server snapshots', () {

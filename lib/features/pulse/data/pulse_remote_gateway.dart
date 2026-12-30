@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart' as supabase;
 
 import '../../../core/crypto/identity_service.dart';
+import '../../../domain/models/local_date.dart';
 import '../../../domain/pulse/pulse_contracts.dart';
 import '../../../domain/sync/sync_contracts.dart';
 
@@ -24,6 +25,7 @@ const Set<String> _knownPulseGatewayErrorCodes = <String>{
   ...PulseErrorCode.all,
   kPulseInvalidTopicErrorCode,
   SyncErrorCode.deviceKeyNotBound,
+  SyncErrorCode.accountMerged,
   SyncErrorCode.networkUnavailable,
   SyncErrorCode.sessionExpired,
   SyncErrorCode.authRequired,
@@ -53,6 +55,15 @@ abstract interface class PulseRemoteGateway {
   Future<PulseCatalogResponse> pulseCatalog({
     required int questionsSinceVersion,
     required int topicsSinceVersion,
+  });
+
+  /// Invokes `pulse_activity_sync(p_device_public_key, p_dates)`.
+  ///
+  /// Sends [dates] as strict `YYYY-MM-DD` strings (`at most 1,000 per call`)
+  /// and returns the caller's full sorted, unique server activity date set.
+  Future<PulseActivitySyncResponse> pulseActivitySync({
+    required String devicePublicKey,
+    required List<LocalDate> dates,
   });
 
   /// Invokes Edge Function `classify-pulse-writing` with an Ed25519
@@ -198,6 +209,7 @@ String _staticMessageForCode(String code) => switch (code) {
   PulseErrorCode.submissionRejected => 'Submission was rejected.',
   kPulseInvalidTopicErrorCode => 'Topic was not found.',
   SyncErrorCode.deviceKeyNotBound => 'Device identity key is not bound.',
+  SyncErrorCode.accountMerged => 'Account has already been merged.',
   SyncErrorCode.networkUnavailable =>
     'Unable to reach the Social Pulse service.',
   SyncErrorCode.sessionExpired => 'Cloud session expired.',
@@ -256,6 +268,14 @@ final class UnavailablePulseRemoteGateway implements PulseRemoteGateway {
   Future<PulseCatalogResponse> pulseCatalog({
     required int questionsSinceVersion,
     required int topicsSinceVersion,
+  }) async {
+    throw const CloudUnavailableException();
+  }
+
+  @override
+  Future<PulseActivitySyncResponse> pulseActivitySync({
+    required String devicePublicKey,
+    required List<LocalDate> dates,
   }) async {
     throw const CloudUnavailableException();
   }
@@ -339,6 +359,34 @@ final class SupabasePulseRemoteGateway implements PulseRemoteGateway {
   }
 
   @override
+  Future<PulseActivitySyncResponse> pulseActivitySync({
+    required String devicePublicKey,
+    required List<LocalDate> dates,
+  }) async {
+    try {
+      if (dates.length > PulseActivitySyncRequest.maxDatesPerCall) {
+        throw PulseException(
+          PulseErrorCode.invalidPayload,
+          'pulse_activity_sync accepts at most '
+          '${PulseActivitySyncRequest.maxDatesPerCall} dates per call.',
+        );
+      }
+      final data = await _client.rpc<Object?>(
+        'pulse_activity_sync',
+        params: <String, Object?>{
+          'p_device_public_key': devicePublicKey,
+          'p_dates': <String>[for (final date in dates) date.toIsoString()],
+        },
+      );
+      return PulseActivitySyncResponse.fromJson(
+        _decodeJsonObject(data, 'pulse_activity_sync'),
+      );
+    } catch (error) {
+      throw mapSupabasePulseError(error);
+    }
+  }
+
+  @override
   Future<PulseClassificationResult> classifyPulseWriting({
     required SignedPayload signedEnvelope,
   }) async {
@@ -378,7 +426,19 @@ final class FakePulseRemoteGateway implements PulseRemoteGateway {
   Object? nextPushError;
   Object? nextPullError;
   Object? nextCatalogError;
+  Object? nextActivitySyncError;
   Object? nextClassifyError;
+
+  /// Simulated server-side activity date log for the default
+  /// `pulseActivitySync` behavior. The fake unions incoming dates into this set
+  /// and returns the full sorted set, modeling `pulse_activity_sync`.
+  final List<LocalDate> activityServerDates = <LocalDate>[];
+
+  FutureOr<PulseActivitySyncResponse> Function(
+    String devicePublicKey,
+    List<LocalDate> dates,
+  )?
+  onActivitySync;
 
   FutureOr<PulsePushResponse> Function(
     String devicePublicKey,
@@ -490,6 +550,40 @@ final class FakePulseRemoteGateway implements PulseRemoteGateway {
       topics: const <PulseTopic>[],
       questionsVersion: questionsSinceVersion,
       topicsVersion: topicsSinceVersion,
+    );
+  }
+
+  @override
+  Future<PulseActivitySyncResponse> pulseActivitySync({
+    required String devicePublicKey,
+    required List<LocalDate> dates,
+  }) async {
+    calls.add(
+      FakePulseCall('pulseActivitySync', <String, Object?>{
+        'p_device_public_key': devicePublicKey,
+        'p_dates': <String>[for (final date in dates) date.toIsoString()],
+      }),
+    );
+    final err = nextActivitySyncError;
+    if (err != null) {
+      nextActivitySyncError = null;
+      throw mapSupabasePulseError(err);
+    }
+    final handler = onActivitySync;
+    if (handler != null) {
+      try {
+        return await handler(devicePublicKey, dates);
+      } catch (error) {
+        throw mapSupabasePulseError(error);
+      }
+    }
+    activityServerDates.addAll(dates);
+    final unique = activityServerDates.toSet().toList()..sort();
+    activityServerDates
+      ..clear()
+      ..addAll(unique);
+    return PulseActivitySyncResponse(
+      dates: List<LocalDate>.unmodifiable(unique),
     );
   }
 

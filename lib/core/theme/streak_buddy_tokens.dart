@@ -629,4 +629,14 @@ extension StreakBuddyThemeContext on BuildContext {
   /// motion is enabled.
   Duration sbDuration(Duration normal) =>
       sbReducedMotion ? Duration.zero : normal;
+
+  /// WCAG AA-safe foreground for body-size link and outlined-label text.
+  ///
+  /// Light uses `brandOnPrimaryContainer` (`#8C2D04`, 7.86–8.43:1) instead of
+  /// `brandPrimary` (`#E85426`, 3.42–3.67:1 on Light surfaces). Dark keeps
+  /// `brandPrimary` (`#FF6B3D`, 5.63:1 on card surfaces). `brandPrimary`
+  /// remains reserved for fills, progress, and non-text accents.
+  Color get sbLinkColor => Theme.of(this).brightness == Brightness.dark
+      ? sbColors.brandPrimary
+      : sbColors.brandOnPrimaryContainer;
 }

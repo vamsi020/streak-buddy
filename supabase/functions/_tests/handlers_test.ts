@@ -895,7 +895,7 @@ Deno.test("createSupabaseServiceClient.deleteUserPulseRows deletes all pulse tab
     globalThis.fetch = originalFetch;
   }
 
-  assertEq(requests.length, 4, "delete count");
+  assertEq(requests.length, 5, "delete count");
   assertEq(
     requests[0].method === "DELETE" &&
       requests[0].url ===
@@ -923,5 +923,12 @@ Deno.test("createSupabaseServiceClient.deleteUserPulseRows deletes all pulse tab
         `https://example.supabase.co/rest/v1/pulse_rate_limits?user_id=eq.${userId}`,
     true,
     "pulse_rate_limits delete",
+  );
+  assertEq(
+    requests[4].method === "DELETE" &&
+      requests[4].url ===
+        `https://example.supabase.co/rest/v1/pulse_activity_days?user_id=eq.${userId}`,
+    true,
+    "pulse_activity_days delete (server date log only)",
   );
 });

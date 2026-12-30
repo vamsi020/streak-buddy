@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../domain/models/habit_models.dart';
 import '../../../domain/models/local_date.dart';
 import '../../../domain/sync/sync_contracts.dart';
 import 'outbox_store.dart';
@@ -533,6 +534,9 @@ class PullStore {
             description: Value(c.description),
             iconKey: Value(c.iconKey),
             colorKey: Value(c.colorKey),
+            // `mergeHabit` preserves an existing row's kind; for a new row
+            // `c.habitKind` is the incoming (or default standard) kind.
+            habitKind: Value(c.habitKind.wireValue),
             frequencyType: Value(c.frequencyType),
             targetDaysPerWeek: Value(c.targetDaysPerWeek),
             restDaysPerWeek: Value(c.restDaysPerWeek),
@@ -837,6 +841,7 @@ class PullStore {
     description: row.description,
     iconKey: row.iconKey,
     colorKey: row.colorKey,
+    habitKind: HabitKind.parseOrDefault(row.habitKind),
     frequencyType: row.frequencyType,
     targetDaysPerWeek: row.targetDaysPerWeek,
     restDaysPerWeek: row.restDaysPerWeek,

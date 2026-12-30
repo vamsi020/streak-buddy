@@ -1,6 +1,7 @@
 #!/usr/bin/env -S deno run --allow-net --allow-env --allow-run --allow-read
 /**
- * Real local-stack end-to-end integration test for Slice 2 and Spec 004.
+ * Real local-stack end-to-end integration test for Slice 2, Spec 004 and
+ * Spec 006.
  *
  * Exercises Slice 2:
  *   1. Email OTP sign-up + Mailpit 6-digit code extraction + GoTrue verify
@@ -27,6 +28,17 @@
  *      authenticated snapshot/method reads, sub-threshold country omission,
  *      weights echo, rounded dimensions/confidence bands, idempotent rerun,
  *      anon/write/EXECUTE access denials
+ *
+ * Exercises Spec 006 (isolated synthetic anonymous users cleaned up in
+ * `finally`):
+ *  11. Habit `habit_kind` through `sync_push`/`sync_pull` (insert reflection,
+ *      omitted/standard updates preserve reflection, invalid insert rejected)
+ *  12. `pulse_activity_sync` empty/union/idempotent/sorted contract, UTC+1
+ *      accepted vs UTC+2 rejected, >1,000 dates rejected, auth/device-binding
+ *      denials, owner-only RLS SELECT and direct INSERT/DELETE denial,
+ *      `claim_account_merge` date union + source cleanup + unchanged
+ *      `merged_counts` keys, new-device restore of dates and habit kind, and
+ *      `delete-cloud-account` server date removal leaving other users intact.
  *
  * Secrets are read from `supabase status -o json` and never printed.
  *
@@ -284,8 +296,13 @@ async function rpc(
   });
 }
 
-function habitPayload(id: string, updatedAt: string, title = "E2E Habit") {
-  return {
+function habitPayload(
+  id: string,
+  updatedAt: string,
+  title = "E2E Habit",
+  options: { habitKind?: unknown; createdAt?: string } = {},
+) {
+  const payload: Record<string, unknown> = {
     id,
     title,
     description: "E2E integration habit",
@@ -296,11 +313,15 @@ function habitPayload(id: string, updatedAt: string, title = "E2E Habit") {
     rest_days_per_week: 0,
     initial_shields: 1,
     shields_remaining: 1,
-    created_at: "2026-12-01T08:00:00.000Z",
+    created_at: options.createdAt ?? "2026-12-01T08:00:00.000Z",
     updated_at: updatedAt,
     archived_at: null,
     deleted_at: null,
   };
+  if (options.habitKind !== undefined) {
+    payload.habit_kind = options.habitKind;
+  }
+  return payload;
 }
 
 function checkInPayload(args: {
@@ -1355,10 +1376,677 @@ async function runPulseSpec004Checks(
   );
 }
 
+async function queryUtcCalendarDates(): Promise<{
+  today: string;
+  plus1: string;
+  plus2: string;
+}> {
+  const out = await runPsql(
+    `SELECT to_char((now() AT TIME ZONE 'utc')::date, 'YYYY-MM-DD') || '|' || to_char((now() AT TIME ZONE 'utc')::date + 1, 'YYYY-MM-DD') || '|' || to_char((now() AT TIME ZONE 'utc')::date + 2, 'YYYY-MM-DD');`,
+  );
+  const [today, plus1, plus2] = out.split("|");
+  if (!today || !plus1 || !plus2) {
+    throw new Error("Unable to read UTC calendar dates from local Postgres.");
+  }
+  return { today, plus1, plus2 };
+}
+
+function addDaysToIsoDate(isoDate: string, days: number): string {
+  const d = new Date(`${isoDate}T00:00:00.000Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+async function runReflectionSpec006Checks(
+  stampText: string,
+  trackedUserIds: string[],
+): Promise<void> {
+  const createBoundUser = async (label: string) => {
+    const user = await anonymousSignUp();
+    trackedUserIds.push(user.userId);
+    const device = await createDeviceIdentity();
+    const bind = await bindDevice(user.token, user.userId, device);
+    assert(
+      bind.status === 200 && bind.data?.device?.is_primary === true,
+      `Spec 006 ${label} synthetic user bound primary device (HTTP ${bind.status})`,
+    );
+    return { ...user, device };
+  };
+
+  const serverActivityDates = async (userId: string, label: string) => {
+    const res = await requestJson(
+      `${API}/rest/v1/pulse_activity_days?select=activity_date&user_id=eq.${userId}&order=activity_date.asc`,
+      { headers: serviceHeaders() },
+    );
+    assert(
+      res.status === 200 && Array.isArray(res.data),
+      `service-role pulse_activity_days SELECT succeeds for ${label} (HTTP ${res.status})`,
+    );
+    return res.data.map((row: any) => row.activity_date as string);
+  };
+
+  const assertRpcRejected = (
+    res: { status: number; text: string },
+    expected: string,
+    label: string,
+  ) => {
+    assert(
+      res.status >= 400 && res.text.includes(expected),
+      `${label} rejected with ${expected} (HTTP ${res.status}: ${
+        res.text.slice(0, 200)
+      })`,
+    );
+  };
+
+  const source = await createBoundUser("source");
+  const target = await createBoundUser("target");
+  const other = await createBoundUser("other");
+  const sourceKey = source.device.derived.public_key_b64;
+  const targetKey = target.device.derived.public_key_b64;
+  const otherKey = other.device.derived.public_key_b64;
+
+  // -------------------------------------------------------------------------
+  // 11. Habit habit_kind through sync_push / sync_pull
+  // -------------------------------------------------------------------------
+  const reflectHabitId = `e2e-${stampText}-s006-reflect`;
+  const reflectCreatedAt = "2026-12-01T08:00:00.000Z";
+  const pushReflect = await rpc("sync_push", source.token, {
+    p_device_public_key: sourceKey,
+    p_events: [
+      syncEvent(
+        "habit",
+        reflectHabitId,
+        "upsert",
+        habitPayload(
+          reflectHabitId,
+          "2026-12-19T08:00:00.000Z",
+          "E2E Reflection Habit",
+          { habitKind: "reflection", createdAt: reflectCreatedAt },
+        ),
+        "2026-12-19T08:00:00.000Z",
+      ),
+    ],
+  });
+  assert(
+    pushReflect.status === 200 &&
+      pushReflect.data?.results?.[0]?.status === "applied" &&
+      pushReflect.data?.results?.[0]?.canonical?.habit_kind === "reflection",
+    "sync_push insert with habit_kind=reflection returns canonical habit_kind=reflection",
+  );
+
+  const pushOmittedKind = await rpc("sync_push", source.token, {
+    p_device_public_key: sourceKey,
+    p_events: [
+      syncEvent(
+        "habit",
+        reflectHabitId,
+        "upsert",
+        habitPayload(
+          reflectHabitId,
+          "2026-12-20T08:00:00.000Z",
+          "E2E Reflection Habit Omitted Kind",
+          { createdAt: reflectCreatedAt },
+        ),
+        "2026-12-20T08:00:00.000Z",
+      ),
+    ],
+  });
+  assert(
+    pushOmittedKind.status === 200 &&
+      pushOmittedKind.data?.results?.[0]?.status === "applied" &&
+      pushOmittedKind.data?.results?.[0]?.canonical?.habit_kind ===
+        "reflection" &&
+      pushOmittedKind.data?.results?.[0]?.canonical?.title ===
+        "E2E Reflection Habit Omitted Kind",
+    "sync_push update omitting habit_kind keeps reflection in canonical response",
+  );
+
+  const pushExplicitStandard = await rpc("sync_push", source.token, {
+    p_device_public_key: sourceKey,
+    p_events: [
+      syncEvent(
+        "habit",
+        reflectHabitId,
+        "upsert",
+        habitPayload(
+          reflectHabitId,
+          "2026-12-21T08:00:00.000Z",
+          "E2E Reflection Habit Explicit Standard",
+          { habitKind: "standard", createdAt: reflectCreatedAt },
+        ),
+        "2026-12-21T08:00:00.000Z",
+      ),
+    ],
+  });
+  assert(
+    pushExplicitStandard.status === 200 &&
+      pushExplicitStandard.data?.results?.[0]?.status === "applied" &&
+      pushExplicitStandard.data?.results?.[0]?.canonical?.habit_kind ===
+        "reflection" &&
+      pushExplicitStandard.data?.results?.[0]?.canonical?.title ===
+        "E2E Reflection Habit Explicit Standard",
+    "sync_push update sending habit_kind=standard keeps reflection immutable",
+  );
+
+  const invalidHabitId = `e2e-${stampText}-s006-invalid-kind`;
+  const pushInvalidKind = await rpc("sync_push", source.token, {
+    p_device_public_key: sourceKey,
+    p_events: [
+      syncEvent(
+        "habit",
+        invalidHabitId,
+        "upsert",
+        habitPayload(
+          invalidHabitId,
+          "2026-12-19T08:00:00.000Z",
+          "E2E Invalid Kind Habit",
+          { habitKind: "mindfulness", createdAt: reflectCreatedAt },
+        ),
+        "2026-12-19T08:00:00.000Z",
+      ),
+    ],
+  });
+  assert(
+    pushInvalidKind.status === 200 &&
+      pushInvalidKind.data?.results?.[0]?.status === "rejected" &&
+      pushInvalidKind.data?.results?.[0]?.error_code === "invalid_payload",
+    "sync_push invalid habit_kind insert is rejected with invalid_payload",
+  );
+
+  const pullSource = await rpc("sync_pull", source.token, {
+    p_device_public_key: sourceKey,
+    p_since_rev: 0,
+    p_limit: 100,
+  });
+  const pulledSourceHabits = (pullSource.data?.rows ?? []).filter(
+    (r: any) => r.entity_type === "habit",
+  );
+  assert(
+    pullSource.status === 200 &&
+      pulledSourceHabits.length === 1 &&
+      pulledSourceHabits[0].payload?.id === reflectHabitId &&
+      pulledSourceHabits[0].payload?.habit_kind === "reflection" &&
+      pulledSourceHabits[0].payload?.title ===
+        "E2E Reflection Habit Explicit Standard",
+    "sync_pull returns reflection habit_kind and omits rejected invalid-kind row",
+  );
+
+  // -------------------------------------------------------------------------
+  // 12. pulse_activity_sync RPC contract
+  // -------------------------------------------------------------------------
+  const emptyActivity = await rpc("pulse_activity_sync", source.token, {
+    p_device_public_key: sourceKey,
+    p_dates: [],
+  });
+  assert(
+    emptyActivity.status === 200 &&
+      canonicalJson(emptyActivity.data) === canonicalJson({ dates: [] }),
+    "pulse_activity_sync empty array on fresh user returns exactly {dates:[]}",
+  );
+
+  const sourceDatesBeforeClaim = [
+    "2026-12-20",
+    "2026-12-22",
+    "2026-12-25",
+  ];
+  const firstUnion = await rpc("pulse_activity_sync", source.token, {
+    p_device_public_key: sourceKey,
+    p_dates: ["2026-12-20", "2026-12-22", "2026-12-20"],
+  });
+  assert(
+    firstUnion.status === 200 &&
+      canonicalJson(firstUnion.data) ===
+        canonicalJson({ dates: ["2026-12-20", "2026-12-22"] }),
+    "pulse_activity_sync inserts caller union and returns sorted unique dates",
+  );
+
+  const replayUnion = await rpc("pulse_activity_sync", source.token, {
+    p_device_public_key: sourceKey,
+    p_dates: ["2026-12-20", "2026-12-22", "2026-12-20"],
+  });
+  assert(
+    replayUnion.status === 200 &&
+      canonicalJson(replayUnion.data) === canonicalJson(firstUnion.data) &&
+      Object.keys(replayUnion.data ?? {}).sort().join(",") === "dates",
+    "pulse_activity_sync replay is idempotent and returns only dates",
+  );
+
+  const unionAdd = await rpc("pulse_activity_sync", source.token, {
+    p_device_public_key: sourceKey,
+    p_dates: ["2026-12-22", "2026-12-25"],
+  });
+  assert(
+    unionAdd.status === 200 &&
+      canonicalJson(unionAdd.data) ===
+        canonicalJson({ dates: sourceDatesBeforeClaim }),
+    "pulse_activity_sync returns all caller dates sorted after union insert",
+  );
+
+  // Owner direct SELECT sees only own rows; other authenticated user sees none.
+  const ownerDirect = await requestJson(
+    `${API}/rest/v1/pulse_activity_days?select=activity_date&order=activity_date.asc`,
+    { headers: userHeaders(source.token) },
+  );
+  assert(
+    ownerDirect.status === 200 &&
+      Array.isArray(ownerDirect.data) &&
+      canonicalJson(ownerDirect.data.map((r: any) => r.activity_date)) ===
+        canonicalJson(sourceDatesBeforeClaim),
+    "pulse_activity_days owner direct SELECT sees own date rows",
+  );
+
+  const otherDirectBeforeOwn = await requestJson(
+    `${API}/rest/v1/pulse_activity_days?select=activity_date`,
+    { headers: userHeaders(other.token) },
+  );
+  assert(
+    otherDirectBeforeOwn.status === 200 &&
+      Array.isArray(otherDirectBeforeOwn.data) &&
+      otherDirectBeforeOwn.data.length === 0,
+    "other authenticated user direct SELECT sees no pulse_activity_days rows",
+  );
+
+  const anonDirect = await requestJson(
+    `${API}/rest/v1/pulse_activity_days?select=activity_date`,
+    { headers: anonHeaders() },
+  );
+  assert(
+    anonDirect.status === 401 || anonDirect.status === 403,
+    `anon direct SELECT on pulse_activity_days is denied (HTTP ${anonDirect.status})`,
+  );
+
+  const directInsert = await requestJson(`${API}/rest/v1/pulse_activity_days`, {
+    method: "POST",
+    headers: userHeaders(source.token),
+    body: {
+      user_id: source.userId,
+      activity_date: "2026-12-26",
+    },
+  });
+  assert(
+    directInsert.status === 401 || directInsert.status === 403,
+    `direct INSERT on pulse_activity_days is denied (HTTP ${directInsert.status})`,
+  );
+
+  const directDelete = await requestJson(
+    `${API}/rest/v1/pulse_activity_days?activity_date=eq.2026-12-20`,
+    {
+      method: "DELETE",
+      headers: userHeaders(source.token),
+    },
+  );
+  assert(
+    directDelete.status === 401 || directDelete.status === 403,
+    `direct DELETE on pulse_activity_days is denied (HTTP ${directDelete.status})`,
+  );
+
+  const ownerAfterDeniedWrites = await requestJson(
+    `${API}/rest/v1/pulse_activity_days?select=activity_date&order=activity_date.asc`,
+    { headers: userHeaders(source.token) },
+  );
+  assert(
+    ownerAfterDeniedWrites.status === 200 &&
+      canonicalJson(
+          (ownerAfterDeniedWrites.data ?? []).map((r: any) => r.activity_date),
+        ) === canonicalJson(sourceDatesBeforeClaim),
+    "denied direct writes leave pulse_activity_days unchanged",
+  );
+
+  // Auth / device-binding and payload edge cases on the bound `other` user.
+  const utcDates = await queryUtcCalendarDates();
+  const utcPlus1 = await rpc("pulse_activity_sync", other.token, {
+    p_device_public_key: otherKey,
+    p_dates: [utcDates.plus1],
+  });
+  assert(
+    utcPlus1.status === 200 &&
+      canonicalJson(utcPlus1.data) ===
+        canonicalJson({ dates: [utcDates.plus1] }),
+    `pulse_activity_sync accepts UTC+1 date ${utcDates.plus1}`,
+  );
+
+  const utcPlus2 = await rpc("pulse_activity_sync", other.token, {
+    p_device_public_key: otherKey,
+    p_dates: ["2026-11-03", utcDates.plus2],
+  });
+  assertRpcRejected(
+    utcPlus2,
+    "invalid_payload",
+    `pulse_activity_sync UTC+2 date ${utcDates.plus2}`,
+  );
+  const otherAfterUtcPlus2 = await requestJson(
+    `${API}/rest/v1/pulse_activity_days?select=activity_date&order=activity_date.asc`,
+    { headers: userHeaders(other.token) },
+  );
+  assert(
+    otherAfterUtcPlus2.status === 200 &&
+      canonicalJson(
+          (otherAfterUtcPlus2.data ?? []).map((r: any) => r.activity_date),
+        ) === canonicalJson([utcDates.plus1]),
+    "rejected UTC+2 payload inserts no sibling dates",
+  );
+
+  const overLimitDates = Array.from({ length: 1001 }, (_, index) =>
+    addDaysToIsoDate("2020-01-01", index)
+  );
+  const overLimit = await rpc("pulse_activity_sync", other.token, {
+    p_device_public_key: otherKey,
+    p_dates: overLimitDates,
+  });
+  assertRpcRejected(
+    overLimit,
+    "invalid_payload",
+    "pulse_activity_sync 1001-date payload",
+  );
+  const otherAfterOverLimit = await requestJson(
+    `${API}/rest/v1/pulse_activity_days?select=activity_date&order=activity_date.asc`,
+    { headers: userHeaders(other.token) },
+  );
+  assert(
+    otherAfterOverLimit.status === 200 &&
+      canonicalJson(
+          (otherAfterOverLimit.data ?? []).map((r: any) => r.activity_date),
+        ) === canonicalJson([utcDates.plus1]),
+    "rejected >1,000-date payload inserts nothing",
+  );
+
+  const anonRpc = await requestJson(`${API}/rest/v1/rpc/pulse_activity_sync`, {
+    method: "POST",
+    headers: anonHeaders(),
+    body: { p_device_public_key: sourceKey, p_dates: [] },
+  });
+  assert(
+    anonRpc.status === 401 || anonRpc.status === 403,
+    `unauthenticated/anon pulse_activity_sync call is denied (HTTP ${anonRpc.status})`,
+  );
+
+  const anonJwtRpc = await requestJson(
+    `${API}/rest/v1/rpc/pulse_activity_sync`,
+    {
+      method: "POST",
+      headers: anonAuthHeaders(),
+      body: { p_device_public_key: sourceKey, p_dates: [] },
+    },
+  );
+  assert(
+    anonJwtRpc.status === 401 || anonJwtRpc.status === 403,
+    `anon JWT pulse_activity_sync call is denied (HTTP ${anonJwtRpc.status})`,
+  );
+
+  const wrongDevice = await rpc("pulse_activity_sync", source.token, {
+    p_device_public_key: otherKey,
+    p_dates: [],
+  });
+  assertRpcRejected(
+    wrongDevice,
+    "device_key_not_bound",
+    "pulse_activity_sync with another user's device key",
+  );
+
+  const crossUserDevice = await rpc("pulse_activity_sync", other.token, {
+    p_device_public_key: sourceKey,
+    p_dates: [],
+  });
+  assertRpcRejected(
+    crossUserDevice,
+    "device_key_not_bound",
+    "pulse_activity_sync with another user's token/device pair",
+  );
+
+  // -------------------------------------------------------------------------
+  // 13. Claim merge date union + habit_kind preservation
+  // -------------------------------------------------------------------------
+  const targetDatesBeforeClaim = ["2026-12-22", "2026-12-24"];
+  const targetActivity = await rpc("pulse_activity_sync", target.token, {
+    p_device_public_key: targetKey,
+    p_dates: targetDatesBeforeClaim,
+  });
+  assert(
+    targetActivity.status === 200 &&
+      canonicalJson(targetActivity.data) ===
+        canonicalJson({ dates: targetDatesBeforeClaim }),
+    "target pulse_activity_sync stores target-only and overlapping dates",
+  );
+
+  const targetHabitId = `e2e-${stampText}-s006-target-habit`;
+  const targetHabitPush = await rpc("sync_push", target.token, {
+    p_device_public_key: targetKey,
+    p_events: [
+      syncEvent(
+        "habit",
+        targetHabitId,
+        "upsert",
+        habitPayload(
+          targetHabitId,
+          "2026-12-18T08:00:00.000Z",
+          "E2E Target Standard Habit",
+          { habitKind: "standard", createdAt: reflectCreatedAt },
+        ),
+        "2026-12-18T08:00:00.000Z",
+      ),
+    ],
+  });
+  assert(
+    targetHabitPush.status === 200 &&
+      targetHabitPush.data?.results?.[0]?.status === "applied" &&
+      targetHabitPush.data?.results?.[0]?.canonical?.habit_kind === "standard",
+    "target sync_push inserts standard habit before claim",
+  );
+
+  const spec006ClaimKey = crypto.randomUUID();
+  const spec006ClaimPayload = {
+    idempotency_key: spec006ClaimKey,
+    issued_at: new Date().toISOString(),
+    nonce: crypto.randomUUID(),
+    public_key_b64: sourceKey,
+    purpose: "claim_account",
+    source_user_id: source.userId,
+    target_user_id: target.userId,
+  };
+  const spec006Claim = await requestJson(
+    `${API}/functions/v1/claim-account`,
+    {
+      method: "POST",
+      headers: userHeaders(target.token),
+      body: {
+        idempotency_key: spec006ClaimKey,
+        source_user_id: source.userId,
+        source_token: source.token,
+        signed: await signedEnvelope(spec006ClaimPayload, source.device),
+      },
+    },
+  );
+  assert(
+    spec006Claim.status === 200 && spec006Claim.data?.status === "claimed",
+    `Spec 006 claim-account returned 200 claimed (HTTP ${spec006Claim.status}: ${spec006Claim.text})`,
+  );
+  assert(
+    canonicalJson(
+        Object.keys(spec006Claim.data?.merged_counts ?? {}).sort(),
+      ) === canonicalJson([
+        "badge_unlocks",
+        "check_ins",
+        "habit_pause_periods",
+        "habits",
+        "shield_usages",
+      ]) &&
+      spec006Claim.data?.merged_counts?.habits === 1,
+    "claim_account_merge keeps existing merged_counts keys and counts source habit",
+  );
+
+  const mergedDates = [
+    "2026-12-20",
+    "2026-12-22",
+    "2026-12-24",
+    "2026-12-25",
+  ];
+  assert(
+    canonicalJson(await serverActivityDates(source.userId, "merged source")) ===
+      canonicalJson([]),
+    "claim_account_merge deletes source pulse_activity_days rows",
+  );
+  assert(
+    canonicalJson(await serverActivityDates(target.userId, "claim target")) ===
+      canonicalJson(mergedDates),
+    "claim_account_merge unions source-only, target-only, and overlapping dates",
+  );
+  assert(
+    canonicalJson(await serverActivityDates(other.userId, "other user")) ===
+      canonicalJson([utcDates.plus1]),
+    "claim_account_merge leaves other users' pulse_activity_days untouched",
+  );
+
+  const mergedSourceActivity = await rpc(
+    "pulse_activity_sync",
+    source.token,
+    {
+      p_device_public_key: sourceKey,
+      p_dates: [],
+    },
+  );
+  assertRpcRejected(
+    mergedSourceActivity,
+    "account_merged",
+    "merged source pulse_activity_sync",
+  );
+
+  const targetPullAfterClaim = await rpc("sync_pull", target.token, {
+    p_device_public_key: targetKey,
+    p_since_rev: 0,
+    p_limit: 100,
+  });
+  const mergedHabits = (targetPullAfterClaim.data?.rows ?? [])
+    .filter((r: any) => r.entity_type === "habit")
+    .map((r: any) => r.payload);
+  const mergedSourceHabit = mergedHabits.find((h: any) =>
+    h.id === reflectHabitId
+  );
+  const mergedTargetHabit = mergedHabits.find((h: any) =>
+    h.id === targetHabitId
+  );
+  assert(
+    targetPullAfterClaim.status === 200 &&
+      mergedSourceHabit?.habit_kind === "reflection" &&
+      mergedTargetHabit?.habit_kind === "standard",
+    "claim merge preserves source reflection kind and target standard kind",
+  );
+
+  // -------------------------------------------------------------------------
+  // 14. New-device restore of dates and habit_kind
+  // -------------------------------------------------------------------------
+  const restoreDevice = await createDeviceIdentity();
+  const restoreBind = await bindDevice(
+    target.token,
+    target.userId,
+    restoreDevice,
+  );
+  assert(
+    restoreBind.status === 200 &&
+      restoreBind.data?.device?.is_primary === false,
+    "Spec 006 restore device binds as secondary to the claimed target",
+  );
+
+  const restoredActivity = await rpc("pulse_activity_sync", target.token, {
+    p_device_public_key: restoreDevice.derived.public_key_b64,
+    p_dates: [],
+  });
+  assert(
+    restoredActivity.status === 200 &&
+      canonicalJson(restoredActivity.data) ===
+        canonicalJson({ dates: mergedDates }),
+    "new device pulse_activity_sync with empty dates restores the full sorted union",
+  );
+
+  const restoredPull = await rpc("sync_pull", target.token, {
+    p_device_public_key: restoreDevice.derived.public_key_b64,
+    p_since_rev: 0,
+    p_limit: 100,
+  });
+  const restoredHabits = (restoredPull.data?.rows ?? [])
+    .filter((r: any) => r.entity_type === "habit")
+    .map((r: any) => r.payload);
+  assert(
+    restoredPull.status === 200 &&
+      restoredHabits.find((h: any) => h.id === reflectHabitId)
+          ?.habit_kind === "reflection" &&
+      restoredHabits.find((h: any) => h.id === targetHabitId)
+          ?.habit_kind === "standard",
+    "new device sync_pull restores habit_kind for reflection and standard habits",
+  );
+
+  // -------------------------------------------------------------------------
+  // 15. delete-cloud-account removes server activity dates only for caller
+  // -------------------------------------------------------------------------
+  const deleteAccountUser = await createBoundUser("delete-account");
+  const deleteAccountDate = "2026-12-05";
+  const deleteAccountDates = await rpc(
+    "pulse_activity_sync",
+    deleteAccountUser.token,
+    {
+      p_device_public_key: deleteAccountUser.device.derived.public_key_b64,
+      p_dates: [deleteAccountDate],
+    },
+  );
+  assert(
+    deleteAccountDates.status === 200 &&
+      canonicalJson(deleteAccountDates.data) ===
+        canonicalJson({ dates: [deleteAccountDate] }),
+    "delete-account synthetic user has server activity date before deletion",
+  );
+
+  const deleteAccountRes = await requestJson(
+    `${API}/functions/v1/delete-cloud-account`,
+    {
+      method: "POST",
+      headers: userHeaders(deleteAccountUser.token),
+      body: { scope: "account", confirm: true },
+    },
+  );
+  assert(
+    deleteAccountRes.status === 200 && deleteAccountRes.data?.deleted === true,
+    `delete-cloud-account account scope removes server activity dates (HTTP ${deleteAccountRes.status})`,
+  );
+  assert(
+    canonicalJson(
+        await serverActivityDates(
+          deleteAccountUser.userId,
+          "account-scoped delete",
+        ),
+      ) === canonicalJson([]),
+    "account-scoped delete-cloud-account leaves no pulse_activity_days rows",
+  );
+
+  const deleteCloudCopyRes = await requestJson(
+    `${API}/functions/v1/delete-cloud-account`,
+    {
+      method: "POST",
+      headers: userHeaders(target.token),
+      body: { scope: "cloud_copy", confirm: true },
+    },
+  );
+  assert(
+    deleteCloudCopyRes.status === 200 &&
+      deleteCloudCopyRes.data?.deleted === true,
+    `delete-cloud-account cloud_copy removes server activity dates (HTTP ${deleteCloudCopyRes.status})`,
+  );
+  assert(
+    canonicalJson(
+        await serverActivityDates(target.userId, "cloud_copy target"),
+      ) === canonicalJson([]),
+    "cloud_copy delete-cloud-account leaves no pulse_activity_days rows for target",
+  );
+  assert(
+    canonicalJson(await serverActivityDates(other.userId, "bystander user")) ===
+      canonicalJson([utcDates.plus1]),
+    "delete-cloud-account leaves other users' pulse_activity_days intact",
+  );
+}
+
 const stamp = Date.now();
 const targetEmail = `e2e-target-${stamp}@streak.local`;
 let targetUserId: string | undefined;
 let sourceUserId: string | undefined;
+const spec006UserIds: string[] = [];
 
 try {
   // 1. Target account via local 6-digit email OTP (reads Mailpit).
@@ -1707,6 +2395,10 @@ try {
     await cleanupPulseSpec004Data(pulseWeeks.priorWeekKey);
   }
 
+  // 7c. Spec 006 reflection habit/activity-date sync, claim, new-device
+  // restore, and cloud-deletion checks on isolated synthetic users.
+  await runReflectionSpec006Checks(String(stamp), spec006UserIds);
+
   // 8. delete-cloud-account confirmation/scope checks + account deletion.
   const missingConfirm = await requestJson(
     `${API}/functions/v1/delete-cloud-account`,
@@ -1760,7 +2452,7 @@ try {
 
   // Seeded demo user untouched by target deletion.
   const demoCheck = await requestJson(
-    `${API}/rest/v1/profiles?select=user_id,display_handle&user_id=eq.b3b3d15e-c52c-4eec-8e76-f96d322393b8`,
+    `${API}/rest/v1/profiles?select=user_id,display_handle&display_handle=eq.Swift-Falcon-4A9F`,
     { headers: serviceHeaders() },
   );
   assert(
@@ -1776,4 +2468,7 @@ try {
 } finally {
   await cleanupAuthUser(targetUserId);
   await cleanupAuthUser(sourceUserId);
+  for (const userId of spec006UserIds) {
+    await cleanupAuthUser(userId);
+  }
 }

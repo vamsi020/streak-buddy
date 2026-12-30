@@ -104,6 +104,7 @@ HabitWirePayload _habitToUtc(HabitWirePayload h) => HabitWirePayload(
   updatedAt: h.updatedAt.toUtc(),
   archivedAt: h.archivedAt?.toUtc(),
   deletedAt: h.deletedAt?.toUtc(),
+  habitKind: h.habitKind,
 );
 
 HabitPausePeriodWirePayload _pauseToUtc(HabitPausePeriodWirePayload p) =>
@@ -164,6 +165,12 @@ abstract final class SyncMergeRules {
   ///
   /// - Field values come from the row with newer `updated_at` (tie keeps
   ///   [local] / existing row).
+  /// - `habit_kind` is immutable after creation (Spec 006): on a brand-new row
+  ///   (`local == null`) the incoming kind becomes canonical (an absent wire
+  ///   field decodes to [HabitKind.standard]); when [local] exists its kind is
+  ///   preserved on every branch (LWW winner, tie, archive/restore, tombstone),
+  ///   even if the newer payload omits `habit_kind` or explicitly sends
+  ///   `standard`, so older clients cannot reset a reflection habit.
   /// - `archived_at` follows the winning `updated_at` row.
   /// - `deleted_at` is monotonic: if either side is deleted, the earliest
   ///   non-null `deleted_at` wins and deleted state never clears.
@@ -192,6 +199,7 @@ abstract final class SyncMergeRules {
             updatedAt: incomingUtc.updatedAt,
             archivedAt: incomingUtc.archivedAt,
             deletedAt: incomingUtc.deletedAt ?? eventCreatedAt.toUtc(),
+            habitKind: incomingUtc.habitKind,
           )
         : incomingUtc;
 
@@ -234,6 +242,10 @@ abstract final class SyncMergeRules {
       updatedAt: winner.updatedAt,
       archivedAt: winner.archivedAt,
       deletedAt: mergedDeletedAt,
+      // Immutable after creation: the existing row's kind always wins, never
+      // the incoming/winner payload's kind (SQL parity: `sync_push` only sets
+      // `habit_kind` on INSERT and omits it from every UPDATE).
+      habitKind: localUtc.habitKind,
     );
 
     return MergeResult<HabitWirePayload>(

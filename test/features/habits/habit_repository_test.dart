@@ -261,6 +261,113 @@ void main() {
       expect(payload['rest_days_per_week'], 2);
     });
 
+    test('createHabit persists habitKind and emits habit_kind in outbox payload', () async {
+      final standard = await repository.createHabit(
+        const CreateHabitInput(
+          title: 'Morning Run',
+          iconKey: 'run',
+          colorKey: 'ember',
+          frequencyType: FrequencyType.daily,
+          targetDaysPerWeek: 7,
+        ),
+      );
+      expect(standard.habitKind, HabitKind.standard);
+
+      final reflection = await repository.createHabit(
+        const CreateHabitInput(
+          title: 'Daily Reflection',
+          iconKey: 'journal',
+          colorKey: 'violet',
+          habitKind: HabitKind.reflection,
+          frequencyType: FrequencyType.daily,
+          targetDaysPerWeek: 7,
+        ),
+      );
+      expect(reflection.habitKind, HabitKind.reflection);
+      expect(reflection.toHabitConfig().habitKind, HabitKind.reflection);
+
+      final rows = await db.select(db.habits).get();
+      expect(rows.map((row) => row.habitKind).toList(), [
+        'standard',
+        'reflection',
+      ]);
+
+      final outboxRows = await db.select(db.syncOutbox).get();
+      expect(outboxRows, hasLength(2));
+      final standardPayload =
+          jsonDecode(outboxRows.first.payloadJson) as Map<String, Object?>;
+      expect(standardPayload['habit_kind'], 'standard');
+      final reflectionPayload =
+          jsonDecode(outboxRows.last.payloadJson) as Map<String, Object?>;
+      expect(reflectionPayload['habit_kind'], 'reflection');
+    });
+
+    test(
+      'update, archive, restore, and soft-delete preserve habitKind in row and outbox',
+      () async {
+        final created = await repository.createHabit(
+          const CreateHabitInput(
+            title: 'Reflect',
+            iconKey: 'journal',
+            colorKey: 'violet',
+            habitKind: HabitKind.reflection,
+            frequencyType: FrequencyType.daily,
+            targetDaysPerWeek: 7,
+          ),
+        );
+
+        clock.setNowUtc(DateTime.utc(2026, 3, 10, 9, 0, 0));
+        final updated = await repository.updateHabit(
+          created.id,
+          const UpdateHabitInput(
+            title: 'Reflect Longer',
+            iconKey: 'journal',
+            colorKey: 'violet',
+            frequencyType: FrequencyType.daily,
+            targetDaysPerWeek: 7,
+          ),
+        );
+        expect(updated.habitKind, HabitKind.reflection);
+
+        clock.setToday(
+          LocalDate(2026, 3, 11),
+          nowUtc: DateTime.utc(2026, 3, 11, 9, 0, 0),
+        );
+        await repository.archiveHabit(created.id);
+        final archived = await repository.getHabitById(created.id);
+        expect(archived?.habitKind, HabitKind.reflection);
+        expect(archived?.isArchived, isTrue);
+
+        clock.setToday(
+          LocalDate(2026, 3, 12),
+          nowUtc: DateTime.utc(2026, 3, 12, 9, 0, 0),
+        );
+        await repository.unarchiveHabit(created.id);
+        final restored = await repository.getHabitById(created.id);
+        expect(restored?.habitKind, HabitKind.reflection);
+        expect(restored?.isArchived, isFalse);
+
+        clock.setNowUtc(DateTime.utc(2026, 3, 12, 10, 0, 0));
+        await repository.softDeleteHabit(created.id);
+        final raw = (await db.select(db.habits).get()).single;
+        expect(raw.habitKind, 'reflection');
+
+        final habitEvents = (await db.select(db.syncOutbox).get())
+            .where((row) => row.entityType == 'habit')
+            .toList();
+        expect(habitEvents, hasLength(5));
+        for (final event in habitEvents) {
+          final payload =
+              jsonDecode(event.payloadJson) as Map<String, Object?>;
+          expect(
+            payload['habit_kind'],
+            'reflection',
+            reason: 'habit event operation=${event.operation}',
+          );
+        }
+      },
+    );
+
     test('updateHabit throws HabitStateException for missing or soft-deleted habits', () async {
       await expectLater(
         () => repository.updateHabit(

@@ -207,6 +207,10 @@ class SbCheckInButton extends StatelessWidget {
   final bool isBusy;
   final bool isAtRisk;
   final bool isProtected;
+
+  /// When `true`, renders the reflection habit treatment: an ocean pen control
+  /// when unchecked and an ocean check fill when checked in today.
+  final bool isReflection;
   final VoidCallback onPressed;
 
   const SbCheckInButton({
@@ -218,6 +222,7 @@ class SbCheckInButton extends StatelessWidget {
     required this.onPressed,
     this.isAtRisk = false,
     this.isProtected = false,
+    this.isReflection = false,
   });
 
   @override
@@ -227,39 +232,51 @@ class SbCheckInButton extends StatelessWidget {
     final radii = context.sbRadii;
     final duration = context.sbDuration(const Duration(milliseconds: 140));
 
-    final semanticLabel = isCompletedToday
-        ? "Undo today's check-in for $habitTitle"
-        : 'Check in $habitTitle for today';
+    final semanticLabel = isReflection
+        ? (isCompletedToday
+              ? "Undo today's check-in for $habitTitle"
+              : 'Write a reflection to check in $habitTitle')
+        : (isCompletedToday
+              ? "Undo today's check-in for $habitTitle"
+              : 'Check in $habitTitle for today');
 
-    final fillColor = isCompletedToday
-        ? accent.accent
-        : isProtected
-        ? colors.statusProtected.container
-        : colors.surfaceSubtle;
-
-    final borderColor = isCompletedToday
-        ? accent.accent
-        : isAtRisk
-        ? colors.brandPrimary
-        : isProtected
-        ? colors.statusProtected.foreground.withValues(alpha: 0.4)
-        : colors.borderStrong;
-
-    final iconData = isCompletedToday
-        ? Icons.check_rounded
-        : isAtRisk
-        ? Icons.priority_high_rounded
-        : isProtected
-        ? Icons.shield_rounded
-        : Icons.check_rounded;
-
-    final iconColor = isCompletedToday
-        ? accent.onAccent
-        : isAtRisk
-        ? colors.brandPrimary
-        : isProtected
-        ? colors.statusProtected.foreground
-        : colors.textSecondary;
+    final Color fillColor;
+    final Color borderColor;
+    final IconData iconData;
+    final Color iconColor;
+    if (isReflection) {
+      fillColor = isCompletedToday ? accent.accent : accent.container;
+      borderColor = accent.accent;
+      iconData = isCompletedToday ? Icons.check_rounded : Icons.edit_rounded;
+      iconColor = isCompletedToday ? accent.onAccent : accent.onContainer;
+    } else {
+      fillColor = isCompletedToday
+          ? accent.accent
+          : isProtected
+          ? colors.statusProtected.container
+          : colors.surfaceSubtle;
+      borderColor = isCompletedToday
+          ? accent.accent
+          : isAtRisk
+          ? colors.brandPrimary
+          : isProtected
+          ? colors.statusProtected.foreground.withValues(alpha: 0.4)
+          : colors.borderStrong;
+      iconData = isCompletedToday
+          ? Icons.check_rounded
+          : isAtRisk
+          ? Icons.priority_high_rounded
+          : isProtected
+          ? Icons.shield_rounded
+          : Icons.check_rounded;
+      iconColor = isCompletedToday
+          ? accent.onAccent
+          : isAtRisk
+          ? colors.brandPrimary
+          : isProtected
+          ? colors.statusProtected.foreground
+          : colors.textSecondary;
+    }
 
     return Semantics(
       button: true,

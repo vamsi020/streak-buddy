@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show OrderingTerm, Value;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -48,6 +48,9 @@ void main() {
         cloudSessionStoreProvider.overrideWithValue(sessionStore),
         localDateClockProvider.overrideWithValue(clock),
         supabaseConfigProvider.overrideWithValue(config),
+        // Keep existing account tests isolated from Pulse networking: the
+        // default pulse sync hook no-ops when no Supabase client/gateway exists.
+        supabaseClientProvider.overrideWithValue(null),
         authGatewayProvider.overrideWithValue(authGateway),
         syncTransportProvider.overrideWithValue(syncTransport),
       ],
@@ -526,6 +529,40 @@ void main() {
     await controller().deleteCloudCopy(confirm: true);
     expect((await repository().readAccount())!.accountState, 'local_only');
     expect(await db.select(db.habits).get(), hasLength(1));
+  });
+
+  test('cloud deletion keeps local reflection_activity_days untouched for both scopes', () async {
+    await controller().enableAnonymousCloudSync();
+    final syncedAt = clock.nowUtc().toIso8601String();
+    await db
+        .into(db.reflectionActivityDays)
+        .insert(
+          ReflectionActivityDaysCompanion.insert(
+            activityDate: '2026-12-28',
+            syncedAt: Value(syncedAt),
+          ),
+        );
+    await db
+        .into(db.reflectionActivityDays)
+        .insert(
+          ReflectionActivityDaysCompanion.insert(activityDate: '2026-12-29'),
+        );
+
+    Future<List<String>> rows() async {
+      final result = await (db.select(
+        db.reflectionActivityDays,
+      )..orderBy([(t) => OrderingTerm.asc(t.activityDate)])).get();
+      return [for (final row in result) '${row.activityDate}:${row.syncedAt}'];
+    }
+
+    final expected = ['2026-12-28:$syncedAt', '2026-12-29:null'];
+
+    await controller().deleteCloudCopy(confirm: true);
+    expect(await rows(), expected);
+
+    await controller().enableAnonymousCloudSync();
+    await controller().deleteAccountAndCloudData(confirm: true);
+    expect(await rows(), expected);
   });
 
   test('restoreSessionOnStartup is silent offline and surfaces session_expired online', () async {

@@ -11,6 +11,7 @@ import '../../check_ins/application/check_in_controller.dart';
 import '../application/habit_providers.dart';
 import '../data/habit_repository.dart';
 import 'widgets/sb_habit_form_pickers.dart';
+import 'widgets/sb_habit_type_selector.dart';
 
 /// Create (`/habits/new`) and Edit (`/habits/:id/edit`) Habit screen.
 ///
@@ -38,6 +39,7 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
 
   String _iconKey = 'flame';
   String _colorKey = 'ember';
+  HabitKind _habitKind = HabitKind.standard;
   FrequencyType _frequencyType = FrequencyType.daily;
   int _weeklyTargetDays = 4;
 
@@ -46,6 +48,7 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
   String _initialDescription = '';
   String _initialIconKey = 'flame';
   String _initialColorKey = 'ember';
+  HabitKind _initialHabitKind = HabitKind.standard;
   FrequencyType _initialFrequencyType = FrequencyType.daily;
   int _initialWeeklyTargetDays = 4;
   bool _hydratedEditHabit = false;
@@ -79,6 +82,7 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
         _descriptionController.text != _initialDescription ||
         _iconKey != _initialIconKey ||
         _colorKey != _initialColorKey ||
+        _habitKind != _initialHabitKind ||
         _frequencyType != _initialFrequencyType ||
         (_frequencyType == FrequencyType.weekly &&
             _weeklyTargetDays != _initialWeeklyTargetDays);
@@ -91,6 +95,7 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
     _descriptionController.text = habit.description ?? '';
     _iconKey = habit.iconKey;
     _colorKey = habit.colorKey;
+    _habitKind = habit.habitKind;
     _frequencyType = habit.frequencyType;
     _weeklyTargetDays = habit.frequencyType == FrequencyType.weekly
         ? habit.targetDaysPerWeek
@@ -100,6 +105,7 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
     _initialDescription = _descriptionController.text;
     _initialIconKey = _iconKey;
     _initialColorKey = _colorKey;
+    _initialHabitKind = _habitKind;
     _initialFrequencyType = _frequencyType;
     _initialWeeklyTargetDays = _weeklyTargetDays;
   }
@@ -198,6 +204,7 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
             description: _descriptionController.text,
             iconKey: _iconKey,
             colorKey: _colorKey,
+            habitKind: _habitKind,
             frequencyType: _frequencyType,
             targetDaysPerWeek: targetDays,
           ),
@@ -292,15 +299,11 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
       await controller.unarchiveHabit(habitId: habit.id);
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text("Restored '${habit.title}'")),
-        );
+        ..showSnackBar(SnackBar(content: Text("Restored '${habit.title}'")));
     } catch (_) {
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Could not undo archive')),
-        );
+        ..showSnackBar(const SnackBar(content: Text('Could not undo archive')));
     }
   }
 
@@ -458,6 +461,11 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
     final titleLength = _titleController.text.length;
     final descriptionLength = _descriptionController.text.length;
     final canPopDirectly = _allowPopWithoutPrompt || !_isDirty || _isSubmitting;
+    final persistedKind = editingHabit?.habitKind ?? _habitKind;
+    final showPrivacyCard =
+        !widget.isEditMode && _habitKind == HabitKind.reflection;
+    final showGuidanceCard =
+        widget.isEditMode && persistedKind == HabitKind.reflection;
 
     return PopScope(
       canPop: canPopDirectly,
@@ -493,6 +501,45 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
                               ),
                               SizedBox(height: spacing.lg),
                             ],
+                            const _FormSectionLabel(label: 'HABIT TYPE'),
+                            SizedBox(height: spacing.sm),
+                            if (widget.isEditMode)
+                              SbHabitTypeSelector.locked(
+                                selectedKind: persistedKind,
+                                habitIconKey: editingHabit?.iconKey,
+                                habitColorKey: editingHabit?.colorKey,
+                              )
+                            else
+                              SbHabitTypeSelector.create(
+                                selectedKind: _habitKind,
+                                onSelected: _isSubmitting
+                                    ? null
+                                    : (kind) =>
+                                          setState(() => _habitKind = kind),
+                              ),
+                            if (showPrivacyCard) ...[
+                              SizedBox(height: spacing.md),
+                              const SbInfoBanner(
+                                icon: Icons.lock_outline_rounded,
+                                title: 'Private by design',
+                                message:
+                                    'Reflection writings are encrypted '
+                                    'on-device. Only you can ever read them.',
+                              ),
+                            ],
+                            if (showGuidanceCard) ...[
+                              SizedBox(height: spacing.md),
+                              const SbInfoBanner(
+                                neutral: true,
+                                icon: Icons.edit_rounded,
+                                title: 'Check-ins happen when you write',
+                                message:
+                                    'Creating or extending a writing checks '
+                                    'in today. Deleting a writing keeps the '
+                                    'check-in.',
+                              ),
+                            ],
+                            SizedBox(height: spacing.xl),
                             _FormSectionLabel(
                               label: 'HABIT TITLE',
                               counter:
@@ -614,7 +661,8 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
                                           ? null
                                           : (selection) {
                                               setState(() {
-                                                _frequencyType = selection.first;
+                                                _frequencyType =
+                                                    selection.first;
                                               });
                                             },
                                     ),
@@ -743,14 +791,12 @@ class _FormSectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.sbColors;
     final textTheme = Theme.of(context).textTheme;
-    final labelStyle = AppTheme.codeMono(
-      textTheme,
-      color: colors.textSecondary,
-    ).copyWith(
-      fontSize: textTheme.labelSmall?.fontSize,
-      fontWeight: FontWeight.w600,
-      letterSpacing: 0.6,
-    );
+    final labelStyle = AppTheme.codeMono(textTheme, color: colors.textSecondary)
+        .copyWith(
+          fontSize: textTheme.labelSmall?.fontSize,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.6,
+        );
 
     if (counter == null) {
       return Text(label, style: labelStyle);
@@ -758,9 +804,7 @@ class _FormSectionLabel extends StatelessWidget {
 
     return Row(
       children: [
-        Expanded(
-          child: Text(label, style: labelStyle),
-        ),
+        Expanded(child: Text(label, style: labelStyle)),
         SizedBox(width: context.sbSpacing.sm),
         Text(
           counter!,
@@ -800,11 +844,7 @@ class _DailyShieldHelperPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.shield_rounded,
-            size: 14,
-            color: protected.foreground,
-          ),
+          Icon(Icons.shield_rounded, size: 14, color: protected.foreground),
           SizedBox(width: spacing.xs),
           Flexible(
             child: Text(

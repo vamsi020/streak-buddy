@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,17 +23,29 @@ import 'package:streak_buddy/features/account/data/cloud_account_repository.dart
 import 'package:streak_buddy/features/habits/application/habit_providers.dart';
 import 'package:streak_buddy/features/habits/data/habit_repository.dart';
 import 'package:streak_buddy/features/onboarding/application/identity_providers.dart';
+import 'package:streak_buddy/features/pulse/application/pulse_providers.dart';
+import 'package:streak_buddy/features/pulse/data/pulse_catalog_repository.dart';
 
 void main() {
   group('2.0x text scale accessibility', () {
+    late final String bundledCatalogJson;
     late AppDatabase db;
     late InMemorySecureKeyStore keyStore;
     late FakeLocalDateClock clock;
+    late PulseCatalogRepository catalogRepo;
+
+    setUpAll(() {
+      bundledCatalogJson = File('assets/pulse/catalog.json').readAsStringSync();
+    });
 
     setUp(() {
       db = AppDatabase.forTesting(NativeDatabase.memory());
       keyStore = InMemorySecureKeyStore();
       clock = FakeLocalDateClock(today: LocalDate(2026, 12, 26));
+      catalogRepo = PulseCatalogRepository(
+        database: db,
+        assetLoader: (_) async => bundledCatalogJson,
+      );
     });
 
     tearDown(() async {
@@ -67,6 +80,7 @@ void main() {
               appDatabaseProvider.overrideWithValue(db),
               secureKeyStoreProvider.overrideWithValue(keyStore),
               localDateClockProvider.overrideWithValue(clock),
+              pulseCatalogRepositoryProvider.overrideWithValue(catalogRepo),
             ],
             child: Consumer(
               builder: (context, ref, _) {
@@ -142,7 +156,8 @@ void main() {
     );
 
     testWidgets(
-      'Habit Detail (daily + weekly archived) renders at 2.0x without overflow',
+      'Habit Detail (daily, weekly archived, reflection) renders at 2.0x '
+      'without overflow',
       (tester) async {
         final container = await pumpApp(tester);
         final repo = container.read(habitRepositoryProvider);
@@ -165,12 +180,34 @@ void main() {
             targetDaysPerWeek: 4,
           ),
         );
+        final reflection = await repo.createHabit(
+          const CreateHabitInput(
+            title: 'Reflection ritual with a long wrapping title',
+            iconKey: 'journal',
+            colorKey: 'ocean',
+            habitKind: HabitKind.reflection,
+            frequencyType: FrequencyType.daily,
+            targetDaysPerWeek: 7,
+          ),
+        );
 
         unawaited(
           container.read(appRouterProvider).push('/habits/${daily.id}'),
         );
         await tester.pumpAndSettle();
         expect(find.text('Current Streak'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        unawaited(
+          container.read(appRouterProvider).push('/habits/${reflection.id}'),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Write reflection to check in'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Write reflection to check in'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
         expect(tester.takeException(), isNull);
 
         unawaited(
@@ -190,42 +227,103 @@ void main() {
       },
     );
 
-    testWidgets('Profile and Badges render at 2.0x without overflow', (
-      tester,
-    ) async {
+    testWidgets(
+      'Ritual home (habits + reflections) renders at 2.0x without overflow',
+      (tester) async {
         final container = await pumpApp(tester);
         final repo = container.read(habitRepositoryProvider);
-        final archived = await repo.createHabit(
+        final standard = await repo.createHabit(
           const CreateHabitInput(
-            title: 'Archived reading habit with a longer wrapping title',
-            iconKey: 'book',
-            colorKey: 'violet',
+            title: 'Morning mobility routine with a long wrapping title',
+            iconKey: 'run',
+            colorKey: 'ember',
             frequencyType: FrequencyType.daily,
             targetDaysPerWeek: 7,
           ),
         );
-        await repo.archiveHabit(archived.id);
+        final reflection = await repo.createHabit(
+          const CreateHabitInput(
+            title: 'Reflection routine with a long wrapping title',
+            iconKey: 'journal',
+            colorKey: 'ocean',
+            habitKind: HabitKind.reflection,
+            frequencyType: FrequencyType.daily,
+            targetDaysPerWeek: 7,
+          ),
+        );
+        final now = clock.nowUtc().toIso8601String();
+        for (final habit in [standard, reflection]) {
+          await db
+              .into(db.checkIns)
+              .insert(
+                CheckInsCompanion.insert(
+                  id: 'ci-${habit.id}',
+                  habitId: habit.id,
+                  localDate: clock.todayLocalDate().toIsoString(),
+                  createdAt: now,
+                  updatedAt: now,
+                ),
+              );
+        }
+        await db
+            .into(db.reflectionActivityDays)
+            .insert(
+              ReflectionActivityDaysCompanion.insert(
+                activityDate: clock.todayLocalDate().toIsoString(),
+              ),
+            );
         await tester.pumpAndSettle();
 
-        unawaited(container.read(appRouterProvider).push(AppRoutes.profile));
+        unawaited(container.read(appRouterProvider).push(AppRoutes.ritual));
         await tester.pumpAndSettle();
-        expect(find.text('Profile & Privacy'), findsOneWidget);
+        expect(find.text('Ritual'), findsOneWidget);
+        expect(find.text('Weekly reset'), findsOneWidget);
+        expect(find.text('HABIT STREAK'), findsOneWidget);
         expect(tester.takeException(), isNull);
-
-        unawaited(container.read(appRouterProvider).push(AppRoutes.badges));
-        await tester.pumpAndSettle();
-        expect(find.text('Milestone Badges'), findsOneWidget);
         await tester.scrollUntilVisible(
-          find.text('Shield Saver'),
-          200,
+          find.text('REFLECTION STREAK'),
+          250,
           scrollable: find.byType(Scrollable).first,
         );
         expect(tester.takeException(), isNull);
-
-        await tester.pumpWidget(const SizedBox.shrink());
-        await tester.pump(Duration.zero);
       },
     );
+
+    testWidgets('Profile and Badges render at 2.0x without overflow', (
+      tester,
+    ) async {
+      final container = await pumpApp(tester);
+      final repo = container.read(habitRepositoryProvider);
+      final archived = await repo.createHabit(
+        const CreateHabitInput(
+          title: 'Archived reading habit with a longer wrapping title',
+          iconKey: 'book',
+          colorKey: 'violet',
+          frequencyType: FrequencyType.daily,
+          targetDaysPerWeek: 7,
+        ),
+      );
+      await repo.archiveHabit(archived.id);
+      await tester.pumpAndSettle();
+
+      unawaited(container.read(appRouterProvider).push(AppRoutes.profile));
+      await tester.pumpAndSettle();
+      expect(find.text('Profile & Privacy'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      unawaited(container.read(appRouterProvider).push(AppRoutes.badges));
+      await tester.pumpAndSettle();
+      expect(find.text('Milestone Badges'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Shield Saver'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(Duration.zero);
+    });
 
     for (final (label, size) in const [
       ('compact', Size(390, 844)),

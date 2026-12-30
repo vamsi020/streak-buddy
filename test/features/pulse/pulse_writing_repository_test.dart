@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:streak_buddy/core/clock/local_date_clock.dart';
@@ -278,6 +279,80 @@ void main() {
     expect(intactRow.bodyCiphertext, originalRow.bodyCiphertext);
     expect(intactRow.bodyNonce, originalRow.bodyNonce);
   });
+
+  test(
+    'watchAnsweredQuestionIds reactively projects answered question IDs '
+    'including soft-deleted rows and excluding drafts',
+    () async {
+      final emissions = <Set<String>>[];
+      final subscription = repo.watchAnsweredQuestionIds().listen(emissions.add);
+      addTearDown(subscription.cancel);
+
+      Future<void> waitForEmission(int count) async {
+        final deadline = DateTime.now().add(const Duration(seconds: 3));
+        while (emissions.length < count) {
+          if (DateTime.now().isAfter(deadline)) {
+            fail(
+              'Timed out waiting for emission $count '
+              '(received ${emissions.length})',
+            );
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+      }
+
+      await waitForEmission(1);
+      expect(emissions.last, isEmpty);
+
+      // Drafts live in a different table and never mark a question answered
+      // nor trigger a `pulse_writings` emission.
+      await repo.saveDraft(draftKey: 'q-sr-01', bodyText: 'Draft body');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(emissions, hasLength(1));
+      expect(emissions.last, isEmpty);
+
+      final answered = await repo.createWriting(
+        authorId: 'anon-1',
+        questionId: 'q-sr-01',
+        bodyText: 'Answered entry',
+      );
+      await waitForEmission(2);
+      expect(emissions.last, {'q-sr-01'});
+
+      // Free writes (null question_id) and empty question_id rows add nothing.
+      await repo.createWriting(authorId: 'anon-1', bodyText: 'Free write');
+      final nowIso = clock.nowUtc().toUtc().toIso8601String();
+      await db
+          .into(db.pulseWritings)
+          .insert(
+            PulseWritingsCompanion.insert(
+              id: 'empty-question-id',
+              authorId: 'anon-1',
+              questionId: const Value(''),
+              bodyCiphertext: 'ciphertext',
+              bodyNonce: 'nonce',
+              weekKey: '2026-12-28',
+              createdAt: nowIso,
+              updatedAt: nowIso,
+              syncState: 'pending',
+            ),
+          );
+      await waitForEmission(4);
+      expect(emissions.last, {'q-sr-01'});
+
+      // Extending and soft-deleting keep the question answered.
+      await repo.extendWriting(
+        writingId: answered.metadata.id,
+        bodyText: 'Updated entry',
+      );
+      await waitForEmission(5);
+      expect(emissions.last, {'q-sr-01'});
+
+      await repo.deleteWriting(writingId: answered.metadata.id);
+      await waitForEmission(6);
+      expect(emissions.last, {'q-sr-01'});
+    },
+  );
 
   test('rejects empty/whitespace and >10,000 char bodies', () async {
     await expectLater(

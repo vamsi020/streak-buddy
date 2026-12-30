@@ -64,6 +64,19 @@ void main() {
       keyStore: identityKeyStore,
       clock: clock,
     );
+    // Active cloud account: _runSyncCycle is zero-network for absent/local_only
+    // accounts, so engine tests seed an active claimed account.
+    await db
+        .into(db.cloudAccount)
+        .insert(
+          CloudAccountCompanion.insert(
+            id: const Value('local'),
+            userId: const Value('user-cloud'),
+            accountState: const Value('claimed'),
+            createdAt: clock.nowUtc().toIso8601String(),
+            updatedAt: clock.nowUtc().toIso8601String(),
+          ),
+        );
     writingRepo = PulseWritingRepository(
       database: db,
       keyStore: pulseKeyStore,
@@ -363,10 +376,24 @@ void main() {
         );
       };
 
+      // Pulling remote rows must never record a local reflection activity date.
+      expect(
+        await writingRepo.getReflectionActivityDates(),
+        [LocalDate(2026, 12, 30)],
+      );
+      clock.setToday(
+        LocalDate(2026, 12, 31),
+        nowUtc: DateTime.utc(2026, 12, 31, 12, 0),
+      );
+
       final engine = createEngine();
       final result = await engine.syncNow();
       expect(result.succeeded, isTrue);
       expect(result.pulled, 2);
+      expect(
+        await writingRepo.getReflectionActivityDates(),
+        [LocalDate(2026, 12, 30)],
+      );
 
       // Pending local row untouched.
       final localRow = await (db.select(
@@ -649,6 +676,13 @@ void main() {
     expect(pushCalls, 1);
     expect(results[0].pushed, 1);
     expect(results[1].pushed, 1);
+    // The concurrent trigger queues one follow-up cycle; wait for it to
+    // settle and confirm it emits no duplicate push when the outbox is empty.
+    final deadline = DateTime.now().add(const Duration(seconds: 2));
+    while (engine.isSyncing && DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(pushCalls, 1);
     expect(engine.isSyncing, isFalse);
   });
 

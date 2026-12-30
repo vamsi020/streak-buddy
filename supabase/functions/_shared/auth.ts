@@ -385,11 +385,14 @@ export function createSupabaseServiceClient(config: SupabaseEnvConfig) {
 
     async deleteUserPulseRows(userId: string): Promise<void> {
       // pulse_writings uses author_id and cascades pulse_classifications via FK.
+      // pulse_activity_days stores the date-only reflection activity log; only
+      // server rows are removed here — local device dates are never touched.
       const deletions: Array<{ table: string; filterKey: string }> = [
         { table: "pulse_events", filterKey: "user_id" },
         { table: "pulse_writings", filterKey: "author_id" },
         { table: "pulse_key_envelopes", filterKey: "user_id" },
         { table: "pulse_rate_limits", filterKey: "user_id" },
+        { table: "pulse_activity_days", filterKey: "user_id" },
       ];
       for (const { table, filterKey } of deletions) {
         const qs = new URLSearchParams({ [filterKey]: `eq.${userId}` });

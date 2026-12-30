@@ -13,6 +13,7 @@ import '../../../core/theme/widgets/sb_primitives.dart';
 import '../../../domain/pulse/pulse_contracts.dart';
 import '../../../domain/sync/sync_contracts.dart';
 import '../../account/application/account_providers.dart';
+import '../../check_ins/application/check_in_controller.dart';
 import '../../onboarding/application/identity_providers.dart';
 import '../application/pulse_providers.dart';
 import '../data/pulse_writing_repository.dart';
@@ -29,11 +30,7 @@ class PulseWritingEditorScreen extends ConsumerStatefulWidget {
   final String? questionId;
   final String? writingId;
 
-  const PulseWritingEditorScreen({
-    super.key,
-    this.questionId,
-    this.writingId,
-  });
+  const PulseWritingEditorScreen({super.key, this.questionId, this.writingId});
 
   bool get isEditMode => writingId != null && writingId!.isNotEmpty;
 
@@ -287,8 +284,10 @@ class _PulseWritingEditorScreenState
     });
 
     final writingRepo = ref.read(pulseWritingRepositoryProvider);
+    final checkInController = ref.read(checkInControllerProvider);
     final syncState = _resolveTargetSyncState();
     final messenger = ScaffoldMessenger.of(context);
+    final inversePrimary = Theme.of(context).colorScheme.inversePrimary;
 
     try {
       if (widget.isEditMode) {
@@ -310,14 +309,58 @@ class _PulseWritingEditorScreenState
 
       _lastPersistedDraft = '';
       if (!mounted) return;
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
+
+      // R3 records today's activity date and attempts the idempotent reflection
+      // habit check-in hook after the save commits. Read back which active
+      // reflection habits are checked in today so the confirmation only claims
+      // a check-in when one actually exists (check-in failure keeps
+      // `Saved privately`).
+      List<String> checkedInReflectionHabitIds;
+      try {
+        checkedInReflectionHabitIds = await writingRepo
+            .getActiveReflectionHabitIdsCheckedInToday();
+      } catch (_) {
+        checkedInReflectionHabitIds = const <String>[];
+      }
+      if (!mounted) return;
+
+      messenger.hideCurrentSnackBar();
+      if (checkedInReflectionHabitIds.isNotEmpty) {
+        final habitIdsToUndo = List<String>.unmodifiable(
+          checkedInReflectionHabitIds,
+        );
+        messenger.showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 5),
+            content: Row(
+              children: [
+                const Expanded(child: Text('Reflection saved · Checked in')),
+                TextButton(
+                  onPressed: () {
+                    messenger.hideCurrentSnackBar();
+                    unawaited(
+                      _undoReflectionCheckIns(
+                        controller: checkInController,
+                        messenger: messenger,
+                        habitIds: habitIdsToUndo,
+                      ),
+                    );
+                  },
+                  style: TextButton.styleFrom(foregroundColor: inversePrimary),
+                  child: const Text('Undo'),
+                ),
+              ],
+            ),
+          ),
+        );
+      } else {
+        messenger.showSnackBar(
           const SnackBar(
             duration: Duration(seconds: 3),
             content: Text('Saved privately'),
           ),
         );
+      }
       if (context.canPop()) {
         context.pop();
       } else {
@@ -445,10 +488,7 @@ class _PulseWritingEditorScreenState
                 size: 18,
                 color: colors.error,
               ),
-              label: Text(
-                'Delete',
-                style: TextStyle(color: colors.error),
-              ),
+              label: Text('Delete', style: TextStyle(color: colors.error)),
             ),
           SizedBox(width: spacing.xs),
         ],
@@ -466,8 +506,7 @@ class _PulseWritingEditorScreenState
                       neutral: true,
                       icon: Icons.search_off_rounded,
                       title: 'Writing not found',
-                      message:
-                          'This writing may have been deleted from this device.',
+                      message: 'This writing may have been deleted from this device.',
                       action: TextButton(
                         onPressed: () => context.go(AppRoutes.pulseWritings),
                         child: const Text('Back to My writings'),
@@ -670,6 +709,34 @@ class _PulseWritingEditorScreenState
       ),
     );
   }
+}
+
+/// Undoes today's reflection check-in(s) from the post-save snackbar without
+/// touching the saved writing or its recorded activity date.
+Future<void> _undoReflectionCheckIns({
+  required CheckInController controller,
+  required ScaffoldMessengerState messenger,
+  required List<String> habitIds,
+}) async {
+  var failed = false;
+  for (final habitId in habitIds) {
+    try {
+      await controller.undoCheckInToday(habitId: habitId);
+    } catch (_) {
+      failed = true;
+    }
+  }
+  if (!messenger.mounted) return;
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 3),
+        content: Text(
+          failed ? 'Could not undo this check-in' : "Undid today's check-in",
+        ),
+      ),
+    );
 }
 
 class _EditorBottomUtilityBar extends StatelessWidget {

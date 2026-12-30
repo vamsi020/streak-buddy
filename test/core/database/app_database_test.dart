@@ -49,6 +49,36 @@ Future<void> _createLegacyHabitSchema(
   }
 }
 
+/// Reverts the v7 additions (habit_kind column and reflection_activity_days)
+/// on an already-open file so upgrade tests can seed rows through the current
+/// schema and then reopen the exact v6 shape.
+Future<void> _removeV7SchemaAdditions(QueryExecutor executor) async {
+  await executor.runCustom('''
+    CREATE TABLE habits_v6 (
+      id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL, description TEXT NULL,
+      icon_key TEXT NOT NULL, color_key TEXT NOT NULL, frequency_type TEXT NOT NULL,
+      target_days_per_week INTEGER NOT NULL, rest_days_per_week INTEGER NOT NULL,
+      initial_shields INTEGER NOT NULL DEFAULT 1,
+      shields_remaining INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL, archived_at TEXT NULL, deleted_at TEXT NULL
+    )
+  ''');
+  await executor.runCustom('''
+    INSERT INTO habits_v6 (
+      id, title, description, icon_key, color_key, frequency_type,
+      target_days_per_week, rest_days_per_week, initial_shields,
+      shields_remaining, created_at, updated_at, archived_at, deleted_at
+    )
+    SELECT id, title, description, icon_key, color_key, frequency_type,
+           target_days_per_week, rest_days_per_week, initial_shields,
+           shields_remaining, created_at, updated_at, archived_at, deleted_at
+    FROM habits
+  ''');
+  await executor.runCustom('DROP TABLE habits');
+  await executor.runCustom('ALTER TABLE habits_v6 RENAME TO habits');
+  await executor.runCustom('DROP TABLE reflection_activity_days');
+}
+
 class _LegacyDatabase extends GeneratedDatabase {
   _LegacyDatabase(super.executor);
 
@@ -124,7 +154,7 @@ void main() {
         (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
           'user_version',
         ),
-        6,
+        7,
       );
       final columns = await db
           .customSelect("PRAGMA table_info('habit_pause_periods')")
@@ -179,7 +209,7 @@ void main() {
           (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
             'user_version',
           ),
-          6,
+          7,
         );
         final outbox = await db.select(db.syncOutbox).getSingle();
         expect(outbox.id, 'outbox-v2');
@@ -217,7 +247,7 @@ void main() {
           (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
             'user_version',
           ),
-          6,
+          7,
         );
         expect(await db.select(db.habits).get(), hasLength(1));
         expect(await db.select(db.habitPausePeriods).get(), hasLength(1));
@@ -291,6 +321,7 @@ void main() {
         await legacy.runCustom('DROP TABLE pulse_writings');
         await legacy.runCustom('DROP TABLE pulse_drafts');
         await legacy.runCustom('DROP TABLE pulse_key_envelope_meta');
+        await _removeV7SchemaAdditions(legacy);
         await legacy.runCustom(
           'ALTER TABLE cloud_account DROP COLUMN primary_handle',
         );
@@ -305,7 +336,7 @@ void main() {
           (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
             'user_version',
           ),
-          6,
+          7,
         );
         final account = await db.select(db.cloudAccount).getSingle();
         expect(account.accountState, 'anonymous_cloud');
@@ -376,6 +407,7 @@ void main() {
         await legacy.runCustom('DROP TABLE pulse_writings');
         await legacy.runCustom('DROP TABLE pulse_drafts');
         await legacy.runCustom('DROP TABLE pulse_key_envelope_meta');
+        await _removeV7SchemaAdditions(legacy);
         await legacy.runCustom(
           'ALTER TABLE cloud_account DROP COLUMN last_pulse_rev',
         );
@@ -387,14 +419,16 @@ void main() {
           (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
             'user_version',
           ),
-          6,
+          7,
         );
         final account = await db.select(db.cloudAccount).getSingle();
         expect(account.accountState, 'claimed');
         expect(account.primaryHandle, 'Steady-Fox-ABCD');
         expect(account.lastPulledRev, 99);
         expect(account.lastPulseRev, 0);
-        expect(await db.select(db.habits).get(), hasLength(1));
+        final migratedHabit = await db.select(db.habits).getSingle();
+        expect(migratedHabit.id, 'habit-v5');
+        expect(migratedHabit.habitKind, 'standard');
         expect(await db.select(db.syncOutbox).get(), hasLength(1));
 
         final tables = (await db
@@ -413,6 +447,7 @@ void main() {
             'pulse_writings',
             'pulse_drafts',
             'pulse_key_envelope_meta',
+            'reflection_activity_days',
           }),
         );
 
@@ -431,10 +466,290 @@ void main() {
           (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
             'user_version',
           ),
-          6,
+          7,
         );
       },
     );
+    test('migrates populated v6 database to v7 defaulting habit_kind to standard and preserving all rows', () async {
+      await db.close();
+      final dir = await Directory.systemTemp.createTemp('streak-v6-');
+      addTearDown(() => dir.delete(recursive: true));
+      final path = '${dir.path}/streak.sqlite';
+
+      final seedDb = AppDatabase.forTesting(NativeDatabase(File(path)));
+      await seedDb
+          .into(seedDb.habits)
+          .insert(
+            HabitsCompanion.insert(
+              id: 'habit-v6',
+              title: 'Run',
+              iconKey: 'run',
+              colorKey: 'ember',
+              frequencyType: 'daily',
+              targetDaysPerWeek: 7,
+              restDaysPerWeek: 0,
+              createdAt: '2026-12-01T00:00:00.000Z',
+              updatedAt: '2026-12-02T00:00:00.000Z',
+            ),
+          );
+      await seedDb
+          .into(seedDb.habitPausePeriods)
+          .insert(
+            HabitPausePeriodsCompanion.insert(
+              id: 'pause-v6',
+              habitId: 'habit-v6',
+              startDate: '2026-12-03',
+              endDate: const Value('2026-12-04'),
+              startedAt: '2026-12-03T00:00:00.000Z',
+              endedAt: const Value('2026-12-04T00:00:00.000Z'),
+              createdAt: '2026-12-03T00:00:00.000Z',
+            ),
+          );
+      await seedDb
+          .into(seedDb.checkIns)
+          .insert(
+            CheckInsCompanion.insert(
+              id: 'ci-v6',
+              habitId: 'habit-v6',
+              localDate: '2026-12-02',
+              note: const Value('kept note'),
+              createdAt: '2026-12-02T08:00:00.000Z',
+              updatedAt: '2026-12-02T08:00:00.000Z',
+            ),
+          );
+      await seedDb
+          .into(seedDb.shieldUsages)
+          .insert(
+            ShieldUsagesCompanion.insert(
+              id: 'su-v6',
+              habitId: 'habit-v6',
+              coveredDate: '2026-12-05',
+              reason: 'missed_day',
+              createdAt: '2026-12-06T00:00:00.000Z',
+            ),
+          );
+      await seedDb
+          .into(seedDb.badgeUnlocks)
+          .insert(
+            BadgeUnlocksCompanion.insert(
+              badgeId: 'first_checkin',
+              habitId: const Value('habit-v6'),
+              unlockedAt: '2026-12-02T08:05:00.000Z',
+            ),
+          );
+      await seedDb
+          .into(seedDb.syncOutbox)
+          .insert(
+            SyncOutboxCompanion.insert(
+              id: 'outbox-v6',
+              entityType: 'habit',
+              entityId: 'habit-v6',
+              operation: 'upsert',
+              payloadJson: '{"id":"habit-v6"}',
+              createdAt: '2026-12-02T08:01:00.000Z',
+              attempts: const Value(2),
+              lastError: const Value('timeout'),
+            ),
+          );
+      await seedDb
+          .into(seedDb.pulseQuestions)
+          .insert(
+            PulseQuestionsCompanion.insert(
+              id: 'q-v6',
+              prompt: 'What stayed with you?',
+              family: 'self_reflection',
+              active: 1,
+              sortOrder: 1,
+              version: 1,
+              syncedAt: '2026-12-28T00:00:00.000Z',
+            ),
+          );
+      await seedDb
+          .into(seedDb.pulseTopics)
+          .insert(
+            PulseTopicsCompanion.insert(
+              id: 't-v6',
+              label: 'Topic v6',
+              active: 1,
+              version: 1,
+              syncedAt: '2026-12-28T00:00:00.000Z',
+            ),
+          );
+      await seedDb
+          .into(seedDb.pulseWritings)
+          .insert(
+            PulseWritingsCompanion.insert(
+              id: 'w-v6',
+              authorId: 'anon_aaaaaaaaaaaaaaaa',
+              questionId: const Value('q-v6'),
+              bodyCiphertext: 'Y2lwaGVydGV4dA',
+              bodyNonce: 'bm9uY2U',
+              topicIdsJson: const Value('["t-v6"]'),
+              weekKey: '2026-12-28',
+              createdAt: '2026-12-29T00:00:00.000Z',
+              updatedAt: '2026-12-29T01:00:00.000Z',
+              syncState: 'synced',
+              revision: const Value(2),
+              classifiedRevision: const Value(2),
+            ),
+          );
+      await seedDb
+          .into(seedDb.pulseDrafts)
+          .insert(
+            PulseDraftsCompanion.insert(
+              id: 'draft-v6',
+              bodyCiphertext: 'ZHJhZnRjaXBoZXI',
+              bodyNonce: 'ZHJhZnRub25jZQ',
+              updatedAt: '2026-12-29T02:00:00.000Z',
+            ),
+          );
+      await seedDb
+          .into(seedDb.pulseKeyEnvelopeMeta)
+          .insert(
+            PulseKeyEnvelopeMetaCompanion.insert(
+              envelopeVersion: 2,
+              hasRecoveryEnvelope: 1,
+              syncedAt: const Value('2026-12-29T03:00:00.000Z'),
+            ),
+          );
+      await seedDb.close();
+
+      // Revert only the v7 additions to recreate the exact v6 shape.
+      final legacy = NativeDatabase(File(path), enableMigrations: false);
+      await legacy.ensureOpen(_LegacyDatabase(legacy));
+      await _removeV7SchemaAdditions(legacy);
+      await legacy.runCustom('PRAGMA user_version = 6');
+      await legacy.close();
+
+      db = AppDatabase.forTesting(NativeDatabase(File(path)));
+      expect(
+        (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
+          'user_version',
+        ),
+        7,
+      );
+
+      final habit = await db.select(db.habits).getSingle();
+      expect(habit.id, 'habit-v6');
+      expect(habit.title, 'Run');
+      expect(habit.habitKind, 'standard');
+
+      final pause = await db.select(db.habitPausePeriods).getSingle();
+      expect(pause.id, 'pause-v6');
+      expect(pause.startDate, '2026-12-03');
+      expect(pause.endDate, '2026-12-04');
+
+      final checkIn = await db.select(db.checkIns).getSingle();
+      expect(checkIn.id, 'ci-v6');
+      expect(checkIn.note, 'kept note');
+
+      final shield = await db.select(db.shieldUsages).getSingle();
+      expect(shield.id, 'su-v6');
+      expect(shield.coveredDate, '2026-12-05');
+
+      final badge = await db.select(db.badgeUnlocks).getSingle();
+      expect(badge.badgeId, 'first_checkin');
+      expect(badge.habitId, 'habit-v6');
+
+      final outbox = await db.select(db.syncOutbox).getSingle();
+      expect(outbox.id, 'outbox-v6');
+      expect(outbox.attempts, 2);
+      expect(outbox.lastError, 'timeout');
+
+      final question = await db.select(db.pulseQuestions).getSingle();
+      expect(question.id, 'q-v6');
+      final topic = await db.select(db.pulseTopics).getSingle();
+      expect(topic.id, 't-v6');
+      final writing = await db.select(db.pulseWritings).getSingle();
+      expect(writing.id, 'w-v6');
+      expect(writing.bodyCiphertext, 'Y2lwaGVydGV4dA');
+      expect(writing.bodyNonce, 'bm9uY2U');
+      expect(writing.weekKey, '2026-12-28');
+      expect(writing.syncState, 'synced');
+      expect(writing.revision, 2);
+      expect(writing.classifiedRevision, 2);
+      final draft = await db.select(db.pulseDrafts).getSingle();
+      expect(draft.id, 'draft-v6');
+      expect(draft.bodyCiphertext, 'ZHJhZnRjaXBoZXI');
+      final envelope = await db.select(db.pulseKeyEnvelopeMeta).getSingle();
+      expect(envelope.envelopeVersion, 2);
+      expect(envelope.hasRecoveryEnvelope, 1);
+
+      // New v7 table starts empty and enforces its date primary key.
+      expect(await db.select(db.reflectionActivityDays).get(), isEmpty);
+      await db
+          .into(db.reflectionActivityDays)
+          .insert(
+            ReflectionActivityDaysCompanion.insert(activityDate: '2026-12-30'),
+          );
+      final activityDay = await db
+          .select(db.reflectionActivityDays)
+          .getSingle();
+      expect(activityDay.activityDate, '2026-12-30');
+      expect(activityDay.syncedAt, isNull);
+      await expectLater(
+        () => db
+            .into(db.reflectionActivityDays)
+            .insert(
+              ReflectionActivityDaysCompanion.insert(
+                activityDate: '2026-12-30',
+              ),
+            ),
+        throwsA(isA<SqliteException>()),
+      );
+
+      // habit_kind CHECK rejects invalid values and accepts reflection.
+      await expectLater(
+        () => db
+            .into(db.habits)
+            .insert(
+              HabitsCompanion.insert(
+                id: 'habit-invalid-kind',
+                title: 'Invalid',
+                iconKey: 'run',
+                colorKey: 'ember',
+                frequencyType: 'daily',
+                targetDaysPerWeek: 7,
+                restDaysPerWeek: 0,
+                createdAt: '2026-12-30T00:00:00.000Z',
+                updatedAt: '2026-12-30T00:00:00.000Z',
+                habitKind: const Value('mindfulness'),
+              ),
+            ),
+        throwsA(isA<SqliteException>()),
+      );
+      await db
+          .into(db.habits)
+          .insert(
+            HabitsCompanion.insert(
+              id: 'habit-reflection',
+              title: 'Reflect',
+              iconKey: 'journal',
+              colorKey: 'violet',
+              frequencyType: 'daily',
+              targetDaysPerWeek: 7,
+              restDaysPerWeek: 0,
+              createdAt: '2026-12-30T00:00:00.000Z',
+              updatedAt: '2026-12-30T00:00:00.000Z',
+              habitKind: const Value('reflection'),
+            ),
+          );
+      final reflectionHabit = await (db.select(
+        db.habits,
+      )..where((h) => h.id.equals('habit-reflection'))).getSingle();
+      expect(reflectionHabit.habitKind, 'reflection');
+
+      // Repeat-open safety check at v7.
+      await db.close();
+      db = AppDatabase.forTesting(NativeDatabase(File(path)));
+      expect(
+        (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
+          'user_version',
+        ),
+        7,
+      );
+    });
+
     for (final version in [1, 2]) {
       test(
         'rejects malformed v$version timestamps without migrating schema',
@@ -631,6 +946,7 @@ void main() {
           'shield_usages',
           'badge_unlocks',
           'sync_outbox',
+          'reflection_activity_days',
         }),
       );
 
@@ -743,6 +1059,7 @@ void main() {
       expect(habit.initialShields, 1);
       expect(habit.shieldsRemaining, 1);
       expect(habit.description, isNull);
+      expect(habit.habitKind, 'standard');
       expect(habit.archivedAt, isNull);
       expect(habit.deletedAt, isNull);
 

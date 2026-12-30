@@ -1,5 +1,57 @@
 import 'local_date.dart';
 
+/// Semantic kind of a habit (Spec 006).
+///
+/// A `reflection` habit's check-in opens the private Social Pulse editor and
+/// completing a writing (new or extension) records today's check-in. Its kind
+/// is fixed at creation and never alters `StreakEngine` rules.
+enum HabitKind {
+  /// Ordinary activity habit evaluated by `StreakEngine`.
+  standard('standard'),
+
+  /// Habit linked to private reflection writing in the Pulse editor.
+  reflection('reflection');
+
+  /// Stable wire/database representation.
+  final String wireValue;
+
+  const HabitKind(this.wireValue);
+
+  /// Whether this habit is linked to reflection writing.
+  bool get isReflection => this == HabitKind.reflection;
+
+  /// Parses a persisted [wireValue] into a [HabitKind].
+  ///
+  /// Throws [ArgumentError] if [value] is not `'standard'` or `'reflection'`.
+  static HabitKind fromWireValue(String value) {
+    return switch (value) {
+      'standard' => HabitKind.standard,
+      'reflection' => HabitKind.reflection,
+      _ => throw ArgumentError.value(value, 'value', 'Unknown HabitKind'),
+    };
+  }
+
+  /// Lenient parser for **local persisted rows only** (Drift `habits` rows).
+  ///
+  /// Unknown, null, or non-string column values fall back to
+  /// [HabitKind.standard] so legacy/corrupt local data never breaks.
+  ///
+  /// Never use this for wire/sync payloads: `HabitWirePayload.fromJson`
+  /// decodes `habit_kind` strictly, defaulting only absent/null to
+  /// [HabitKind.standard] and rejecting unknown or non-string values with
+  /// `invalid_payload`.
+  static HabitKind parseOrDefault(Object? value) {
+    if (value is String) {
+      return switch (value) {
+        'reflection' => HabitKind.reflection,
+        'standard' => HabitKind.standard,
+        _ => HabitKind.standard,
+      };
+    }
+    return HabitKind.standard;
+  }
+}
+
 /// Supported habit cadence types.
 enum FrequencyType {
   /// Habit must be completed every calendar day (`targetDaysPerWeek == 7`).
@@ -108,11 +160,16 @@ final class HabitConfig {
   /// evaluation).
   final int initialShields;
 
+  /// Semantic habit kind; defaults to [HabitKind.standard] so existing callers
+  /// keep standard streak behavior unchanged.
+  final HabitKind habitKind;
+
   const HabitConfig({
     required this.id,
     required this.frequencyType,
     required this.targetDaysPerWeek,
     this.initialShields = 1,
+    this.habitKind = HabitKind.standard,
   });
 
   @override
@@ -122,17 +179,24 @@ final class HabitConfig {
             other.id == id &&
             other.frequencyType == frequencyType &&
             other.targetDaysPerWeek == targetDaysPerWeek &&
-            other.initialShields == initialShields);
+            other.initialShields == initialShields &&
+            other.habitKind == habitKind);
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, frequencyType, targetDaysPerWeek, initialShields);
+  int get hashCode => Object.hash(
+    id,
+    frequencyType,
+    targetDaysPerWeek,
+    initialShields,
+    habitKind,
+  );
 
   @override
   String toString() =>
       'HabitConfig(id: $id, frequencyType: $frequencyType, '
-      'targetDaysPerWeek: $targetDaysPerWeek, initialShields: $initialShields)';
+      'targetDaysPerWeek: $targetDaysPerWeek, initialShields: $initialShields, '
+      'habitKind: ${habitKind.wireValue})';
 }
 
 /// Inclusive local-calendar interval during which streak progression is frozen.
