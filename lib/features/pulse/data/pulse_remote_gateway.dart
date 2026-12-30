@@ -9,11 +9,20 @@ import '../../../core/crypto/identity_service.dart';
 import '../../../domain/pulse/pulse_contracts.dart';
 import '../../../domain/sync/sync_contracts.dart';
 
+/// Edge Function `get-pulse-heatmap` machine error code returned with HTTP 400
+/// when a `topic_id` is unknown, cyclic, or dangling after alias resolution.
+///
+/// Kept outside the frozen [PulseErrorCode.all] contract set so existing
+/// Pulse RPC/wire code assertions stay stable while the heatmap data source
+/// preserves the server's not-found signal for the UI.
+const String kPulseInvalidTopicErrorCode = 'invalid_topic';
+
 /// Machine-readable error codes recognized by the Social Pulse remote gateway
 /// (combines frozen [PulseErrorCode] values with shared transport codes from
-/// [SyncErrorCode]).
+/// [SyncErrorCode] and heatmap-specific Edge Function codes).
 const Set<String> _knownPulseGatewayErrorCodes = <String>{
   ...PulseErrorCode.all,
+  kPulseInvalidTopicErrorCode,
   SyncErrorCode.deviceKeyNotBound,
   SyncErrorCode.networkUnavailable,
   SyncErrorCode.sessionExpired,
@@ -187,6 +196,7 @@ String _staticMessageForCode(String code) => switch (code) {
   PulseErrorCode.staleRevision => 'Writing revision is out of date.',
   PulseErrorCode.rateLimited => 'Rate limit exceeded. Try again later.',
   PulseErrorCode.submissionRejected => 'Submission was rejected.',
+  kPulseInvalidTopicErrorCode => 'Topic was not found.',
   SyncErrorCode.deviceKeyNotBound => 'Device identity key is not bound.',
   SyncErrorCode.networkUnavailable =>
     'Unable to reach the Social Pulse service.',

@@ -58,6 +58,42 @@ export interface PulseTopicCatalogRow {
   version: number;
 }
 
+/** Wire-shaped heatmap cell row returned by the service client. */
+export interface PulseHeatmapCellRow {
+  topic_id: string;
+  region_code: string;
+  region_level: string;
+  period_key: string;
+  contributors_rounded: number;
+  writings_rounded: number;
+}
+
+/** Wire-shaped global topic trend row returned by the service client. */
+export interface PulseHeatmapTrendRow {
+  period_key: string;
+  contributors_rounded: number;
+  writings_rounded: number;
+}
+
+interface PulseHeatmapViewRow {
+  topic_id: string;
+  region_code: string;
+  region_level: string;
+  period_key: string;
+  contributor_count_rounded: number;
+  writing_count_rounded: number;
+}
+
+interface PulseHeatmapTrendViewRow {
+  period_key: string;
+  contributor_count_rounded: number;
+  writing_count_rounded: number;
+}
+
+/** Page size / safety cap for paginating `public_pulse_heatmap`. */
+export const HEATMAP_CELLS_PAGE_SIZE = 1000;
+export const HEATMAP_CELLS_MAX_PAGES = 100;
+
 /** Extracts a non-empty Bearer token from the Authorization header. */
 export function extractBearerToken(req: Request): string | null {
   const header = req.headers.get("authorization");
@@ -436,6 +472,84 @@ export function createSupabaseServiceClient(config: SupabaseEnvConfig) {
         `/rest/v1/pulse_topics?${qs}`,
         { method: "GET", headers: headers() },
       );
+    },
+
+    /**
+     * Reads rounded, `k >= 20` heatmap cells for a window (and optional
+     * canonical topic). Selects only aggregate/rounded view columns and maps
+     * them to wire cell field names for `get-pulse-heatmap`.
+     */
+    async listHeatmapCells(
+      window: string,
+      canonicalTopicId: string | null = null,
+    ): Promise<PulseHeatmapCellRow[]> {
+      const rows: PulseHeatmapViewRow[] = [];
+      let offset = 0;
+
+      // PostgREST `max_rows` can silently truncate a single response, so page
+      // deterministically until a short page arrives (or fail closed).
+      for (let page = 0; page < HEATMAP_CELLS_MAX_PAGES; page++) {
+        const qs = new URLSearchParams({
+          period_key: `eq.${window}`,
+          select:
+            "topic_id,region_code,region_level,period_key,contributor_count_rounded,writing_count_rounded",
+          order: "topic_id.asc,region_code.asc,period_key.asc,region_level.asc",
+          limit: String(HEATMAP_CELLS_PAGE_SIZE),
+          offset: String(offset),
+        });
+        if (canonicalTopicId !== null) {
+          qs.set("topic_id", `eq.${canonicalTopicId}`);
+        }
+        const pageRows = await requestJson<PulseHeatmapViewRow[]>(
+          `/rest/v1/public_pulse_heatmap?${qs}`,
+          { method: "GET", headers: headers() },
+        );
+        const batch = pageRows ?? [];
+        rows.push(...batch);
+        if (batch.length < HEATMAP_CELLS_PAGE_SIZE) {
+          return rows.map((row) => ({
+            topic_id: row.topic_id,
+            region_code: row.region_code,
+            region_level: row.region_level,
+            period_key: row.period_key,
+            contributors_rounded: row.contributor_count_rounded,
+            writings_rounded: row.writing_count_rounded,
+          }));
+        }
+        offset += batch.length;
+      }
+
+      throw new RestError(
+        500,
+        "heatmap_pagination_limit",
+        "Heatmap cell pagination exceeded the safety limit.",
+      );
+    },
+
+    /**
+     * Reads up to the latest 12 complete UTC ISO-week trend points for a
+     * canonical topic, returning them in ascending chronological order.
+     */
+    async listHeatmapTrend(
+      canonicalTopicId: string,
+      beforeIsoWeekKey: string,
+    ): Promise<PulseHeatmapTrendRow[]> {
+      const qs = new URLSearchParams({
+        topic_id: `eq.${canonicalTopicId}`,
+        period_key: `lt.${beforeIsoWeekKey}`,
+        select: "period_key,contributor_count_rounded,writing_count_rounded",
+        order: "period_key.desc",
+        limit: "12",
+      });
+      const rows = await requestJson<PulseHeatmapTrendViewRow[]>(
+        `/rest/v1/public_pulse_heatmap_trend?${qs}`,
+        { method: "GET", headers: headers() },
+      );
+      return (rows ?? []).map((row) => ({
+        period_key: row.period_key,
+        contributors_rounded: row.contributor_count_rounded,
+        writings_rounded: row.writing_count_rounded,
+      })).reverse();
     },
 
     async upsertPulseClassification(input: {

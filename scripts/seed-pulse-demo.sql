@@ -21,6 +21,9 @@
 --   * One demo `pulse_rate_limits` window and demo `pulse_events` replay rows.
 --   * Calls `public.refresh_pulse_aggregates()` to populate `pulse_aggregates` and the
 --     `public_pulse_heatmap` view.
+--   * Backfills `public.pulse_index_snapshots` for every complete UTC ISO week present
+--     in the seeded writings via `public.compute_pulse_index_snapshot(period_key)`
+--     (v1 methodology, contributor-equal scores + 95% confidence bands).
 --
 -- Safe to re-run: removes previous pulse rows for these 101 accounts only.
 -- Prerequisite: scripts/seed-local-demo.sql has been applied.
@@ -359,6 +362,29 @@ COMMIT;
 -- Backfill pulse_aggregates and public_pulse_heatmap from the seeded writings.
 SELECT public.refresh_pulse_aggregates();
 
+-- Backfill pulse_index_snapshots for every complete UTC ISO week present in the
+-- seeded writings. `compute_pulse_index_snapshot()` rejects incomplete/current
+-- weeks, so only weeks whose Monday+7d has already passed (UTC) are computed.
+DO $$
+DECLARE
+  v_week text;
+  v_week_start date;
+BEGIN
+  FOR v_week IN
+    SELECT DISTINCT to_char(w.created_at AT TIME ZONE 'UTC', 'IYYY-"W"IW')
+    FROM public.pulse_writings w
+    ORDER BY 1
+  LOOP
+    v_week_start := to_date(
+      substring(v_week from 1 for 4) || ' ' || substring(v_week from 7 for 2),
+      'IYYY IW'
+    );
+    IF v_week_start + 7 <= (now() AT TIME ZONE 'UTC')::date THEN
+      PERFORM public.compute_pulse_index_snapshot(v_week);
+    END IF;
+  END LOOP;
+END $$;
+
 -- Summary report (safe read-only checks).
 SELECT
   (SELECT count(*) FROM public.pulse_writings pw
@@ -369,10 +395,18 @@ SELECT
   (SELECT count(*) FROM public.pulse_classifications) AS seeded_classifications,
   (SELECT count(*) FROM public.pulse_key_envelopes) AS seeded_key_envelopes,
   (SELECT count(*) FROM public.pulse_aggregates) AS aggregate_rows,
-  (SELECT count(*) FROM public.public_pulse_heatmap) AS heatmap_rows;
+  (SELECT count(*) FROM public.public_pulse_heatmap) AS heatmap_rows,
+  (SELECT count(*) FROM public.pulse_index_methods) AS index_methods,
+  (SELECT count(*) FROM public.pulse_index_snapshots) AS index_snapshot_rows;
 
 SELECT topic_id, region_code, region_level, period_key, contributor_count_rounded, writing_count_rounded
 FROM public.public_pulse_heatmap
 WHERE period_key IN ('7d', '30d', 'all')
 ORDER BY period_key, topic_id, region_level, region_code
 LIMIT 40;
+
+SELECT period_key, region_code, contributor_count_rounded,
+       dimensions_json, confidence_bands_json, weights_version
+FROM public.pulse_index_snapshots
+ORDER BY period_key DESC, (region_code <> 'GLOBAL'), region_code
+LIMIT 20;

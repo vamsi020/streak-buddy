@@ -13,9 +13,12 @@ import '../../features/habits/presentation/today_dashboard_screen.dart';
 import '../../features/onboarding/application/identity_providers.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
+import '../../features/pulse/presentation/pulse_heatmap_screen.dart';
+import '../../features/pulse/presentation/pulse_methodology_screen.dart';
 import '../../features/pulse/presentation/pulse_my_writings_screen.dart';
 import '../../features/pulse/presentation/pulse_questions_screen.dart';
 import '../../features/pulse/presentation/pulse_recovery_screen.dart';
+import '../../features/pulse/presentation/pulse_topic_drilldown_screen.dart';
 import '../../features/pulse/presentation/pulse_writing_editor_screen.dart';
 import '../crypto/identity_service.dart';
 
@@ -38,6 +41,9 @@ abstract final class AppRoutes {
   static const String pulseWritings = '/pulse/writings';
   static const String pulseWritingDetail = '/pulse/writings/:id';
   static const String pulseRecovery = '/pulse/recovery';
+  static const String pulseHeatmap = '/pulse/heatmap';
+  static const String pulseHeatmapTopic = '/pulse/heatmap/:topicId';
+  static const String pulseMethodology = '/pulse/methodology';
 }
 
 /// Provides the application [GoRouter] configured with the mandatory
@@ -172,6 +178,29 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.pulseRecovery,
         builder: (context, state) => const PulseRecoveryScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.pulseHeatmap,
+        builder: (context, state) => const PulseHeatmapScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.pulseHeatmapTopic,
+        builder: (context, state) {
+          final topicId = state.pathParameters['topicId']!;
+          final rawWindow = state.uri.queryParameters['window'];
+          return PulseTopicDrilldownScreen(
+            // Keyed by both route params so deep links/back-forward/hash
+            // changes between topics or windows recreate the screen state and
+            // issue a fresh query instead of reusing stale state.
+            key: ValueKey<String>('pulse-drilldown-$topicId-${rawWindow ?? ''}'),
+            topicId: topicId,
+            initialWindow: pulseHeatmapWindowFromQuery(rawWindow),
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.pulseMethodology,
+        builder: (context, state) => const PulseMethodologyScreen(),
       ),
     ],
   );

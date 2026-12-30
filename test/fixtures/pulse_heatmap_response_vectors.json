@@ -1,0 +1,734 @@
+{
+  "description": "Frozen cross-language response contract vectors for GET /functions/v1/get-pulse-heatmap (Spec 004 H1, ADR 011). Consumed by Dart domain tests (and Deno Edge Function tests in H2).",
+  "contract": {
+    "min_k": 20,
+    "rounding_step": 5,
+    "rollup_order": ["region", "country", "omit"],
+    "max_trend_weeks": 12,
+    "max_top_regions": 5,
+    "suppressed_copy": "Not enough contributors yet in this region"
+  },
+  "valid_responses": [
+    {
+      "name": "heatmap_7d_base",
+      "request": { "window": "7d" },
+      "caller_country": "IN",
+      "response": {
+        "window": "7d",
+        "min_k": 20,
+        "rounding_step": 5,
+        "rollup_order": ["region", "country", "omit"],
+        "approximate_location_disclaimer": true,
+        "generated_at": "2026-12-30T12:00:00Z",
+        "cells": [
+          {
+            "topic_id": "climate",
+            "region_code": "IN-MH",
+            "region_level": "region",
+            "period_key": "7d",
+            "contributors_rounded": 20,
+            "writings_rounded": 20
+          },
+          {
+            "topic_id": "climate",
+            "region_code": "IN",
+            "region_level": "country",
+            "period_key": "7d",
+            "contributors_rounded": 20,
+            "writings_rounded": 20
+          },
+          {
+            "topic_id": "community",
+            "region_code": "GB-LND",
+            "region_level": "region",
+            "period_key": "7d",
+            "contributors_rounded": 25,
+            "writings_rounded": 25
+          }
+        ],
+        "suppressed_notice": false
+      }
+    },
+    {
+      "name": "heatmap_30d_topic_drilldown",
+      "request": { "window": "30d", "topic_id": "climate" },
+      "caller_country": "IN",
+      "response": {
+        "window": "30d",
+        "min_k": 20,
+        "rounding_step": 5,
+        "rollup_order": ["region", "country", "omit"],
+        "approximate_location_disclaimer": true,
+        "generated_at": "2026-12-30T12:00:00.250Z",
+        "cells": [
+          {
+            "topic_id": "climate",
+            "region_code": "IN-MH",
+            "region_level": "region",
+            "period_key": "30d",
+            "contributors_rounded": 25,
+            "writings_rounded": 30
+          },
+          {
+            "topic_id": "climate",
+            "region_code": "IN",
+            "region_level": "country",
+            "period_key": "30d",
+            "contributors_rounded": 20,
+            "writings_rounded": 20
+          },
+          {
+            "topic_id": "climate",
+            "region_code": "GB-LND",
+            "region_level": "region",
+            "period_key": "30d",
+            "contributors_rounded": 30,
+            "writings_rounded": 30
+          },
+          {
+            "topic_id": "climate",
+            "region_code": "US-CA",
+            "region_level": "region",
+            "period_key": "30d",
+            "contributors_rounded": 20,
+            "writings_rounded": 20
+          },
+          {
+            "topic_id": "climate",
+            "region_code": "US",
+            "region_level": "country",
+            "period_key": "30d",
+            "contributors_rounded": 20,
+            "writings_rounded": 25
+          }
+        ],
+        "suppressed_notice": false,
+        "trend": [
+          {
+            "period_key": "2026-W39",
+            "contributors_rounded": 20,
+            "writings_rounded": 20
+          },
+          {
+            "period_key": "2026-W40",
+            "contributors_rounded": 20,
+            "writings_rounded": 25
+          },
+          {
+            "period_key": "2026-W41",
+            "contributors_rounded": 25,
+            "writings_rounded": 25
+          },
+          {
+            "period_key": "2026-W42",
+            "contributors_rounded": 25,
+            "writings_rounded": 30
+          },
+          {
+            "period_key": "2026-W43",
+            "contributors_rounded": 30,
+            "writings_rounded": 30
+          },
+          {
+            "period_key": "2026-W44",
+            "contributors_rounded": 30,
+            "writings_rounded": 35
+          },
+          {
+            "period_key": "2026-W45",
+            "contributors_rounded": 25,
+            "writings_rounded": 30
+          },
+          {
+            "period_key": "2026-W46",
+            "contributors_rounded": 30,
+            "writings_rounded": 30
+          },
+          {
+            "period_key": "2026-W47",
+            "contributors_rounded": 25,
+            "writings_rounded": 25
+          },
+          {
+            "period_key": "2026-W48",
+            "contributors_rounded": 20,
+            "writings_rounded": 20
+          },
+          {
+            "period_key": "2026-W49",
+            "contributors_rounded": 20,
+            "writings_rounded": 25
+          },
+          {
+            "period_key": "2026-W50",
+            "contributors_rounded": 20,
+            "writings_rounded": 20
+          }
+        ],
+        "top_regions": [
+          {
+            "region_code": "GB-LND",
+            "region_level": "region",
+            "contributors_rounded": 30,
+            "writings_rounded": 30
+          },
+          {
+            "region_code": "IN-MH",
+            "region_level": "region",
+            "contributors_rounded": 25,
+            "writings_rounded": 30
+          },
+          {
+            "region_code": "US-CA",
+            "region_level": "region",
+            "contributors_rounded": 20,
+            "writings_rounded": 20
+          },
+          {
+            "region_code": "IN",
+            "region_level": "country",
+            "contributors_rounded": 20,
+            "writings_rounded": 20
+          },
+          {
+            "region_code": "US",
+            "region_level": "country",
+            "contributors_rounded": 20,
+            "writings_rounded": 25
+          }
+        ]
+      }
+    },
+    {
+      "name": "heatmap_all_suppressed_empty",
+      "request": { "window": "all" },
+      "caller_country": "IN",
+      "response": {
+        "window": "all",
+        "min_k": 20,
+        "rounding_step": 5,
+        "rollup_order": ["region", "country", "omit"],
+        "approximate_location_disclaimer": true,
+        "generated_at": "2026-12-30T12:00:00Z",
+        "cells": [],
+        "suppressed_notice": true
+      }
+    },
+    {
+      "name": "heatmap_all_topic_suppressed_empty",
+      "request": { "window": "all", "topic_id": "climate" },
+      "caller_country": "IN",
+      "response": {
+        "window": "all",
+        "min_k": 20,
+        "rounding_step": 5,
+        "rollup_order": ["region", "country", "omit"],
+        "approximate_location_disclaimer": true,
+        "generated_at": "2026-12-30T12:00:00Z",
+        "cells": [],
+        "suppressed_notice": true,
+        "trend": [],
+        "top_regions": []
+      }
+    }
+  ],
+  "invalid_responses": [
+    {
+      "name": "min_k_not_20",
+      "response": {
+        "window": "7d",
+        "min_k": 19,
+        "rounding_step": 5,
+        "rollup_order": ["region", "country", "omit"],
+        "approximate_location_disclaimer": true,
+        "generated_at": "2026-12-30T12:00:00Z",
+        "cells": [],
+        "suppressed_notice": false
+      },
+      "expected_error_code": "invalid_payload"
+    },
+    {
+      "name": "rounding_step_not_5",
+      "response": {
+        "window": "7d",
+        "min_k": 20,
+        "rounding_step": 10,
+        "rollup_order": ["region", "country", "omit"],
+        "approximate_location_disclaimer": true,
+        "generated_at": "2026-12-30T12:00:00Z",
+        "cells": [],
+        "suppressed_notice": false
+      },
+      "expected_error_code": "invalid_payload"
+    },
+    {
+      "name": "unrounded_contributors",
+      "response": {
+        "window": "7d",
+        "min_k": 20,
+        "rounding_step": 5,
+        "rollup_order": ["region", "country", "omit"],
+        "approximate_location_disclaimer": true,
+        "generated_at": "2026-12-30T12:00:00Z",
+        "cells": [
+          {
+            "topic_id": "climate",
+            "region_code": "IN-MH",
+            "region_level": "region",
+            "period_key": "7d",
+            "contributors_rounded": 22,
+            "writings_rounded": 25
+          }
+        ],
+        "suppressed_notice": false
+      },
+      "expected_error_code": "invalid_payload"
+    },
+    {
+      "name": "sub_threshold_contributors",
+      "response": {
+        "window": "7d",
+        "min_k": 20,
+        "rounding_step": 5,
+        "rollup_order": ["region", "country", "omit"],
+        "approximate_location_disclaimer": true,
+        "generated_at": "2026-12-30T12:00:00Z",
+        "cells": [
+          {
+            "topic_id": "climate",
+            "region_code": "IN-MH",
+            "region_level": "region",
+            "period_key": "7d",
+            "contributors_rounded": 15,
+            "writings_rounded": 20
+          }
+        ],
+        "suppressed_notice": false
+      },
+      "expected_error_code": "invalid_payload"
+    },
+    {
+      "name": "unrounded_writings",
+      "response": {
+        "window": "7d",
+        "min_k": 20,
+        "rounding_step": 5,
+        "rollup_order": ["region", "country", "omit"],
+        "approximate_location_disclaimer": true,
+        "generated_at": "2026-12-30T12:00:00Z",
+        "cells": [
+          {
+            "topic_id": "climate",
+            "region_code": "IN-MH",
+            "region_level": "region",
+            "period_key": "7d",
+            "contributors_rounded": 20,
+            "writings_rounded": 23
+          }
+        ],
+        "suppressed_notice": false
+      },
+      "expected_error_code": "invalid_payload"
+    },
+    {
+      "name": "wrong_rollup_order",
+      "response": {
+        "window": "7d",
+        "min_k": 20,
+        "rounding_step": 5,
+        "rollup_order": ["country", "region", "omit"],
+        "approximate_location_disclaimer": true,
+        "generated_at": "2026-12-30T12:00:00Z",
+        "cells": [],
+        "suppressed_notice": false
+      },
+      "expected_error_code": "invalid_payload"
+    },
+    {
+      "name": "disclaimer_false",
+      "response": {
+        "window": "7d",
+        "min_k": 20,
+        "rounding_step": 5,
+        "rollup_order": ["region", "country", "omit"],
+        "approximate_location_disclaimer": false,
+        "generated_at": "2026-12-30T12:00:00Z",
+        "cells": [],
+        "suppressed_notice": false
+      },
+      "expected_error_code": "invalid_payload"
+    },
+    {
+      "name": "invalid_region_level",
+      "response": {
+        "window": "7d",
+        "min_k": 20,
+        "rounding_step": 5,
+        "rollup_order": ["region", "country", "omit"],
+        "approximate_location_disclaimer": true,
+        "generated_at": "2026-12-30T12:00:00Z",
+        "cells": [
+          {
+            "topic_id": "climate",
+            "region_code": "IN-MH",
+            "region_level": "subregion",
+            "period_key": "7d",
+            "contributors_rounded": 20,
+            "writings_rounded": 20
+          }
+        ],
+        "suppressed_notice": false
+      },
+      "expected_error_code": "invalid_payload"
+    },
+    {
+      "name": "empty_topic_id",
+      "response": {
+        "window": "7d",
+        "min_k": 20,
+        "rounding_step": 5,
+        "rollup_order": ["region", "country", "omit"],
+        "approximate_location_disclaimer": true,
+        "generated_at": "2026-12-30T12:00:00Z",
+        "cells": [
+          {
+            "topic_id": "",
+            "region_code": "IN-MH",
+            "region_level": "region",
+            "period_key": "7d",
+            "contributors_rounded": 20,
+            "writings_rounded": 20
+          }
+        ],
+        "suppressed_notice": false
+      },
+      "expected_error_code": "invalid_payload"
+    },
+    {
+      "name": "empty_region_code",
+      "response": {
+        "window": "7d",
+        "min_k": 20,
+        "rounding_step": 5,
+        "rollup_order": ["region", "country", "omit"],
+        "approximate_location_disclaimer": true,
+        "generated_at": "2026-12-30T12:00:00Z",
+        "cells": [
+          {
+            "topic_id": "climate",
+            "region_code": "   ",
+            "region_level": "region",
+            "period_key": "7d",
+            "contributors_rounded": 20,
+            "writings_rounded": 20
+          }
+        ],
+        "suppressed_notice": false
+      },
+      "expected_error_code": "invalid_payload"
+    },
+    {
+      "name": "non_utc_generated_at",
+      "response": {
+        "window": "7d",
+        "min_k": 20,
+        "rounding_step": 5,
+        "rollup_order": ["region", "country", "omit"],
+        "approximate_location_disclaimer": true,
+        "generated_at": "2026-12-30T12:00:00+02:00",
+        "cells": [],
+        "suppressed_notice": false
+      },
+      "expected_error_code": "invalid_payload"
+    },
+    {
+      "name": "invalid_generated_at",
+      "response": {
+        "window": "7d",
+        "min_k": 20,
+        "rounding_step": 5,
+        "rollup_order": ["region", "country", "omit"],
+        "approximate_location_disclaimer": true,
+        "generated_at": "2026-12-30 12:00:00",
+        "cells": [],
+        "suppressed_notice": false
+      },
+      "expected_error_code": "invalid_payload"
+    },
+    {
+      "name": "cell_period_mismatch",
+      "response": {
+        "window": "7d",
+        "min_k": 20,
+        "rounding_step": 5,
+        "rollup_order": ["region", "country", "omit"],
+        "approximate_location_disclaimer": true,
+        "generated_at": "2026-12-30T12:00:00Z",
+        "cells": [
+          {
+            "topic_id": "climate",
+            "region_code": "IN-MH",
+            "region_level": "region",
+            "period_key": "30d",
+            "contributors_rounded": 20,
+            "writings_rounded": 20
+          }
+        ],
+        "suppressed_notice": false
+      },
+      "expected_error_code": "invalid_payload"
+    },
+    {
+      "name": "too_many_trend_points",
+      "response": {
+        "window": "30d",
+        "min_k": 20,
+        "rounding_step": 5,
+        "rollup_order": ["region", "country", "omit"],
+        "approximate_location_disclaimer": true,
+        "generated_at": "2026-12-30T12:00:00Z",
+        "cells": [],
+        "suppressed_notice": false,
+        "trend": [
+          { "period_key": "2026-W01", "contributors_rounded": 20, "writings_rounded": 20 },
+          { "period_key": "2026-W02", "contributors_rounded": 20, "writings_rounded": 20 },
+          { "period_key": "2026-W03", "contributors_rounded": 20, "writings_rounded": 20 },
+          { "period_key": "2026-W04", "contributors_rounded": 20, "writings_rounded": 20 },
+          { "period_key": "2026-W05", "contributors_rounded": 20, "writings_rounded": 20 },
+          { "period_key": "2026-W06", "contributors_rounded": 20, "writings_rounded": 20 },
+          { "period_key": "2026-W07", "contributors_rounded": 20, "writings_rounded": 20 },
+          { "period_key": "2026-W08", "contributors_rounded": 20, "writings_rounded": 20 },
+          { "period_key": "2026-W09", "contributors_rounded": 20, "writings_rounded": 20 },
+          { "period_key": "2026-W10", "contributors_rounded": 20, "writings_rounded": 20 },
+          { "period_key": "2026-W11", "contributors_rounded": 20, "writings_rounded": 20 },
+          { "period_key": "2026-W12", "contributors_rounded": 20, "writings_rounded": 20 },
+          { "period_key": "2026-W13", "contributors_rounded": 20, "writings_rounded": 20 }
+        ]
+      },
+      "expected_error_code": "invalid_payload"
+    },
+    {
+      "name": "too_many_top_regions",
+      "response": {
+        "window": "30d",
+        "min_k": 20,
+        "rounding_step": 5,
+        "rollup_order": ["region", "country", "omit"],
+        "approximate_location_disclaimer": true,
+        "generated_at": "2026-12-30T12:00:00Z",
+        "cells": [],
+        "suppressed_notice": false,
+        "top_regions": [
+          { "region_code": "US-CA", "region_level": "region", "contributors_rounded": 20, "writings_rounded": 20 },
+          { "region_code": "US-NY", "region_level": "region", "contributors_rounded": 20, "writings_rounded": 20 },
+          { "region_code": "US-TX", "region_level": "region", "contributors_rounded": 20, "writings_rounded": 20 },
+          { "region_code": "US-WA", "region_level": "region", "contributors_rounded": 20, "writings_rounded": 20 },
+          { "region_code": "US-FL", "region_level": "region", "contributors_rounded": 20, "writings_rounded": 20 },
+          { "region_code": "US-IL", "region_level": "region", "contributors_rounded": 20, "writings_rounded": 20 }
+        ]
+      },
+      "expected_error_code": "invalid_payload"
+    },
+    {
+      "name": "duplicate_trend_period_key",
+      "response": {
+        "window": "30d",
+        "min_k": 20,
+        "rounding_step": 5,
+        "rollup_order": ["region", "country", "omit"],
+        "approximate_location_disclaimer": true,
+        "generated_at": "2026-12-30T12:00:00Z",
+        "cells": [],
+        "suppressed_notice": false,
+        "trend": [
+          { "period_key": "2026-W50", "contributors_rounded": 20, "writings_rounded": 20 },
+          { "period_key": "2026-W50", "contributors_rounded": 25, "writings_rounded": 25 }
+        ]
+      },
+      "expected_error_code": "invalid_payload"
+    },
+    {
+      "name": "duplicate_top_region",
+      "response": {
+        "window": "30d",
+        "min_k": 20,
+        "rounding_step": 5,
+        "rollup_order": ["region", "country", "omit"],
+        "approximate_location_disclaimer": true,
+        "generated_at": "2026-12-30T12:00:00Z",
+        "cells": [],
+        "suppressed_notice": false,
+        "top_regions": [
+          { "region_code": "US-CA", "region_level": "region", "contributors_rounded": 20, "writings_rounded": 20 },
+          { "region_code": "US-CA", "region_level": "region", "contributors_rounded": 25, "writings_rounded": 25 }
+        ]
+      },
+      "expected_error_code": "invalid_payload"
+    },
+    {
+      "name": "invalid_trend_period_key_format",
+      "response": {
+        "window": "30d",
+        "min_k": 20,
+        "rounding_step": 5,
+        "rollup_order": ["region", "country", "omit"],
+        "approximate_location_disclaimer": true,
+        "generated_at": "2026-12-30T12:00:00Z",
+        "cells": [],
+        "suppressed_notice": false,
+        "trend": [
+          { "period_key": "2026-52", "contributors_rounded": 20, "writings_rounded": 20 }
+        ]
+      },
+      "expected_error_code": "invalid_payload"
+    },
+    {
+      "name": "invalid_trend_period_key_week53_in_52_week_year",
+      "response": {
+        "window": "30d",
+        "min_k": 20,
+        "rounding_step": 5,
+        "rollup_order": ["region", "country", "omit"],
+        "approximate_location_disclaimer": true,
+        "generated_at": "2026-12-30T12:00:00Z",
+        "cells": [],
+        "suppressed_notice": false,
+        "trend": [
+          { "period_key": "2025-W53", "contributors_rounded": 20, "writings_rounded": 20 }
+        ]
+      },
+      "expected_error_code": "invalid_payload"
+    },
+    {
+      "name": "sub_threshold_trend_contributors",
+      "response": {
+        "window": "30d",
+        "min_k": 20,
+        "rounding_step": 5,
+        "rollup_order": ["region", "country", "omit"],
+        "approximate_location_disclaimer": true,
+        "generated_at": "2026-12-30T12:00:00Z",
+        "cells": [],
+        "suppressed_notice": false,
+        "trend": [
+          { "period_key": "2026-W50", "contributors_rounded": 15, "writings_rounded": 20 }
+        ]
+      },
+      "expected_error_code": "invalid_payload"
+    },
+    {
+      "name": "unrounded_trend_contributors",
+      "response": {
+        "window": "30d",
+        "min_k": 20,
+        "rounding_step": 5,
+        "rollup_order": ["region", "country", "omit"],
+        "approximate_location_disclaimer": true,
+        "generated_at": "2026-12-30T12:00:00Z",
+        "cells": [],
+        "suppressed_notice": false,
+        "trend": [
+          { "period_key": "2026-W50", "contributors_rounded": 22, "writings_rounded": 25 }
+        ]
+      },
+      "expected_error_code": "invalid_payload"
+    },
+    {
+      "name": "sub_threshold_top_region",
+      "response": {
+        "window": "30d",
+        "min_k": 20,
+        "rounding_step": 5,
+        "rollup_order": ["region", "country", "omit"],
+        "approximate_location_disclaimer": true,
+        "generated_at": "2026-12-30T12:00:00Z",
+        "cells": [],
+        "suppressed_notice": false,
+        "top_regions": [
+          { "region_code": "US-CA", "region_level": "region", "contributors_rounded": 15, "writings_rounded": 20 }
+        ]
+      },
+      "expected_error_code": "invalid_payload"
+    },
+    {
+      "name": "sub_threshold_writings",
+      "response": {
+        "window": "7d",
+        "min_k": 20,
+        "rounding_step": 5,
+        "rollup_order": ["region", "country", "omit"],
+        "approximate_location_disclaimer": true,
+        "generated_at": "2026-12-30T12:00:00Z",
+        "cells": [
+          {
+            "topic_id": "climate",
+            "region_code": "IN-MH",
+            "region_level": "region",
+            "period_key": "7d",
+            "contributors_rounded": 20,
+            "writings_rounded": 15
+          }
+        ],
+        "suppressed_notice": false
+      },
+      "expected_error_code": "invalid_payload"
+    },
+    {
+      "name": "writings_below_contributors",
+      "response": {
+        "window": "7d",
+        "min_k": 20,
+        "rounding_step": 5,
+        "rollup_order": ["region", "country", "omit"],
+        "approximate_location_disclaimer": true,
+        "generated_at": "2026-12-30T12:00:00Z",
+        "cells": [
+          {
+            "topic_id": "climate",
+            "region_code": "IN-MH",
+            "region_level": "region",
+            "period_key": "7d",
+            "contributors_rounded": 25,
+            "writings_rounded": 20
+          }
+        ],
+        "suppressed_notice": false
+      },
+      "expected_error_code": "invalid_payload"
+    },
+    {
+      "name": "trend_writings_below_contributors",
+      "response": {
+        "window": "30d",
+        "min_k": 20,
+        "rounding_step": 5,
+        "rollup_order": ["region", "country", "omit"],
+        "approximate_location_disclaimer": true,
+        "generated_at": "2026-12-30T12:00:00Z",
+        "cells": [],
+        "suppressed_notice": false,
+        "trend": [
+          { "period_key": "2026-W50", "contributors_rounded": 25, "writings_rounded": 20 }
+        ]
+      },
+      "expected_error_code": "invalid_payload"
+    },
+    {
+      "name": "top_region_writings_below_contributors",
+      "response": {
+        "window": "30d",
+        "min_k": 20,
+        "rounding_step": 5,
+        "rollup_order": ["region", "country", "omit"],
+        "approximate_location_disclaimer": true,
+        "generated_at": "2026-12-30T12:00:00Z",
+        "cells": [],
+        "suppressed_notice": false,
+        "top_regions": [
+          { "region_code": "US-CA", "region_level": "region", "contributors_rounded": 25, "writings_rounded": 20 }
+        ]
+      },
+      "expected_error_code": "invalid_payload"
+    }
+  ]
+}

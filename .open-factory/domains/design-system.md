@@ -3,7 +3,7 @@ id: design-system
 title: Design System & Flutter UI Conventions
 status: active
 paths: [lib/core/theme/, lib/features/]
-updated: 2026-12-30T01:05:44.755Z
+updated: 2026-12-30T12:00:00.000Z
 ---
 ## Purpose
 Governs Streak Buddy's cross-platform Flutter visual language (**"Slate Kinetic"** — refined Light & Dark themes), semantic color/spacing/radii tokens, responsive breakpoints, Penpot-first design refinement gate, and accessibility invariants across iOS & Android.
@@ -36,7 +36,7 @@ Governs Streak Buddy's cross-platform Flutter visual language (**"Slate Kinetic"
   - `broken`: Light `#525A69` on `#EFF1F5` · Dark `#A1A8B5` on `#262B37` + `restart_alt_rounded` + `"Start fresh"`
 - **Iconography (`icon_key`):** Rounded Material icons mapped 1:1 to `flame`, `run`, `book`, `water`, `meditate`, `gym`, `code`, `sleep`, `bike`, `walk`, `music`, `journal`.
 - **Responsive Breakpoints:** Compact `< 600dp` (single column), Medium `600..839dp` (constrained column / 2-col grid), Wide `>= 840dp` (max-width `960–1040dp` 2-col / master-detail).
-- **Navigation:** GoRouter declarative stack with disclosure redirect guard (`/` root, push routes `/habits/new`, `/habits/:id`, `/habits/:id/edit`, `/badges`, `/profile`, `/account`, `/account/claim`, `/account/sign-in`, `/account/devices`, `/pulse`, `/pulse/questions`, `/pulse/write`, `/pulse/writings`, `/pulse/writings/:id`, `/pulse/recovery`). Cloud authentication state never bypasses `/onboarding`.
+- **Navigation:** GoRouter declarative stack with disclosure redirect guard (`/` root, push routes `/habits/new`, `/habits/:id`, `/habits/:id/edit`, `/badges`, `/profile`, `/account`, `/account/claim`, `/account/sign-in`, `/account/devices`, `/pulse`, `/pulse/questions`, `/pulse/write`, `/pulse/writings`, `/pulse/writings/:id`, `/pulse/recovery`, `/pulse/heatmap`, `/pulse/heatmap/:topicId`, `/pulse/methodology`). Cloud authentication state never bypasses `/onboarding`.
 
 ## Invariants
 - Never modify Flutter UI code for a redesign or new screen without an approved Penpot design & exported token update.
@@ -57,3 +57,16 @@ Governs Streak Buddy's cross-platform Flutter visual language (**"Slate Kinetic"
 ## Slice 3 Social Pulse Core Extension (Spec 003 / Issue #14)
 - **Approved Penpot Source:** File `6dc54a08-32ae-8112-8009-288afd111cfa`, page `Refined - Slate Kinetic (Slice 3 — Social Pulse Core)` (`f4457407-fc3d-80df-8009-2c54fce012ae`), 4 Light/Dark boards exported to `.open-factory/design/003-social-pulse-anonymous-reflections-global-heatmap-habit-grou/prototype/exports/` and approved by user.
 - **Implemented Screens & Components:** `PulseQuestionsScreen`, `PulseWritingEditorScreen`, `PulseMyWritingsScreen`, `PulseRecoveryScreen`, `SbPulseQuotaCard`, `SbPrivacyBadge`, `SbPulseWritingCard`, `showPulseDeleteConfirmationSheet`, and calm `SbCrisisSupportSheet` (`statusProtected` accents, ZERO alarmist red banners, explicit *"No one else has read what you wrote."*, `Call`/`Copy`/`Visit` with graceful copy fallback, online-only crisis detection in this slice). Entry card `_PulseReflectionsCard` on `/profile`.
+
+## Slice 4 Global Heatmap & Methodology Extension (Spec 004 / Issue #15)
+- **Approved Penpot Source:** File `6dc54a08-32ae-8112-8009-288afd111cfa`, page `Refined - Slate Kinetic (Slice 4 — Global Heatmap & Methodology)` (`f4457407-fc3d-80df-8009-2cdee57ea5db`), 6 Light/Dark boards exported to `.open-factory/design/004-social-pulse-global-heatmap-topic-trends-wellbeing-index/prototype/exports/` and approved by user:
+  - `Slate Kinetic Slice 4 — Global Heatmap (Dark & Light)` (`f4457407-fc3d-80df-8009-2ce08125fc8c`)
+  - `Slate Kinetic Slice 4 — Heatmap States: Offline, Error & Loading (Dark & Light)` (`f4457407-fc3d-80df-8009-2ce091a829e3`)
+  - `Slate Kinetic Slice 4 — Topic Drill-Down (Dark & Light)` (`f4457407-fc3d-80df-8009-2cdfd6df4c51`)
+  - `Slate Kinetic Slice 4 — Drill-Down Offline & Pulse Entry (Dark & Light)` (`f4457407-fc3d-80df-8009-2cdffecf7ef5`)
+  - `Slate Kinetic Slice 4 — Wellbeing Index & Methodology (Dark & Light)` (`f4457407-fc3d-80df-8009-2ce02dab2d6e`)
+  - `Slate Kinetic Slice 4 — Methodology Offline & Drill-Down Loading (Dark & Light)` (`f4457407-fc3d-80df-8009-2ce0e750bb4b`)
+- **Routes (behind Device-Loss Disclosure guard):** `/pulse/heatmap`, `/pulse/heatmap/:topicId?window=7d|30d|all` (drill-down follows selected heatmap window; default `30d`), `/pulse/methodology`. `Collective pulse` entry card below the Weekly Quota card on `/pulse` with `Heatmap` and `Methodology` CTAs.
+- **Implemented Screens & Components:** `PulseHeatmapScreen`, `PulseTopicDrilldownScreen`, `PulseMethodologyScreen`; widgets `SbHeatLevelBadge`, `SbHeatScaleLegend`, `SbPrivacyLegendCard`, `SbHeatmapCellCard`, `SbEmptySuppressionCard`, `SbOfflineErrorCard`, `SbTrendBars`, `SbTopRegionRow`, `SbPulseCollectiveEntryCard`, `SbWeightsVersionPill`, `SbConfidenceBandBar`, `SbDimensionScoreRow`, `SbSnapshotRegionCard`, `SbMethodologyCaveatsCard` and formatters (`pulse_heatmap_formatters.dart`); bundled human-readable region names in pure-Dart `lib/domain/pulse/pulse_regions.dart` with code fallback.
+- **Presentation rules:** ranked regional grid/list (no map package); `L1`–`L5` ramp derived from existing Slate Kinetic tokens (neutral slate → ocean/shield blue → ember peak) paired with dot/crosshatch pattern, `L#`, level name, and rounded numeric counts (never color alone); quintile buckets of `writings_rounded` within the current response; `FontFeature.tabularFigures()` on counts/scores/bands/ranks; `SbTrendBars` switches to numeric list/grid at narrow width or `>= 1.75x` text scale; decorative band/pattern painters excluded from semantics.
+- **Invariants:** Persistent **Approximate location & privacy** legend in every state (IP-derived approximate region, VPN/proxy skew, 20+ distinct contributors, nearest-5 rounding, no raw IP stored/logged); exact suppressed copy `Not enough contributors yet in this region` (never render `0`); country remainder labeled `Other areas in <country name>` when that country's regions are also shown; mixed suppression renders cells + neutral exact-copy banner; no persisted heatmap/index cache (offline shows truthful Retry placeholder, methodology renders bundled `v1` method + caveats offline); unknown future `weights_version` displayed verbatim; methodology always shows named dimensions, confidence bands, and non-diagnostic caveats; no individual/sub-threshold scores.

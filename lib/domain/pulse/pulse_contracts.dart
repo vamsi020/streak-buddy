@@ -1,3 +1,5 @@
+export 'pulse_heatmap.dart';
+export 'pulse_index.dart';
 export 'pulse_models.dart';
 export 'pulse_quota.dart';
 export 'pulse_topics.dart';

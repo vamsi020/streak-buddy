@@ -1,0 +1,136 @@
+{
+  "description": "Shared suppression, rounding, residual country rollup, alias-merge, and global-trend parity vectors for Spec 004 H1 (ADR 010, ADR 011). Named cases mirror supabase/tests/007_pulse_heatmap_contract.sql.",
+  "contract": {
+    "min_k": 20,
+    "rounding_step": 5,
+    "rounding_rule": "nearest_5_half_up",
+    "rollup_order": ["region", "country", "omit"]
+  },
+  "cases": [
+    {
+      "name": "subregion_k19_50_writings_suppressed",
+      "kind": "region",
+      "topic_id": "technology",
+      "region_code": "US-CA",
+      "region_level": "region",
+      "contributors": 19,
+      "writings": 50,
+      "expected_emitted": false,
+      "expected_contributors_rounded": null,
+      "expected_writings_rounded": null,
+      "note": "Distinct contributors (19) below k=20 are suppressed even with 50 writings; the residual US country row is also suppressed at 19."
+    },
+    {
+      "name": "region_k20_emitted",
+      "kind": "region",
+      "topic_id": "community",
+      "region_code": "GB-LND",
+      "region_level": "region",
+      "contributors": 20,
+      "writings": 20,
+      "expected_emitted": true,
+      "expected_contributors_rounded": 20,
+      "expected_writings_rounded": 20
+    },
+    {
+      "name": "region_k23_rounds_to_25",
+      "kind": "region",
+      "topic_id": "climate",
+      "region_code": "IN-MH",
+      "region_level": "region",
+      "contributors": 23,
+      "writings": 23,
+      "expected_emitted": true,
+      "expected_contributors_rounded": 25,
+      "expected_writings_rounded": 25
+    },
+    {
+      "name": "economy_emitted_region_excluded_from_remainder",
+      "kind": "region",
+      "topic_id": "economy",
+      "region_code": "IN-MH",
+      "region_level": "region",
+      "contributors": 20,
+      "writings": 20,
+      "expected_emitted": true,
+      "expected_contributors_rounded": 20,
+      "expected_writings_rounded": 20
+    },
+    {
+      "name": "subregion_k12_joins_country_remainder_suppressed",
+      "kind": "region",
+      "topic_id": "economy",
+      "region_code": "IN-KA",
+      "region_level": "region",
+      "contributors": 12,
+      "writings": 12,
+      "expected_emitted": false,
+      "expected_contributors_rounded": null,
+      "expected_writings_rounded": null
+    },
+    {
+      "name": "subregion_k10_joins_country_remainder_suppressed",
+      "kind": "region",
+      "topic_id": "economy",
+      "region_code": "IN-DL",
+      "region_level": "region",
+      "contributors": 10,
+      "writings": 10,
+      "expected_emitted": false,
+      "expected_contributors_rounded": null,
+      "expected_writings_rounded": null
+    },
+    {
+      "name": "country_remainder_12_plus_10_rounds_to_20",
+      "kind": "country_remainder",
+      "topic_id": "economy",
+      "region_code": "IN",
+      "region_level": "country",
+      "contributors": 22,
+      "writings": 22,
+      "expected_emitted": true,
+      "expected_contributors_rounded": 20,
+      "expected_writings_rounded": 20,
+      "rollup_from": [
+        { "region_code": "IN-KA", "contributors": 12, "writings": 12 },
+        { "region_code": "IN-DL", "contributors": 10, "writings": 10 }
+      ],
+      "excluded_emitted_regions": [
+        { "region_code": "IN-MH", "contributors": 20, "writings": 20 }
+      ],
+      "note": "Residual country IN contains only suppressed sub-regions (12 + 10 = 22, rounded 20), never the emitted IN-MH 20 (which would yield 42)."
+    },
+    {
+      "name": "merged_alias_contributor_counted_once",
+      "kind": "alias_merge",
+      "topic_id": "rest-balance",
+      "region_code": "CA-ON",
+      "region_level": "region",
+      "contributors": 20,
+      "writings": 21,
+      "expected_emitted": true,
+      "expected_contributors_rounded": 20,
+      "expected_writings_rounded": 20,
+      "alias_chain": ["old-rest-v1", "old-rest-v2", "rest-balance"],
+      "note": "A contributor writing under an alias and the canonical topic counts once; a writing tagged with both alias and canonical counts once."
+    },
+    {
+      "name": "global_trend_same_contributor_two_regions_counted_once",
+      "kind": "global_trend",
+      "topic_id": "health",
+      "region_code": "GLOBAL",
+      "region_level": "global",
+      "contributors": 20,
+      "writings": 30,
+      "expected_emitted": true,
+      "expected_contributors_rounded": 20,
+      "expected_writings_rounded": 30,
+      "region_breakdown": [
+        { "region_code": "US-CA", "contributors": 15, "writings": 15 },
+        { "region_code": "US-NY", "contributors": 15, "writings": 15 }
+      ],
+      "overlap_contributors": 10,
+      "note": "Global distinct contributors are 20 (not the summed 30); writing count is 30."
+    }
+  ]
+}

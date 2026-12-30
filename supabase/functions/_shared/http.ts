@@ -12,7 +12,7 @@ const CORS_HEADERS: Record<string, string> = {
   "access-control-allow-origin": "*",
   "access-control-allow-headers":
     "authorization, x-client-info, apikey, content-type",
-  "access-control-allow-methods": "POST, OPTIONS",
+  "access-control-allow-methods": "GET, POST, OPTIONS",
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
 };
@@ -48,6 +48,16 @@ export function requirePostMethod(req: Request): Response | null {
   }
   if (req.method !== "POST") {
     return errorResponse(405, "method_not_allowed", "Only POST is allowed.");
+  }
+  return null;
+}
+
+export function requireGetMethod(req: Request): Response | null {
+  if (req.method === "OPTIONS") {
+    return corsPreflightResponse();
+  }
+  if (req.method !== "GET") {
+    return errorResponse(405, "method_not_allowed", "Only GET is allowed.");
   }
   return null;
 }
@@ -125,6 +135,27 @@ export async function readJsonBody(
       ),
     };
   }
+}
+
+const REQUEST_ID_RE = /^[A-Za-z0-9._-]{1,64}$/;
+const IPV4_SHAPED_RE = /^\d{1,3}(?:\.\d{1,3}){3}$/;
+
+/**
+ * Returns a safe structured request ID: accepts a client `x-request-id` only
+ * when it matches a bounded opaque token pattern and is not IPv4-shaped,
+ * otherwise generates a server UUID. Prevents IPs or unbounded junk headers
+ * from reaching logs.
+ */
+export function resolveRequestId(req: Request): string {
+  const raw = req.headers.get("x-request-id");
+  if (
+    raw !== null &&
+    REQUEST_ID_RE.test(raw) &&
+    !IPV4_SHAPED_RE.test(raw)
+  ) {
+    return raw;
+  }
+  return crypto.randomUUID();
 }
 
 export interface SafeLogMeta {
