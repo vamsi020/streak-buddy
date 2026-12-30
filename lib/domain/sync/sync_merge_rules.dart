@@ -104,6 +104,7 @@ HabitWirePayload _habitToUtc(HabitWirePayload h) => HabitWirePayload(
   updatedAt: h.updatedAt.toUtc(),
   archivedAt: h.archivedAt?.toUtc(),
   deletedAt: h.deletedAt?.toUtc(),
+  habitKind: h.habitKind,
 );
 
 HabitPausePeriodWirePayload _pauseToUtc(HabitPausePeriodWirePayload p) =>
@@ -192,6 +193,7 @@ abstract final class SyncMergeRules {
             updatedAt: incomingUtc.updatedAt,
             archivedAt: incomingUtc.archivedAt,
             deletedAt: incomingUtc.deletedAt ?? eventCreatedAt.toUtc(),
+            habitKind: incomingUtc.habitKind,
           )
         : incomingUtc;
 
@@ -234,6 +236,7 @@ abstract final class SyncMergeRules {
       updatedAt: winner.updatedAt,
       archivedAt: winner.archivedAt,
       deletedAt: mergedDeletedAt,
+      habitKind: winner.habitKind,
     );
 
     return MergeResult<HabitWirePayload>(

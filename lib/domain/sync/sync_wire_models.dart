@@ -1,3 +1,4 @@
+import '../models/habit_models.dart';
 import '../models/local_date.dart';
 import 'sync_enums.dart';
 import 'sync_errors.dart';
@@ -93,6 +94,28 @@ LocalDate? _optionalLocalDate(Map<String, Object?> json, String key) {
   }
 }
 
+/// Parses optional `habit_kind` (absent/null defaults to `standard`).
+///
+/// Rejects non-string or unknown values with [SyncErrorCode.invalidPayload].
+HabitKind _optionalHabitKind(Map<String, Object?> json) {
+  final raw = json['habit_kind'];
+  if (raw == null) return HabitKind.standard;
+  if (raw is! String) {
+    throw SyncException(
+      SyncErrorCode.invalidPayload,
+      'Invalid string field "habit_kind".',
+    );
+  }
+  try {
+    return HabitKind.fromWireValue(raw);
+  } on ArgumentError {
+    throw SyncException(
+      SyncErrorCode.invalidPayload,
+      'Invalid habit_kind value.',
+    );
+  }
+}
+
 Map<String, Object?> _requireMap(Map<String, Object?> json, String key) {
   final value = json[key];
   if (value is! Map) {
@@ -135,6 +158,10 @@ final class HabitWirePayload extends SyncEntityPayload {
   final DateTime? archivedAt;
   final DateTime? deletedAt;
 
+  /// Optional wire `habit_kind` (Spec 006); absent decodes to
+  /// [HabitKind.standard].
+  final HabitKind habitKind;
+
   const HabitWirePayload({
     required this.id,
     required this.title,
@@ -150,6 +177,7 @@ final class HabitWirePayload extends SyncEntityPayload {
     required this.updatedAt,
     this.archivedAt,
     this.deletedAt,
+    this.habitKind = HabitKind.standard,
   });
 
   @override
@@ -171,6 +199,7 @@ final class HabitWirePayload extends SyncEntityPayload {
       updatedAt: _requireUtcTimestamp(json, 'updated_at'),
       archivedAt: _optionalUtcTimestamp(json, 'archived_at'),
       deletedAt: _optionalUtcTimestamp(json, 'deleted_at'),
+      habitKind: _optionalHabitKind(json),
     );
   }
 
@@ -190,6 +219,7 @@ final class HabitWirePayload extends SyncEntityPayload {
     'updated_at': updatedAt.toUtc().toIso8601String(),
     'archived_at': archivedAt?.toUtc().toIso8601String(),
     'deleted_at': deletedAt?.toUtc().toIso8601String(),
+    'habit_kind': habitKind.wireValue,
   };
 
   @override
@@ -209,7 +239,8 @@ final class HabitWirePayload extends SyncEntityPayload {
           other.createdAt == createdAt &&
           other.updatedAt == updatedAt &&
           other.archivedAt == archivedAt &&
-          other.deletedAt == deletedAt);
+          other.deletedAt == deletedAt &&
+          other.habitKind == habitKind);
 
   @override
   int get hashCode => Object.hash(
@@ -227,6 +258,7 @@ final class HabitWirePayload extends SyncEntityPayload {
     updatedAt,
     archivedAt,
     deletedAt,
+    habitKind,
   );
 }
 

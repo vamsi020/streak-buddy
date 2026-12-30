@@ -17,6 +17,11 @@ class Habits extends Table {
 
   TextColumn get colorKey => text().named('color_key')();
 
+  /// Semantic kind (`standard` or `reflection`), fixed at creation; existing
+  /// rows default to `standard` (v7).
+  TextColumn get habitKind =>
+      text().named('habit_kind').withDefault(const Constant('standard'))();
+
   TextColumn get frequencyType => text().named('frequency_type')();
 
   IntColumn get targetDaysPerWeek => integer().named('target_days_per_week')();
@@ -39,4 +44,9 @@ class Habits extends Table {
 
   @override
   Set<Column> get primaryKey => {id};
+
+  @override
+  List<String> get customConstraints => const <String>[
+    "CHECK (habit_kind IN ('standard', 'reflection'))",
+  ];
 }

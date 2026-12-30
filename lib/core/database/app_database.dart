@@ -12,6 +12,7 @@ import 'tables/pulse_key_envelope_meta_table.dart';
 import 'tables/pulse_questions_table.dart';
 import 'tables/pulse_topics_table.dart';
 import 'tables/pulse_writings_table.dart';
+import 'tables/reflection_activity_days_table.dart';
 import 'tables/shield_usages_table.dart';
 import 'tables/sync_outbox_table.dart';
 import 'database_backup_policy.dart';
@@ -27,6 +28,7 @@ export 'tables/pulse_key_envelope_meta_table.dart';
 export 'tables/pulse_questions_table.dart';
 export 'tables/pulse_topics_table.dart';
 export 'tables/pulse_writings_table.dart';
+export 'tables/reflection_activity_days_table.dart';
 export 'tables/shield_usages_table.dart';
 export 'tables/sync_outbox_table.dart';
 
@@ -71,6 +73,7 @@ void _validateMigrationUtcTimestamp(
     PulseWritings,
     PulseDrafts,
     PulseKeyEnvelopeMeta,
+    ReflectionActivityDays,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -83,7 +86,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   Future<void> _validateHabitAuditTimestamps() async {
     final rows = await customSelect(
@@ -234,6 +237,18 @@ class AppDatabase extends _$AppDatabase {
             'CREATE INDEX IF NOT EXISTS idx_pulse_writings_week_active '
             'ON pulse_writings(week_key, deleted_at)',
           );
+        }
+
+        if (from < 7) {
+          // Additive defaulted column: existing habits become `standard` with
+          // no changes to other columns or rows. The inline CHECK matches the
+          // v7 table-level check created by `m.createAll()`.
+          await customStatement('''
+            ALTER TABLE habits ADD COLUMN habit_kind TEXT NOT NULL
+            DEFAULT 'standard'
+            CHECK (habit_kind IN ('standard', 'reflection'))
+          ''');
+          await m.createTable(reflectionActivityDays);
         }
       });
     },

@@ -1,0 +1,198 @@
+{
+  "schema_version": 1,
+  "description": "Deterministic weekly (Monday-Sunday) reflection streak vectors for pure-Dart ReflectionStreakEngine (Spec 006 / ADR 014 / D10). Computes current/longest consecutive active weeks, open current-week behavior, no shields, deduplicated local dates, and ignoring dates after today.",
+  "cases": [
+    {
+      "name": "empty_history",
+      "today_local_date": "2026-12-30",
+      "activity_dates": [],
+      "expected": {
+        "current_streak_weeks": 0,
+        "longest_streak_weeks": 0,
+        "has_activity_this_week": false,
+        "has_activity_today": false,
+        "current_week_key": "2026-12-28",
+        "active_week_keys": []
+      }
+    },
+    {
+      "name": "three_consecutive_weeks_current_active",
+      "today_local_date": "2026-12-30",
+      "activity_dates": ["2026-12-16", "2026-12-23", "2026-12-30"],
+      "expected": {
+        "current_streak_weeks": 3,
+        "longest_streak_weeks": 3,
+        "has_activity_this_week": true,
+        "has_activity_today": true,
+        "current_week_key": "2026-12-28",
+        "active_week_keys": ["2026-12-14", "2026-12-21", "2026-12-28"]
+      }
+    },
+    {
+      "name": "current_week_open_without_activity_preserves_streak",
+      "today_local_date": "2026-12-30",
+      "activity_dates": ["2026-12-15", "2026-12-22"],
+      "expected": {
+        "current_streak_weeks": 2,
+        "longest_streak_weeks": 2,
+        "has_activity_this_week": false,
+        "has_activity_today": false,
+        "current_week_key": "2026-12-28",
+        "active_week_keys": ["2026-12-14", "2026-12-21"]
+      }
+    },
+    {
+      "name": "gap_resets_current_streak_but_keeps_longest",
+      "today_local_date": "2026-12-30",
+      "activity_dates": [
+        "2026-12-01",
+        "2026-12-08",
+        "2026-12-16",
+        "2026-12-29"
+      ],
+      "expected": {
+        "current_streak_weeks": 1,
+        "longest_streak_weeks": 3,
+        "has_activity_this_week": true,
+        "has_activity_today": false,
+        "current_week_key": "2026-12-28",
+        "active_week_keys": [
+          "2026-11-30",
+          "2026-12-07",
+          "2026-12-14",
+          "2026-12-28"
+        ]
+      }
+    },
+    {
+      "name": "gap_in_previous_week_with_open_current_resets_to_zero",
+      "today_local_date": "2026-12-30",
+      "activity_dates": ["2026-12-01", "2026-12-08", "2026-12-16"],
+      "expected": {
+        "current_streak_weeks": 0,
+        "longest_streak_weeks": 3,
+        "has_activity_this_week": false,
+        "has_activity_today": false,
+        "current_week_key": "2026-12-28",
+        "active_week_keys": [
+          "2026-11-30",
+          "2026-12-07",
+          "2026-12-14"
+        ]
+      }
+    },
+    {
+      "name": "sunday_and_monday_in_same_week_count_once",
+      "today_local_date": "2026-12-27",
+      "activity_dates": ["2026-12-21", "2026-12-27"],
+      "expected": {
+        "current_streak_weeks": 1,
+        "longest_streak_weeks": 1,
+        "has_activity_this_week": true,
+        "has_activity_today": true,
+        "current_week_key": "2026-12-21",
+        "active_week_keys": ["2026-12-21"]
+      }
+    },
+    {
+      "name": "sunday_activity_is_previous_week_on_monday_open_current",
+      "today_local_date": "2026-12-28",
+      "activity_dates": ["2026-12-27"],
+      "expected": {
+        "current_streak_weeks": 1,
+        "longest_streak_weeks": 1,
+        "has_activity_this_week": false,
+        "has_activity_today": false,
+        "current_week_key": "2026-12-28",
+        "active_week_keys": ["2026-12-21"]
+      }
+    },
+    {
+      "name": "sunday_week_boundaries_preserve_prior_consecutive_weeks",
+      "today_local_date": "2026-12-28",
+      "activity_dates": ["2026-12-14", "2026-12-20", "2026-12-27"],
+      "expected": {
+        "current_streak_weeks": 2,
+        "longest_streak_weeks": 2,
+        "has_activity_this_week": false,
+        "has_activity_today": false,
+        "current_week_key": "2026-12-28",
+        "active_week_keys": ["2026-12-14", "2026-12-21"]
+      }
+    },
+    {
+      "name": "duplicate_dates_in_same_week_do_not_inflate_streak",
+      "today_local_date": "2026-12-30",
+      "activity_dates": [
+        "2026-12-28",
+        "2026-12-28",
+        "2026-12-29",
+        "2026-12-29"
+      ],
+      "expected": {
+        "current_streak_weeks": 1,
+        "longest_streak_weeks": 1,
+        "has_activity_this_week": true,
+        "has_activity_today": false,
+        "current_week_key": "2026-12-28",
+        "active_week_keys": ["2026-12-28"]
+      }
+    },
+    {
+      "name": "future_dates_after_today_ignored",
+      "today_local_date": "2026-12-30",
+      "activity_dates": ["2026-12-30", "2027-01-05"],
+      "expected": {
+        "current_streak_weeks": 1,
+        "longest_streak_weeks": 1,
+        "has_activity_this_week": true,
+        "has_activity_today": true,
+        "current_week_key": "2026-12-28",
+        "active_week_keys": ["2026-12-28"]
+      }
+    },
+    {
+      "name": "cross_year_boundary_consecutive_weeks",
+      "today_local_date": "2027-01-06",
+      "activity_dates": ["2026-12-23", "2026-12-30", "2027-01-05"],
+      "expected": {
+        "current_streak_weeks": 3,
+        "longest_streak_weeks": 3,
+        "has_activity_this_week": true,
+        "has_activity_today": false,
+        "current_week_key": "2027-01-04",
+        "active_week_keys": [
+          "2026-12-21",
+          "2026-12-28",
+          "2027-01-04"
+        ]
+      }
+    },
+    {
+      "name": "current_week_open_after_single_previous_week",
+      "today_local_date": "2026-12-30",
+      "activity_dates": ["2026-12-23"],
+      "expected": {
+        "current_streak_weeks": 1,
+        "longest_streak_weeks": 1,
+        "has_activity_this_week": false,
+        "has_activity_today": false,
+        "current_week_key": "2026-12-28",
+        "active_week_keys": ["2026-12-21"]
+      }
+    },
+    {
+      "name": "only_today_active",
+      "today_local_date": "2026-12-30",
+      "activity_dates": ["2026-12-30"],
+      "expected": {
+        "current_streak_weeks": 1,
+        "longest_streak_weeks": 1,
+        "has_activity_this_week": true,
+        "has_activity_today": true,
+        "current_week_key": "2026-12-28",
+        "active_week_keys": ["2026-12-28"]
+      }
+    }
+  ]
+}

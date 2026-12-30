@@ -82,6 +82,25 @@ Frozen canonical AES-256-GCM associated data (AAD) vectors for
 `"<writing_id>|<cipher_version>"` (strictly excluding `author_id`) with
 expected unpadded base64url and lowercase hex bytes.
 
+## `reflection_streak_vectors.json`
+
+Deterministic weekly reflection streak vectors for pure-Dart
+`ReflectionStreakEngine` (Spec 006 / ADR 014 / D10). Each case specifies
+`today_local_date`, deduplicated/ignored-future `activity_dates`, and expected
+`current_streak_weeks`, `longest_streak_weeks`, `has_activity_this_week`,
+`has_activity_today`, Monday `current_week_key`, and sorted
+`active_week_keys`:
+
+- Empty history, single-day activity, and duplicate dates within one week.
+- Three consecutive active weeks including the current week.
+- Open current week with no activity yet preserving the prior consecutive run.
+- A gap resetting the current streak while retaining the historical longest
+  run, including a gap in the immediately preceding week.
+- Sunday/Monday week boundaries, including Sunday activity belonging to the
+  previous Monday–Sunday week on a new Monday.
+- Cross-year boundary weeks and ignoring activity dates after today.
+- No shields and no interaction with habit `StreakEngine` state.
+
 ## `pulse_heatmap_response_vectors.json`
 
 Frozen response-contract parity vectors for `GET /functions/v1/get-pulse-heatmap`
@@ -140,6 +159,7 @@ ADR 016), matching `supabase/tests/008_pulse_index.sql`:
 
 ### Verification (Social Pulse)
 - **Dart (S1):** `test/domain/pulse/pulse_domain_test.dart`
+- **Dart (Spec 006 R1):** `test/domain/pulse/pulse_reflection_streak_test.dart` (`reflection_streak_vectors.json` + D10 independence)
 - **Dart (H1):** `test/domain/pulse/pulse_heatmap_test.dart` (`pulse_heatmap_response_vectors.json` + `pulse_suppression_vectors.json`), `test/domain/pulse/pulse_regions_test.dart`
 - **Dart (H4):** `test/features/pulse/pulse_heatmap_remote_data_source_test.dart`, `test/features/pulse/pulse_heatmap_controller_test.dart`
 - **Dart (H5):** `test/features/pulse/pulse_heatmap_formatters_test.dart`, `test/features/pulse/pulse_heatmap_ui_test.dart`
@@ -149,6 +169,10 @@ ADR 016), matching `supabase/tests/008_pulse_index.sql`:
 - **SQL (H7a):** `supabase/tests/008_pulse_index.sql` (`pulse_index_vectors.json`)
 - **Deno (H2):** `supabase/functions/_tests/get_pulse_heatmap_test.ts` (`pulse_heatmap_response_vectors.json`)
 - **Local E2E (H6):** `scripts/e2e-local-stack.ts` via `./scripts/run-local-e2e.sh` (isolated synthetic heatmap/index privacy checks)
+
+### Verification (Spec 006 R1)
+- **Dart:** `test/domain/models/habit_kind_test.dart`, `test/domain/sync/sync_contracts_test.dart` (`HabitKind` + optional wire `habit_kind`), `test/core/database/app_database_test.dart` (populated v6→v7 migration), `test/domain/pulse/pulse_reflection_streak_test.dart` (`reflection_streak_vectors.json`).
+- **SQL:** `supabase/tests/010_reflection_habit_activity_rls.sql` (`habits.habit_kind` default/CHECK and `pulse_activity_days` RLS/owner-only/cascade).
 
 ### Verification (Spec 004 independent QA)
 - **SQL black-box (QA):** `supabase/tests/009_qa_pulse_heatmap_index.sql` (`./supabase/tests/run.sh`).
