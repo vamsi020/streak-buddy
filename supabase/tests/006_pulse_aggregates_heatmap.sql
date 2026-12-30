@@ -8,6 +8,13 @@
 
 BEGIN;
 
+-- Isolate this suite from any pre-existing local demo/seed data. Both the
+-- cleanup and all synthetic inserts below live inside this transaction and
+-- are rolled back at the end, leaving local seed data untouched.
+DELETE FROM public.pulse_classifications;
+DELETE FROM public.pulse_writings;
+DELETE FROM public.pulse_aggregates;
+
 CREATE OR REPLACE FUNCTION pg_temp.assert_fails(
   p_label text,
   p_sql text,
