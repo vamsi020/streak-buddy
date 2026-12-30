@@ -1,10 +1,11 @@
 ---
 id: 006-reflection-habit-unified-ritual-home
 title: Reflection Habit & Unified Ritual Home
-status: in_progress
+status: done
 created: 2026-12-29T23:47:11.247Z
-updated: 2026-12-30T14:43:48.489Z
+updated: 2026-12-30T15:00:36.148Z
 issue: 16
+promoted: [context, domain:offline-core, domain:cloud-sync, domain:design-system]
 ---
 
 # Reflection Habit & Unified Ritual Home
