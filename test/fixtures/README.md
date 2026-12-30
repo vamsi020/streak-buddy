@@ -149,3 +149,8 @@ ADR 016), matching `supabase/tests/008_pulse_index.sql`:
 - **SQL (H7a):** `supabase/tests/008_pulse_index.sql` (`pulse_index_vectors.json`)
 - **Deno (H2):** `supabase/functions/_tests/get_pulse_heatmap_test.ts` (`pulse_heatmap_response_vectors.json`)
 - **Local E2E (H6):** `scripts/e2e-local-stack.ts` via `./scripts/run-local-e2e.sh` (isolated synthetic heatmap/index privacy checks)
+
+### Verification (Spec 004 independent QA)
+- **SQL black-box (QA):** `supabase/tests/009_qa_pulse_heatmap_index.sql` (`./supabase/tests/run.sh`).
+- **Flutter black-box (QA):** `test/qa/pulse_heatmap_methodology_blackbox_test.dart` (`flutter test test/qa`).
+- **Local-stack E2E:** `./scripts/run-local-e2e.sh` exercises live `get-pulse-heatmap` and `compute_pulse_index_snapshot` privacy/suppression/window/drill-down/index scenarios.
