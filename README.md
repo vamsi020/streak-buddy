@@ -90,7 +90,7 @@ deno test --allow-read supabase/functions/
   ```bash
   psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -f scripts/seed-local-demo.sql
   ```
-- **Backfill Social Pulse demo data (encrypted writings, classifications, key envelopes, and `public_pulse_heatmap` aggregates):**
+- **Backfill Social Pulse demo data (encrypted writings, classifications, key envelopes, `public_pulse_heatmap` aggregates, and `pulse_index_snapshots` for every complete UTC ISO week):**
   ```bash
   psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -f scripts/seed-pulse-demo.sql
   ```
