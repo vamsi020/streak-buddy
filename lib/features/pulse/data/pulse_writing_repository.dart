@@ -197,11 +197,9 @@ final class PulseWritingRepository {
     ).toJson();
 
     await _db.transaction(() async {
-      final currentWeekRows = await (_db.select(_db.pulseWritings)
-            ..where(
-              (t) => t.weekKey.equals(weekKey) & t.deletedAt.isNull(),
-            ))
-          .get();
+      final currentWeekRows = await (_db.select(
+        _db.pulseWritings,
+      )..where((t) => t.weekKey.equals(weekKey) & t.deletedAt.isNull())).get();
 
       final quota = evaluateWeeklyQuota(
         currentWeekRows.map(_rowToMetadata),
@@ -607,9 +605,9 @@ final class PulseWritingRepository {
   Future<PulseQuotaSnapshot> getQuotaSnapshot() async {
     final today = _clock.todayLocalDate();
     final weekKey = weekKeyStringForLocalDate(today);
-    final rows = await (_db.select(_db.pulseWritings)
-          ..where((t) => t.weekKey.equals(weekKey) & t.deletedAt.isNull()))
-        .get();
+    final rows = await (_db.select(
+      _db.pulseWritings,
+    )..where((t) => t.weekKey.equals(weekKey) & t.deletedAt.isNull())).get();
     return evaluateWeeklyQuota(rows.map(_rowToMetadata), today);
   }
 
@@ -636,6 +634,68 @@ final class PulseWritingRepository {
     )..orderBy([(t) => OrderingTerm.asc(t.activityDate)])).get();
     return List<LocalDate>.unmodifiable([
       for (final row in rows) LocalDate.parse(row.activityDate),
+    ]);
+  }
+
+  /// Streams the distinct non-null `question_id` values of **all** local
+  /// `pulse_writings` rows, including soft-deleted rows.
+  ///
+  /// Drafts (`pulse_drafts`) never appear here, so a saved draft never marks a
+  /// Weekly Reset question as read. Deleting a writing keeps its question
+  /// answered.
+  Stream<Set<String>> watchAnsweredQuestionIds() {
+    return _db.select(_db.pulseWritings).watch().map((rows) {
+      final ids = <String>{};
+      for (final row in rows) {
+        final questionId = row.questionId;
+        if (questionId != null && questionId.isNotEmpty) {
+          ids.add(questionId);
+        }
+      }
+      return Set<String>.unmodifiable(ids);
+    });
+  }
+
+  /// Returns the active reflection habit IDs that currently have an active
+  /// (non-deleted) check-in for `clock.todayLocalDate()`, ordered by the
+  /// habit's active ordering (`created_at ASC, id ASC`).
+  ///
+  /// Used after a successful create/extend save to decide whether the combined
+  /// `Reflection saved · Checked in` confirmation (and its Undo) applies.
+  /// Returns an empty list when no active reflection habit exists, archived
+  /// habits are excluded, or the post-save check-in hook failed.
+  Future<List<String>> getActiveReflectionHabitIdsCheckedInToday() async {
+    final todayIso = _clock.todayLocalDate().toIsoString();
+    final habitRows =
+        await (_db.select(_db.habits)
+              ..where(
+                (h) =>
+                    h.habitKind.equals(HabitKind.reflection.wireValue) &
+                    h.archivedAt.isNull() &
+                    h.deletedAt.isNull(),
+              )
+              ..orderBy([
+                (h) => OrderingTerm.asc(h.createdAt),
+                (h) => OrderingTerm.asc(h.id),
+              ]))
+            .get();
+    if (habitRows.isEmpty) {
+      return const <String>[];
+    }
+
+    final checkInRows = await (_db.select(
+      _db.checkIns,
+    )..where((c) => c.deletedAt.isNull() & c.localDate.equals(todayIso))).get();
+    if (checkInRows.isEmpty) {
+      return const <String>[];
+    }
+    final checkedInHabitIds = <String>{
+      for (final row in checkInRows) row.habitId,
+    };
+
+    return List<String>.unmodifiable([
+      for (final habit in habitRows)
+        if (checkedInHabitIds.contains(habit.id)) habit.id,
     ]);
   }
 

@@ -18,6 +18,8 @@ import '../../check_ins/application/check_in_controller.dart';
 import '../application/habit_providers.dart';
 import 'widgets/sb_habit_card.dart';
 import 'widgets/sb_note_bottom_sheet.dart';
+import 'widgets/sb_reflection_habit_card.dart';
+import 'widgets/sb_ritual_entry_pill.dart';
 
 /// Root Today / Home Dashboard (`/`) displaying today's local date, active
 /// habits with live [StreakSnapshot] metrics, one-tap check-in with Undo and
@@ -194,6 +196,63 @@ class _TodayDashboardScreenState extends ConsumerState<TodayDashboardScreen>
     }
   }
 
+  Future<void> _handleReflectionCheckIn(HabitWithStreak item) async {
+    final habitId = item.habit.id;
+    if (_busyHabitIds.contains(habitId)) return;
+
+    if (!item.snapshot.isCompletedToday) {
+      // The reflection check-in control opens the private editor and records
+      // nothing by itself. The save transaction + hook records today's
+      // check-in and activity date.
+      setState(() => _busyHabitIds.add(habitId));
+      try {
+        await context.push(AppRoutes.pulseWrite);
+      } finally {
+        if (mounted) {
+          setState(() => _busyHabitIds.remove(habitId));
+        }
+      }
+      return;
+    }
+
+    setState(() => _busyHabitIds.add(habitId));
+    final controller = ref.read(checkInControllerProvider);
+    final messenger = ScaffoldMessenger.of(context);
+
+    try {
+      await controller.undoCheckInToday(habitId: habitId);
+      unawaited(HapticFeedback.selectionClick());
+      if (!mounted) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            duration: Duration(seconds: 3),
+            content: Text("Undid today's check-in"),
+          ),
+        );
+    } on HabitStateException {
+      if (!mounted) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('This habit is no longer active')),
+        );
+      ref.invalidate(activeHabitsWithStreaksProvider);
+    } catch (_) {
+      if (!mounted) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Could not undo this check-in')),
+        );
+    } finally {
+      if (mounted) {
+        setState(() => _busyHabitIds.remove(habitId));
+      }
+    }
+  }
+
   Future<void> _undoCheckIn(String habitId) async {
     try {
       await ref
@@ -296,6 +355,7 @@ class _TodayDashboardScreenState extends ConsumerState<TodayDashboardScreen>
             _TodayHeader(
               today: today,
               totalShields: habitsData.isEmpty ? null : totalShields,
+              onOpenRitual: () => context.push(AppRoutes.ritual),
               onOpenBadges: () => context.push(AppRoutes.badges),
               onOpenProfile: () => context.push(AppRoutes.profile),
             ),
@@ -357,14 +417,7 @@ class _TodayDashboardScreenState extends ConsumerState<TodayDashboardScreen>
                           children: [
                             ...summaryWidgets,
                             for (var i = 0; i < items.length; i++) ...[
-                              SbHabitCard(
-                                item: items[i],
-                                isBusy: _busyHabitIds.contains(items[i].habit.id),
-                                onOpenDetail: () =>
-                                    context.push('/habits/${items[i].habit.id}'),
-                                onToggleCheckIn: () =>
-                                    _handleToggleCheckIn(items[i]),
-                              ),
+                              _buildHabitCard(items[i], spacing),
                               if (i < items.length - 1)
                                 SizedBox(height: spacing.md),
                             ],
@@ -388,9 +441,11 @@ class _TodayDashboardScreenState extends ConsumerState<TodayDashboardScreen>
                             ),
                             children: [
                               ...summaryWidgets,
-                              for (var rowIndex = 0;
-                                  rowIndex < rowCount;
-                                  rowIndex++) ...[
+                              for (
+                                var rowIndex = 0;
+                                rowIndex < rowCount;
+                                rowIndex++
+                              ) ...[
                                 _buildHabitRow(items, rowIndex, spacing),
                                 if (rowIndex < rowCount - 1)
                                   SizedBox(height: spacing.lg),
@@ -410,6 +465,23 @@ class _TodayDashboardScreenState extends ConsumerState<TodayDashboardScreen>
     );
   }
 
+  Widget _buildHabitCard(HabitWithStreak item, StreakBuddySpacing spacing) {
+    if (item.habit.habitKind.isReflection) {
+      return SbReflectionHabitCard(
+        item: item,
+        isBusy: _busyHabitIds.contains(item.habit.id),
+        onOpenDetail: () => context.push('/habits/${item.habit.id}'),
+        onCheckIn: () => _handleReflectionCheckIn(item),
+      );
+    }
+    return SbHabitCard(
+      item: item,
+      isBusy: _busyHabitIds.contains(item.habit.id),
+      onOpenDetail: () => context.push('/habits/${item.habit.id}'),
+      onToggleCheckIn: () => _handleToggleCheckIn(item),
+    );
+  }
+
   Widget _buildHabitRow(
     List<HabitWithStreak> items,
     int rowIndex,
@@ -422,24 +494,12 @@ class _TodayDashboardScreenState extends ConsumerState<TodayDashboardScreen>
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: SbHabitCard(
-            item: left,
-            isBusy: _busyHabitIds.contains(left.habit.id),
-            onOpenDetail: () => context.push('/habits/${left.habit.id}'),
-            onToggleCheckIn: () => _handleToggleCheckIn(left),
-          ),
-        ),
+        Expanded(child: _buildHabitCard(left, spacing)),
         SizedBox(width: spacing.lg),
         Expanded(
           child: right == null
               ? const SizedBox.shrink()
-              : SbHabitCard(
-                  item: right,
-                  isBusy: _busyHabitIds.contains(right.habit.id),
-                  onOpenDetail: () => context.push('/habits/${right.habit.id}'),
-                  onToggleCheckIn: () => _handleToggleCheckIn(right),
-                ),
+              : _buildHabitCard(right, spacing),
         ),
       ],
     );
@@ -449,12 +509,14 @@ class _TodayDashboardScreenState extends ConsumerState<TodayDashboardScreen>
 class _TodayHeader extends StatelessWidget {
   final LocalDate today;
   final int? totalShields;
+  final VoidCallback onOpenRitual;
   final VoidCallback onOpenBadges;
   final VoidCallback onOpenProfile;
 
   const _TodayHeader({
     required this.today,
     required this.totalShields,
+    required this.onOpenRitual,
     required this.onOpenBadges,
     required this.onOpenProfile,
   });
@@ -465,6 +527,56 @@ class _TodayHeader extends StatelessWidget {
     final spacing = context.sbSpacing;
     final textTheme = Theme.of(context).textTheme;
 
+    final titleBlock = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          formatLocalDateHeader(today),
+          style: textTheme.labelMedium?.copyWith(color: colors.textSecondary),
+        ),
+        const SizedBox(height: 2),
+        Semantics(
+          header: true,
+          child: Text('Today', style: textTheme.displaySmall),
+        ),
+      ],
+    );
+
+    final actions = Wrap(
+      alignment: WrapAlignment.end,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: spacing.xs,
+      runSpacing: spacing.xs,
+      children: [
+        if (totalShields != null) SbShieldPill(shieldsRemaining: totalShields!),
+        SbRitualEntryPill(onPressed: onOpenRitual),
+        IconButton(
+          tooltip: 'Badges',
+          onPressed: onOpenBadges,
+          icon: const Icon(Icons.emoji_events_outlined),
+        ),
+        IconButton(
+          tooltip: 'Profile',
+          onPressed: onOpenProfile,
+          icon: Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: colors.surfaceSubtle,
+              shape: BoxShape.circle,
+              border: Border.all(color: colors.borderHairline, width: 1),
+            ),
+            child: Icon(
+              Icons.person_outline_rounded,
+              size: 18,
+              color: colors.textPrimary,
+            ),
+          ),
+        ),
+      ],
+    );
+
     return Padding(
       padding: EdgeInsets.fromLTRB(
         spacing.lg,
@@ -472,56 +584,31 @@ class _TodayHeader extends StatelessWidget {
         spacing.sm,
         spacing.xs,
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(
-            child: Column(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final useStackedLayout =
+              MediaQuery.textScalerOf(context).scale(1) >= 1.5 ||
+              constraints.maxWidth < 360;
+          if (useStackedLayout) {
+            return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  formatLocalDateHeader(today),
-                  style: textTheme.labelMedium?.copyWith(
-                    color: colors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Semantics(
-                  header: true,
-                  child: Text('Today', style: textTheme.displaySmall),
-                ),
+                titleBlock,
+                SizedBox(height: spacing.xs),
+                Align(alignment: Alignment.centerLeft, child: actions),
               ],
-            ),
-          ),
-          if (totalShields != null) ...[
-            SbShieldPill(shieldsRemaining: totalShields!),
-            SizedBox(width: spacing.xs),
-          ],
-          IconButton(
-            tooltip: 'Badges',
-            onPressed: onOpenBadges,
-            icon: const Icon(Icons.emoji_events_outlined),
-          ),
-          IconButton(
-            tooltip: 'Profile',
-            onPressed: onOpenProfile,
-            icon: Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: colors.surfaceSubtle,
-                shape: BoxShape.circle,
-                border: Border.all(color: colors.borderHairline, width: 1),
-              ),
-              child: Icon(
-                Icons.person_outline_rounded,
-                size: 18,
-                color: colors.textPrimary,
-              ),
-            ),
-          ),
-        ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(child: titleBlock),
+              SizedBox(width: spacing.xs),
+              actions,
+            ],
+          );
+        },
       ),
     );
   }
@@ -673,7 +760,9 @@ class _WeekStrip extends StatelessWidget {
 
     const labels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
     final todayIndex = today.weekday - 1; // 0 = Mon .. 6 = Sun
-    final completedCount = items.where((i) => i.snapshot.isCompletedToday).length;
+    final completedCount = items
+        .where((i) => i.snapshot.isCompletedToday)
+        .length;
     final allDoneToday = items.isNotEmpty && completedCount == items.length;
     final anyDoneToday = completedCount > 0;
 
@@ -742,7 +831,6 @@ class _HabitsSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.sbColors;
     final textTheme = Theme.of(context).textTheme;
 
     return Row(
@@ -755,7 +843,7 @@ class _HabitsSectionHeader extends StatelessWidget {
         ),
         TextButton(
           onPressed: onAddHabit,
-          style: TextButton.styleFrom(foregroundColor: colors.brandPrimary),
+          style: TextButton.styleFrom(foregroundColor: context.sbLinkColor),
           child: const Text('+ Add'),
         ),
       ],

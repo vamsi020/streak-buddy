@@ -220,6 +220,14 @@ final reflectionActivityDatesProvider = StreamProvider<List<LocalDate>>((ref) {
       .watchReflectionActivityDates();
 });
 
+/// Streams the distinct question IDs answered by any local `pulse_writings`
+/// row (including soft-deleted writings; drafts excluded).
+///
+/// Powers the deterministic Weekly Reset suggestion on `/ritual`.
+final answeredQuestionIdsProvider = StreamProvider<Set<String>>((ref) {
+  return ref.watch(pulseWritingRepositoryProvider).watchAnsweredQuestionIds();
+});
+
 /// Derives the weekly reflection streak snapshot from
 /// [reflectionActivityDatesProvider] and today's local date using
 /// [ReflectionStreakEngine] only.

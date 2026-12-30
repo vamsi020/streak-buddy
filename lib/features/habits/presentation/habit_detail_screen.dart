@@ -22,6 +22,11 @@ import 'widgets/sb_note_bottom_sheet.dart';
 /// Detail & History screen (`/habits/:id`) displaying deterministic streak
 /// metrics, weekly progress, today's check-in & note editor, and chronological
 /// history interleaving active check-ins with shield-protected dates.
+///
+/// Reflection habits keep the same layout but use their dedicated check-in
+/// path: pending check-in controls (and the pending note action) open the
+/// private Pulse editor without recording a check-in, while a completed
+/// check-in still undoes today only and supports editing its optional note.
 class HabitDetailScreen extends ConsumerStatefulWidget {
   final String habitId;
 
@@ -87,8 +92,30 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen>
     }
   }
 
+  /// Routes a pending reflection habit to the private Pulse editor.
+  ///
+  /// Tapping a reflection check-in control records nothing by itself; a
+  /// successful writing save records today's activity date and runs the
+  /// idempotent reflection-habit check-in hook.
+  Future<void> _openPulseEditor() async {
+    if (_isBusy) return;
+    setState(() => _isBusy = true);
+    try {
+      await context.push(AppRoutes.pulseWrite);
+    } finally {
+      if (mounted) {
+        setState(() => _isBusy = false);
+      }
+    }
+  }
+
   Future<void> _handleToggleCheckIn(HabitWithStreak item) async {
     if (_isBusy) return;
+    if (item.habit.habitKind.isReflection && !item.snapshot.isCompletedToday) {
+      await _openPulseEditor();
+      return;
+    }
+
     setState(() => _isBusy = true);
     final controller = ref.read(checkInControllerProvider);
     final messenger = ScaffoldMessenger.of(context);
@@ -142,6 +169,16 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen>
   }
 
   Future<void> _handleEditTodayNote(HabitWithStreak item) async {
+    if (_isBusy) return;
+    if (item.habit.habitKind.isReflection && !item.snapshot.isCompletedToday) {
+      // Writing is the reflection habit's check-in path. Do not open the
+      // direct check-in note sheet for an incomplete reflection habit; route
+      // to the private editor instead. Once checked in, adding/editing a note
+      // on the existing check-in remains available through the normal path.
+      await _openPulseEditor();
+      return;
+    }
+
     final result = await showCheckInNoteBottomSheet(
       context,
       habitTitle: item.habit.title,
@@ -287,8 +324,15 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen>
               appliedShieldUsages: item.appliedShieldUsages,
             );
             final accent = context.sbColors.habitAccent(item.habit.colorKey);
+            final emptyHistoryCard = _EmptyHistoryCard(
+              actionLabel: item.habit.habitKind.isReflection
+                  ? 'Write reflection to check in'
+                  : 'Check in for today',
+            );
 
-            final todayDate = ref.watch(localDateClockProvider).todayLocalDate();
+            final todayDate = ref
+                .watch(localDateClockProvider)
+                .todayLocalDate();
 
             return LayoutBuilder(
               builder: (context, constraints) {
@@ -359,9 +403,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen>
                                     ),
                                   ),
                                   if (historyEntries.isEmpty)
-                                    const SliverToBoxAdapter(
-                                      child: _EmptyHistoryCard(),
-                                    )
+                                    SliverToBoxAdapter(child: emptyHistoryCard)
                                   else
                                     SliverList.separated(
                                       itemCount: historyEntries.length,
@@ -418,9 +460,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen>
                               spacing.lg,
                               spacing.xxxl,
                             ),
-                            sliver: const SliverToBoxAdapter(
-                              child: _EmptyHistoryCard(),
-                            ),
+                            sliver: SliverToBoxAdapter(child: emptyHistoryCard),
                           )
                         else
                           SliverPadding(
@@ -939,6 +979,7 @@ class _TodayCheckInCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isCompleted = item.snapshot.isCompletedToday;
+    final isReflection = item.habit.habitKind.isReflection;
     final note = item.todayCheckIn?.note;
     final colors = context.sbColors;
     final spacing = context.sbSpacing;
@@ -947,6 +988,9 @@ class _TodayCheckInCard extends StatelessWidget {
     final active = colors.statusActive;
     final statusBg = isCompleted ? active.container : colors.surfaceSubtle;
     final statusFg = isCompleted ? active.foreground : colors.textSecondary;
+    // Reflection habits use the approved ocean pen/check treatment regardless
+    // of the habit's chosen accent color.
+    final controlAccent = isReflection ? colors.habitAccent('ocean') : accent;
 
     return SbSurfaceCard(
       padding: EdgeInsets.all(spacing.lg),
@@ -961,14 +1005,12 @@ class _TodayCheckInCard extends StatelessWidget {
             children: [
               Text(
                 'TODAY · ${_formatShortMonthDay(todayDate).toUpperCase()}',
-                style: AppTheme.codeMono(
-                  textTheme,
-                  color: colors.textSecondary,
-                ).copyWith(
-                  fontSize: textTheme.labelSmall?.fontSize,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.6,
-                ),
+                style: AppTheme.codeMono(textTheme, color: colors.textSecondary)
+                    .copyWith(
+                      fontSize: textTheme.labelSmall?.fontSize,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.6,
+                    ),
               ),
               Container(
                 padding: EdgeInsets.symmetric(
@@ -1008,18 +1050,27 @@ class _TodayCheckInCard extends StatelessWidget {
           if (isCompleted)
             OutlinedButton.icon(
               onPressed: isBusy ? null : onToggleCheckIn,
-              icon: Icon(Icons.check_circle_rounded, color: accent.accent),
+              icon: Icon(
+                Icons.check_circle_rounded,
+                color: controlAccent.accent,
+              ),
               label: const Text('Checked in today — Undo'),
             )
           else
             FilledButton.icon(
               onPressed: isBusy ? null : onToggleCheckIn,
               style: FilledButton.styleFrom(
-                backgroundColor: accent.accent,
-                foregroundColor: accent.onAccent,
+                backgroundColor: controlAccent.accent,
+                foregroundColor: controlAccent.onAccent,
               ),
-              icon: const Icon(Icons.check_rounded),
-              label: const Text('Check in for today'),
+              icon: Icon(
+                isReflection ? Icons.edit_rounded : Icons.check_rounded,
+              ),
+              label: Text(
+                isReflection
+                    ? 'Write reflection to check in'
+                    : 'Check in for today',
+              ),
             ),
           SizedBox(height: spacing.md),
           Container(
@@ -1322,7 +1373,9 @@ class SbHistoryRow extends StatelessWidget {
 }
 
 class _EmptyHistoryCard extends StatelessWidget {
-  const _EmptyHistoryCard();
+  final String actionLabel;
+
+  const _EmptyHistoryCard({this.actionLabel = 'Check in for today'});
 
   @override
   Widget build(BuildContext context) {
@@ -1343,7 +1396,7 @@ class _EmptyHistoryCard extends StatelessWidget {
           ),
           SizedBox(height: spacing.xs),
           Text(
-            "Tap 'Check in for today' above to start your streak.",
+            "Tap '$actionLabel' above to start your streak.",
             style: textTheme.bodySmall?.copyWith(color: colors.textSecondary),
             textAlign: TextAlign.center,
           ),

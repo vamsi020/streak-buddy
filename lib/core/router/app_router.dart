@@ -20,12 +20,14 @@ import '../../features/pulse/presentation/pulse_questions_screen.dart';
 import '../../features/pulse/presentation/pulse_recovery_screen.dart';
 import '../../features/pulse/presentation/pulse_topic_drilldown_screen.dart';
 import '../../features/pulse/presentation/pulse_writing_editor_screen.dart';
+import '../../features/pulse/presentation/ritual_home_screen.dart';
 import '../crypto/identity_service.dart';
 
 /// Canonical Slice 1, Slice 2 & Slice 3 route paths.
 abstract final class AppRoutes {
   static const String onboarding = '/onboarding';
   static const String today = '/';
+  static const String ritual = '/ritual';
   static const String newHabit = '/habits/new';
   static const String habitDetail = '/habits/:id';
   static const String editHabit = '/habits/:id/edit';
@@ -115,6 +117,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const TodayDashboardScreen(),
       ),
       GoRoute(
+        path: AppRoutes.ritual,
+        builder: (context, state) => const RitualHomeScreen(),
+      ),
+      GoRoute(
         path: AppRoutes.newHabit,
         builder: (context, state) => const HabitFormScreen(),
       ),
@@ -192,7 +198,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             // Keyed by both route params so deep links/back-forward/hash
             // changes between topics or windows recreate the screen state and
             // issue a fresh query instead of reusing stale state.
-            key: ValueKey<String>('pulse-drilldown-$topicId-${rawWindow ?? ''}'),
+            key: ValueKey<String>(
+              'pulse-drilldown-$topicId-${rawWindow ?? ''}',
+            ),
             topicId: topicId,
             initialWindow: pulseHeatmapWindowFromQuery(rawWindow),
           );
