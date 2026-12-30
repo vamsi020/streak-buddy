@@ -1,0 +1,33 @@
+{
+  "description": "Frozen canonical AES-256-GCM AAD vectors for pulse_writings ciphertext per ADR 012. Strictly excludes author_id. Format: UTF-8 '<writing_id>|<cipher_version>'.",
+  "vectors": [
+    {
+      "writing_id": "11111111-1111-4111-8111-111111111111",
+      "cipher_version": 1,
+      "canonical_utf8": "11111111-1111-4111-8111-111111111111|1",
+      "aad_base64url": "MTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExfDE",
+      "aad_hex": "31313131313131312d313131312d343131312d383131312d3131313131313131313131317c31"
+    },
+    {
+      "writing_id": "550e8400-e29b-41d4-a716-446655440000",
+      "cipher_version": 1,
+      "canonical_utf8": "550e8400-e29b-41d4-a716-446655440000|1",
+      "aad_base64url": "NTUwZTg0MDAtZTI5Yi00MWQ0LWE3MTYtNDQ2NjU1NDQwMDAwfDE",
+      "aad_hex": "35353065383430302d653239622d343164342d613731362d3434363635353434303030307c31"
+    },
+    {
+      "writing_id": "550e8400-e29b-41d4-a716-446655440000",
+      "cipher_version": 2,
+      "canonical_utf8": "550e8400-e29b-41d4-a716-446655440000|2",
+      "aad_base64url": "NTUwZTg0MDAtZTI5Yi00MWQ0LWE3MTYtNDQ2NjU1NDQwMDAwfDI",
+      "aad_hex": "35353065383430302d653239622d343164342d613731362d3434363635353434303030307c32"
+    },
+    {
+      "writing_id": "a9b8c7d6-e5f4-4321-9876-543210fedcba",
+      "cipher_version": 10,
+      "canonical_utf8": "a9b8c7d6-e5f4-4321-9876-543210fedcba|10",
+      "aad_base64url": "YTliOGM3ZDYtZTVmNC00MzIxLTk4NzYtNTQzMjEwZmVkY2JhfDEw",
+      "aad_hex": "61396238633764362d653566342d343332312d393837362d3534333231306665646362617c3130"
+    }
+  ]
+}

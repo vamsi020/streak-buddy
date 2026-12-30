@@ -7,6 +7,11 @@ import 'tables/cloud_account_table.dart';
 import 'tables/habits_table.dart';
 import 'tables/habit_pause_periods_table.dart';
 import 'tables/identity_profile_table.dart';
+import 'tables/pulse_drafts_table.dart';
+import 'tables/pulse_key_envelope_meta_table.dart';
+import 'tables/pulse_questions_table.dart';
+import 'tables/pulse_topics_table.dart';
+import 'tables/pulse_writings_table.dart';
 import 'tables/shield_usages_table.dart';
 import 'tables/sync_outbox_table.dart';
 import 'database_backup_policy.dart';
@@ -17,6 +22,11 @@ export 'tables/cloud_account_table.dart';
 export 'tables/habits_table.dart';
 export 'tables/habit_pause_periods_table.dart';
 export 'tables/identity_profile_table.dart';
+export 'tables/pulse_drafts_table.dart';
+export 'tables/pulse_key_envelope_meta_table.dart';
+export 'tables/pulse_questions_table.dart';
+export 'tables/pulse_topics_table.dart';
+export 'tables/pulse_writings_table.dart';
 export 'tables/shield_usages_table.dart';
 export 'tables/sync_outbox_table.dart';
 
@@ -56,6 +66,11 @@ void _validateMigrationUtcTimestamp(
     ShieldUsages,
     BadgeUnlocks,
     SyncOutbox,
+    PulseQuestions,
+    PulseTopics,
+    PulseWritings,
+    PulseDrafts,
+    PulseKeyEnvelopeMeta,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -68,7 +83,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   Future<void> _validateHabitAuditTimestamps() async {
     final rows = await customSelect(
@@ -202,6 +217,23 @@ class AppDatabase extends _$AppDatabase {
           );
         } else if (from < 5) {
           await m.addColumn(cloudAccount, cloudAccount.primaryHandle);
+        }
+
+        if (from < 6) {
+          // For pre-v4 upgrades, m.createTable(cloudAccount) above already
+          // includes primary_handle and last_pulse_rev from the v6 definition.
+          if (from >= 4) {
+            await m.addColumn(cloudAccount, cloudAccount.lastPulseRev);
+          }
+          await m.createTable(pulseQuestions);
+          await m.createTable(pulseTopics);
+          await m.createTable(pulseWritings);
+          await m.createTable(pulseDrafts);
+          await m.createTable(pulseKeyEnvelopeMeta);
+          await customStatement(
+            'CREATE INDEX IF NOT EXISTS idx_pulse_writings_week_active '
+            'ON pulse_writings(week_key, deleted_at)',
+          );
         }
       });
     },

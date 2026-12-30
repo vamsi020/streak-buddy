@@ -631,6 +631,18 @@ class $CloudAccountTable extends CloudAccount
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _lastPulseRevMeta = const VerificationMeta(
+    'lastPulseRev',
+  );
+  @override
+  late final GeneratedColumn<int> lastPulseRev = GeneratedColumn<int>(
+    'last_pulse_rev',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _lastSyncedAtMeta = const VerificationMeta(
     'lastSyncedAt',
   );
@@ -694,6 +706,7 @@ class $CloudAccountTable extends CloudAccount
     accountState,
     visibilityTier,
     lastPulledRev,
+    lastPulseRev,
     lastSyncedAt,
     lastSyncError,
     claimIdempotencyKey,
@@ -754,6 +767,15 @@ class $CloudAccountTable extends CloudAccount
         lastPulledRev.isAcceptableOrUnknown(
           data['last_pulled_rev']!,
           _lastPulledRevMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_pulse_rev')) {
+      context.handle(
+        _lastPulseRevMeta,
+        lastPulseRev.isAcceptableOrUnknown(
+          data['last_pulse_rev']!,
+          _lastPulseRevMeta,
         ),
       );
     }
@@ -833,6 +855,10 @@ class $CloudAccountTable extends CloudAccount
         DriftSqlType.int,
         data['${effectivePrefix}last_pulled_rev'],
       )!,
+      lastPulseRev: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_pulse_rev'],
+      )!,
       lastSyncedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}last_synced_at'],
@@ -872,6 +898,9 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
   final String accountState;
   final String visibilityTier;
   final int lastPulledRev;
+
+  /// Incremental cursor for `pulse_pull` (reset on disconnect or user switch).
+  final int lastPulseRev;
   final String? lastSyncedAt;
   final String? lastSyncError;
   final String? claimIdempotencyKey;
@@ -884,6 +913,7 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
     required this.accountState,
     required this.visibilityTier,
     required this.lastPulledRev,
+    required this.lastPulseRev,
     this.lastSyncedAt,
     this.lastSyncError,
     this.claimIdempotencyKey,
@@ -903,6 +933,7 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
     map['account_state'] = Variable<String>(accountState);
     map['visibility_tier'] = Variable<String>(visibilityTier);
     map['last_pulled_rev'] = Variable<int>(lastPulledRev);
+    map['last_pulse_rev'] = Variable<int>(lastPulseRev);
     if (!nullToAbsent || lastSyncedAt != null) {
       map['last_synced_at'] = Variable<String>(lastSyncedAt);
     }
@@ -929,6 +960,7 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
       accountState: Value(accountState),
       visibilityTier: Value(visibilityTier),
       lastPulledRev: Value(lastPulledRev),
+      lastPulseRev: Value(lastPulseRev),
       lastSyncedAt: lastSyncedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(lastSyncedAt),
@@ -955,6 +987,7 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
       accountState: serializer.fromJson<String>(json['accountState']),
       visibilityTier: serializer.fromJson<String>(json['visibilityTier']),
       lastPulledRev: serializer.fromJson<int>(json['lastPulledRev']),
+      lastPulseRev: serializer.fromJson<int>(json['lastPulseRev']),
       lastSyncedAt: serializer.fromJson<String?>(json['lastSyncedAt']),
       lastSyncError: serializer.fromJson<String?>(json['lastSyncError']),
       claimIdempotencyKey: serializer.fromJson<String?>(
@@ -974,6 +1007,7 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
       'accountState': serializer.toJson<String>(accountState),
       'visibilityTier': serializer.toJson<String>(visibilityTier),
       'lastPulledRev': serializer.toJson<int>(lastPulledRev),
+      'lastPulseRev': serializer.toJson<int>(lastPulseRev),
       'lastSyncedAt': serializer.toJson<String?>(lastSyncedAt),
       'lastSyncError': serializer.toJson<String?>(lastSyncError),
       'claimIdempotencyKey': serializer.toJson<String?>(claimIdempotencyKey),
@@ -989,6 +1023,7 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
     String? accountState,
     String? visibilityTier,
     int? lastPulledRev,
+    int? lastPulseRev,
     Value<String?> lastSyncedAt = const Value.absent(),
     Value<String?> lastSyncError = const Value.absent(),
     Value<String?> claimIdempotencyKey = const Value.absent(),
@@ -1003,6 +1038,7 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
     accountState: accountState ?? this.accountState,
     visibilityTier: visibilityTier ?? this.visibilityTier,
     lastPulledRev: lastPulledRev ?? this.lastPulledRev,
+    lastPulseRev: lastPulseRev ?? this.lastPulseRev,
     lastSyncedAt: lastSyncedAt.present ? lastSyncedAt.value : this.lastSyncedAt,
     lastSyncError: lastSyncError.present
         ? lastSyncError.value
@@ -1029,6 +1065,9 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
       lastPulledRev: data.lastPulledRev.present
           ? data.lastPulledRev.value
           : this.lastPulledRev,
+      lastPulseRev: data.lastPulseRev.present
+          ? data.lastPulseRev.value
+          : this.lastPulseRev,
       lastSyncedAt: data.lastSyncedAt.present
           ? data.lastSyncedAt.value
           : this.lastSyncedAt,
@@ -1052,6 +1091,7 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
           ..write('accountState: $accountState, ')
           ..write('visibilityTier: $visibilityTier, ')
           ..write('lastPulledRev: $lastPulledRev, ')
+          ..write('lastPulseRev: $lastPulseRev, ')
           ..write('lastSyncedAt: $lastSyncedAt, ')
           ..write('lastSyncError: $lastSyncError, ')
           ..write('claimIdempotencyKey: $claimIdempotencyKey, ')
@@ -1069,6 +1109,7 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
     accountState,
     visibilityTier,
     lastPulledRev,
+    lastPulseRev,
     lastSyncedAt,
     lastSyncError,
     claimIdempotencyKey,
@@ -1085,6 +1126,7 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
           other.accountState == this.accountState &&
           other.visibilityTier == this.visibilityTier &&
           other.lastPulledRev == this.lastPulledRev &&
+          other.lastPulseRev == this.lastPulseRev &&
           other.lastSyncedAt == this.lastSyncedAt &&
           other.lastSyncError == this.lastSyncError &&
           other.claimIdempotencyKey == this.claimIdempotencyKey &&
@@ -1099,6 +1141,7 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
   final Value<String> accountState;
   final Value<String> visibilityTier;
   final Value<int> lastPulledRev;
+  final Value<int> lastPulseRev;
   final Value<String?> lastSyncedAt;
   final Value<String?> lastSyncError;
   final Value<String?> claimIdempotencyKey;
@@ -1112,6 +1155,7 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
     this.accountState = const Value.absent(),
     this.visibilityTier = const Value.absent(),
     this.lastPulledRev = const Value.absent(),
+    this.lastPulseRev = const Value.absent(),
     this.lastSyncedAt = const Value.absent(),
     this.lastSyncError = const Value.absent(),
     this.claimIdempotencyKey = const Value.absent(),
@@ -1126,6 +1170,7 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
     this.accountState = const Value.absent(),
     this.visibilityTier = const Value.absent(),
     this.lastPulledRev = const Value.absent(),
+    this.lastPulseRev = const Value.absent(),
     this.lastSyncedAt = const Value.absent(),
     this.lastSyncError = const Value.absent(),
     this.claimIdempotencyKey = const Value.absent(),
@@ -1141,6 +1186,7 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
     Expression<String>? accountState,
     Expression<String>? visibilityTier,
     Expression<int>? lastPulledRev,
+    Expression<int>? lastPulseRev,
     Expression<String>? lastSyncedAt,
     Expression<String>? lastSyncError,
     Expression<String>? claimIdempotencyKey,
@@ -1155,6 +1201,7 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
       if (accountState != null) 'account_state': accountState,
       if (visibilityTier != null) 'visibility_tier': visibilityTier,
       if (lastPulledRev != null) 'last_pulled_rev': lastPulledRev,
+      if (lastPulseRev != null) 'last_pulse_rev': lastPulseRev,
       if (lastSyncedAt != null) 'last_synced_at': lastSyncedAt,
       if (lastSyncError != null) 'last_sync_error': lastSyncError,
       if (claimIdempotencyKey != null)
@@ -1172,6 +1219,7 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
     Value<String>? accountState,
     Value<String>? visibilityTier,
     Value<int>? lastPulledRev,
+    Value<int>? lastPulseRev,
     Value<String?>? lastSyncedAt,
     Value<String?>? lastSyncError,
     Value<String?>? claimIdempotencyKey,
@@ -1186,6 +1234,7 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
       accountState: accountState ?? this.accountState,
       visibilityTier: visibilityTier ?? this.visibilityTier,
       lastPulledRev: lastPulledRev ?? this.lastPulledRev,
+      lastPulseRev: lastPulseRev ?? this.lastPulseRev,
       lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
       lastSyncError: lastSyncError ?? this.lastSyncError,
       claimIdempotencyKey: claimIdempotencyKey ?? this.claimIdempotencyKey,
@@ -1215,6 +1264,9 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
     }
     if (lastPulledRev.present) {
       map['last_pulled_rev'] = Variable<int>(lastPulledRev.value);
+    }
+    if (lastPulseRev.present) {
+      map['last_pulse_rev'] = Variable<int>(lastPulseRev.value);
     }
     if (lastSyncedAt.present) {
       map['last_synced_at'] = Variable<String>(lastSyncedAt.value);
@@ -1248,6 +1300,7 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
           ..write('accountState: $accountState, ')
           ..write('visibilityTier: $visibilityTier, ')
           ..write('lastPulledRev: $lastPulledRev, ')
+          ..write('lastPulseRev: $lastPulseRev, ')
           ..write('lastSyncedAt: $lastSyncedAt, ')
           ..write('lastSyncError: $lastSyncError, ')
           ..write('claimIdempotencyKey: $claimIdempotencyKey, ')
@@ -3948,8 +4001,11 @@ class SyncOutboxRow extends DataClass implements Insertable<SyncOutboxRow> {
   final String id;
 
   /// Local entity family: `habit`, `habit_pause_period`, `check_in`,
-  /// `shield_usage`, `badge_unlock`, or `profile`; intentionally text so
-  /// future entity contracts do not require a SQL enum.
+  /// `shield_usage`, `badge_unlock`, or `profile` for Slice 2 `sync_push`;
+  /// `pulse_writing_upsert` and `pulse_writing_delete` are reserved for the
+  /// dedicated `pulse_push` RPC pipeline (ADR 013) and skipped by Slice 2
+  /// `OutboxStore`. Intentionally text so future entity contracts do not
+  /// require a SQL enum.
   final String entityType;
   final String entityId;
   final String operation;
@@ -4304,6 +4360,2567 @@ class SyncOutboxCompanion extends UpdateCompanion<SyncOutboxRow> {
   }
 }
 
+class $PulseQuestionsTable extends PulseQuestions
+    with TableInfo<$PulseQuestionsTable, PulseQuestionRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PulseQuestionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _promptMeta = const VerificationMeta('prompt');
+  @override
+  late final GeneratedColumn<String> prompt = GeneratedColumn<String>(
+    'prompt',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _familyMeta = const VerificationMeta('family');
+  @override
+  late final GeneratedColumn<String> family = GeneratedColumn<String>(
+    'family',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _defaultTopicIdMeta = const VerificationMeta(
+    'defaultTopicId',
+  );
+  @override
+  late final GeneratedColumn<String> defaultTopicId = GeneratedColumn<String>(
+    'default_topic_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _localeMeta = const VerificationMeta('locale');
+  @override
+  late final GeneratedColumn<String> locale = GeneratedColumn<String>(
+    'locale',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('en'),
+  );
+  static const VerificationMeta _activeMeta = const VerificationMeta('active');
+  @override
+  late final GeneratedColumn<int> active = GeneratedColumn<int>(
+    'active',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sortOrderMeta = const VerificationMeta(
+    'sortOrder',
+  );
+  @override
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+    'sort_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _versionMeta = const VerificationMeta(
+    'version',
+  );
+  @override
+  late final GeneratedColumn<int> version = GeneratedColumn<int>(
+    'version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _syncedAtMeta = const VerificationMeta(
+    'syncedAt',
+  );
+  @override
+  late final GeneratedColumn<String> syncedAt = GeneratedColumn<String>(
+    'synced_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    prompt,
+    family,
+    defaultTopicId,
+    locale,
+    active,
+    sortOrder,
+    version,
+    syncedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pulse_questions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PulseQuestionRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('prompt')) {
+      context.handle(
+        _promptMeta,
+        prompt.isAcceptableOrUnknown(data['prompt']!, _promptMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_promptMeta);
+    }
+    if (data.containsKey('family')) {
+      context.handle(
+        _familyMeta,
+        family.isAcceptableOrUnknown(data['family']!, _familyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_familyMeta);
+    }
+    if (data.containsKey('default_topic_id')) {
+      context.handle(
+        _defaultTopicIdMeta,
+        defaultTopicId.isAcceptableOrUnknown(
+          data['default_topic_id']!,
+          _defaultTopicIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('locale')) {
+      context.handle(
+        _localeMeta,
+        locale.isAcceptableOrUnknown(data['locale']!, _localeMeta),
+      );
+    }
+    if (data.containsKey('active')) {
+      context.handle(
+        _activeMeta,
+        active.isAcceptableOrUnknown(data['active']!, _activeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_activeMeta);
+    }
+    if (data.containsKey('sort_order')) {
+      context.handle(
+        _sortOrderMeta,
+        sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sortOrderMeta);
+    }
+    if (data.containsKey('version')) {
+      context.handle(
+        _versionMeta,
+        version.isAcceptableOrUnknown(data['version']!, _versionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_versionMeta);
+    }
+    if (data.containsKey('synced_at')) {
+      context.handle(
+        _syncedAtMeta,
+        syncedAt.isAcceptableOrUnknown(data['synced_at']!, _syncedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_syncedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PulseQuestionRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PulseQuestionRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      prompt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}prompt'],
+      )!,
+      family: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}family'],
+      )!,
+      defaultTopicId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}default_topic_id'],
+      ),
+      locale: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}locale'],
+      )!,
+      active: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}active'],
+      )!,
+      sortOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sort_order'],
+      )!,
+      version: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}version'],
+      )!,
+      syncedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}synced_at'],
+      )!,
+    );
+  }
+
+  @override
+  $PulseQuestionsTable createAlias(String alias) {
+    return $PulseQuestionsTable(attachedDatabase, alias);
+  }
+}
+
+class PulseQuestionRow extends DataClass
+    implements Insertable<PulseQuestionRow> {
+  final String id;
+  final String prompt;
+  final String family;
+  final String? defaultTopicId;
+  final String locale;
+
+  /// Stored as SQLite INTEGER (0/1) matching the Drift v6 contract.
+  final int active;
+  final int sortOrder;
+  final int version;
+  final String syncedAt;
+  const PulseQuestionRow({
+    required this.id,
+    required this.prompt,
+    required this.family,
+    this.defaultTopicId,
+    required this.locale,
+    required this.active,
+    required this.sortOrder,
+    required this.version,
+    required this.syncedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['prompt'] = Variable<String>(prompt);
+    map['family'] = Variable<String>(family);
+    if (!nullToAbsent || defaultTopicId != null) {
+      map['default_topic_id'] = Variable<String>(defaultTopicId);
+    }
+    map['locale'] = Variable<String>(locale);
+    map['active'] = Variable<int>(active);
+    map['sort_order'] = Variable<int>(sortOrder);
+    map['version'] = Variable<int>(version);
+    map['synced_at'] = Variable<String>(syncedAt);
+    return map;
+  }
+
+  PulseQuestionsCompanion toCompanion(bool nullToAbsent) {
+    return PulseQuestionsCompanion(
+      id: Value(id),
+      prompt: Value(prompt),
+      family: Value(family),
+      defaultTopicId: defaultTopicId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(defaultTopicId),
+      locale: Value(locale),
+      active: Value(active),
+      sortOrder: Value(sortOrder),
+      version: Value(version),
+      syncedAt: Value(syncedAt),
+    );
+  }
+
+  factory PulseQuestionRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PulseQuestionRow(
+      id: serializer.fromJson<String>(json['id']),
+      prompt: serializer.fromJson<String>(json['prompt']),
+      family: serializer.fromJson<String>(json['family']),
+      defaultTopicId: serializer.fromJson<String?>(json['defaultTopicId']),
+      locale: serializer.fromJson<String>(json['locale']),
+      active: serializer.fromJson<int>(json['active']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      version: serializer.fromJson<int>(json['version']),
+      syncedAt: serializer.fromJson<String>(json['syncedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'prompt': serializer.toJson<String>(prompt),
+      'family': serializer.toJson<String>(family),
+      'defaultTopicId': serializer.toJson<String?>(defaultTopicId),
+      'locale': serializer.toJson<String>(locale),
+      'active': serializer.toJson<int>(active),
+      'sortOrder': serializer.toJson<int>(sortOrder),
+      'version': serializer.toJson<int>(version),
+      'syncedAt': serializer.toJson<String>(syncedAt),
+    };
+  }
+
+  PulseQuestionRow copyWith({
+    String? id,
+    String? prompt,
+    String? family,
+    Value<String?> defaultTopicId = const Value.absent(),
+    String? locale,
+    int? active,
+    int? sortOrder,
+    int? version,
+    String? syncedAt,
+  }) => PulseQuestionRow(
+    id: id ?? this.id,
+    prompt: prompt ?? this.prompt,
+    family: family ?? this.family,
+    defaultTopicId: defaultTopicId.present
+        ? defaultTopicId.value
+        : this.defaultTopicId,
+    locale: locale ?? this.locale,
+    active: active ?? this.active,
+    sortOrder: sortOrder ?? this.sortOrder,
+    version: version ?? this.version,
+    syncedAt: syncedAt ?? this.syncedAt,
+  );
+  PulseQuestionRow copyWithCompanion(PulseQuestionsCompanion data) {
+    return PulseQuestionRow(
+      id: data.id.present ? data.id.value : this.id,
+      prompt: data.prompt.present ? data.prompt.value : this.prompt,
+      family: data.family.present ? data.family.value : this.family,
+      defaultTopicId: data.defaultTopicId.present
+          ? data.defaultTopicId.value
+          : this.defaultTopicId,
+      locale: data.locale.present ? data.locale.value : this.locale,
+      active: data.active.present ? data.active.value : this.active,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      version: data.version.present ? data.version.value : this.version,
+      syncedAt: data.syncedAt.present ? data.syncedAt.value : this.syncedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PulseQuestionRow(')
+          ..write('id: $id, ')
+          ..write('prompt: $prompt, ')
+          ..write('family: $family, ')
+          ..write('defaultTopicId: $defaultTopicId, ')
+          ..write('locale: $locale, ')
+          ..write('active: $active, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('version: $version, ')
+          ..write('syncedAt: $syncedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    prompt,
+    family,
+    defaultTopicId,
+    locale,
+    active,
+    sortOrder,
+    version,
+    syncedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PulseQuestionRow &&
+          other.id == this.id &&
+          other.prompt == this.prompt &&
+          other.family == this.family &&
+          other.defaultTopicId == this.defaultTopicId &&
+          other.locale == this.locale &&
+          other.active == this.active &&
+          other.sortOrder == this.sortOrder &&
+          other.version == this.version &&
+          other.syncedAt == this.syncedAt);
+}
+
+class PulseQuestionsCompanion extends UpdateCompanion<PulseQuestionRow> {
+  final Value<String> id;
+  final Value<String> prompt;
+  final Value<String> family;
+  final Value<String?> defaultTopicId;
+  final Value<String> locale;
+  final Value<int> active;
+  final Value<int> sortOrder;
+  final Value<int> version;
+  final Value<String> syncedAt;
+  final Value<int> rowid;
+  const PulseQuestionsCompanion({
+    this.id = const Value.absent(),
+    this.prompt = const Value.absent(),
+    this.family = const Value.absent(),
+    this.defaultTopicId = const Value.absent(),
+    this.locale = const Value.absent(),
+    this.active = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.version = const Value.absent(),
+    this.syncedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PulseQuestionsCompanion.insert({
+    required String id,
+    required String prompt,
+    required String family,
+    this.defaultTopicId = const Value.absent(),
+    this.locale = const Value.absent(),
+    required int active,
+    required int sortOrder,
+    required int version,
+    required String syncedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       prompt = Value(prompt),
+       family = Value(family),
+       active = Value(active),
+       sortOrder = Value(sortOrder),
+       version = Value(version),
+       syncedAt = Value(syncedAt);
+  static Insertable<PulseQuestionRow> custom({
+    Expression<String>? id,
+    Expression<String>? prompt,
+    Expression<String>? family,
+    Expression<String>? defaultTopicId,
+    Expression<String>? locale,
+    Expression<int>? active,
+    Expression<int>? sortOrder,
+    Expression<int>? version,
+    Expression<String>? syncedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (prompt != null) 'prompt': prompt,
+      if (family != null) 'family': family,
+      if (defaultTopicId != null) 'default_topic_id': defaultTopicId,
+      if (locale != null) 'locale': locale,
+      if (active != null) 'active': active,
+      if (sortOrder != null) 'sort_order': sortOrder,
+      if (version != null) 'version': version,
+      if (syncedAt != null) 'synced_at': syncedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PulseQuestionsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? prompt,
+    Value<String>? family,
+    Value<String?>? defaultTopicId,
+    Value<String>? locale,
+    Value<int>? active,
+    Value<int>? sortOrder,
+    Value<int>? version,
+    Value<String>? syncedAt,
+    Value<int>? rowid,
+  }) {
+    return PulseQuestionsCompanion(
+      id: id ?? this.id,
+      prompt: prompt ?? this.prompt,
+      family: family ?? this.family,
+      defaultTopicId: defaultTopicId ?? this.defaultTopicId,
+      locale: locale ?? this.locale,
+      active: active ?? this.active,
+      sortOrder: sortOrder ?? this.sortOrder,
+      version: version ?? this.version,
+      syncedAt: syncedAt ?? this.syncedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (prompt.present) {
+      map['prompt'] = Variable<String>(prompt.value);
+    }
+    if (family.present) {
+      map['family'] = Variable<String>(family.value);
+    }
+    if (defaultTopicId.present) {
+      map['default_topic_id'] = Variable<String>(defaultTopicId.value);
+    }
+    if (locale.present) {
+      map['locale'] = Variable<String>(locale.value);
+    }
+    if (active.present) {
+      map['active'] = Variable<int>(active.value);
+    }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
+    if (version.present) {
+      map['version'] = Variable<int>(version.value);
+    }
+    if (syncedAt.present) {
+      map['synced_at'] = Variable<String>(syncedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PulseQuestionsCompanion(')
+          ..write('id: $id, ')
+          ..write('prompt: $prompt, ')
+          ..write('family: $family, ')
+          ..write('defaultTopicId: $defaultTopicId, ')
+          ..write('locale: $locale, ')
+          ..write('active: $active, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('version: $version, ')
+          ..write('syncedAt: $syncedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PulseTopicsTable extends PulseTopics
+    with TableInfo<$PulseTopicsTable, PulseTopicRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PulseTopicsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _labelMeta = const VerificationMeta('label');
+  @override
+  late final GeneratedColumn<String> label = GeneratedColumn<String>(
+    'label',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _descriptionMeta = const VerificationMeta(
+    'description',
+  );
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+    'description',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _activeMeta = const VerificationMeta('active');
+  @override
+  late final GeneratedColumn<int> active = GeneratedColumn<int>(
+    'active',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _aliasOfMeta = const VerificationMeta(
+    'aliasOf',
+  );
+  @override
+  late final GeneratedColumn<String> aliasOf = GeneratedColumn<String>(
+    'alias_of',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _versionMeta = const VerificationMeta(
+    'version',
+  );
+  @override
+  late final GeneratedColumn<int> version = GeneratedColumn<int>(
+    'version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _syncedAtMeta = const VerificationMeta(
+    'syncedAt',
+  );
+  @override
+  late final GeneratedColumn<String> syncedAt = GeneratedColumn<String>(
+    'synced_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    label,
+    description,
+    active,
+    aliasOf,
+    version,
+    syncedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pulse_topics';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PulseTopicRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('label')) {
+      context.handle(
+        _labelMeta,
+        label.isAcceptableOrUnknown(data['label']!, _labelMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_labelMeta);
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('active')) {
+      context.handle(
+        _activeMeta,
+        active.isAcceptableOrUnknown(data['active']!, _activeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_activeMeta);
+    }
+    if (data.containsKey('alias_of')) {
+      context.handle(
+        _aliasOfMeta,
+        aliasOf.isAcceptableOrUnknown(data['alias_of']!, _aliasOfMeta),
+      );
+    }
+    if (data.containsKey('version')) {
+      context.handle(
+        _versionMeta,
+        version.isAcceptableOrUnknown(data['version']!, _versionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_versionMeta);
+    }
+    if (data.containsKey('synced_at')) {
+      context.handle(
+        _syncedAtMeta,
+        syncedAt.isAcceptableOrUnknown(data['synced_at']!, _syncedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_syncedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PulseTopicRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PulseTopicRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}label'],
+      )!,
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      ),
+      active: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}active'],
+      )!,
+      aliasOf: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}alias_of'],
+      ),
+      version: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}version'],
+      )!,
+      syncedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}synced_at'],
+      )!,
+    );
+  }
+
+  @override
+  $PulseTopicsTable createAlias(String alias) {
+    return $PulseTopicsTable(attachedDatabase, alias);
+  }
+}
+
+class PulseTopicRow extends DataClass implements Insertable<PulseTopicRow> {
+  final String id;
+  final String label;
+  final String? description;
+
+  /// Stored as SQLite INTEGER (0/1) matching the Drift v6 contract.
+  final int active;
+
+  /// Retired topics point to their canonical replacement topic ID.
+  final String? aliasOf;
+  final int version;
+  final String syncedAt;
+  const PulseTopicRow({
+    required this.id,
+    required this.label,
+    this.description,
+    required this.active,
+    this.aliasOf,
+    required this.version,
+    required this.syncedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['label'] = Variable<String>(label);
+    if (!nullToAbsent || description != null) {
+      map['description'] = Variable<String>(description);
+    }
+    map['active'] = Variable<int>(active);
+    if (!nullToAbsent || aliasOf != null) {
+      map['alias_of'] = Variable<String>(aliasOf);
+    }
+    map['version'] = Variable<int>(version);
+    map['synced_at'] = Variable<String>(syncedAt);
+    return map;
+  }
+
+  PulseTopicsCompanion toCompanion(bool nullToAbsent) {
+    return PulseTopicsCompanion(
+      id: Value(id),
+      label: Value(label),
+      description: description == null && nullToAbsent
+          ? const Value.absent()
+          : Value(description),
+      active: Value(active),
+      aliasOf: aliasOf == null && nullToAbsent
+          ? const Value.absent()
+          : Value(aliasOf),
+      version: Value(version),
+      syncedAt: Value(syncedAt),
+    );
+  }
+
+  factory PulseTopicRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PulseTopicRow(
+      id: serializer.fromJson<String>(json['id']),
+      label: serializer.fromJson<String>(json['label']),
+      description: serializer.fromJson<String?>(json['description']),
+      active: serializer.fromJson<int>(json['active']),
+      aliasOf: serializer.fromJson<String?>(json['aliasOf']),
+      version: serializer.fromJson<int>(json['version']),
+      syncedAt: serializer.fromJson<String>(json['syncedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'label': serializer.toJson<String>(label),
+      'description': serializer.toJson<String?>(description),
+      'active': serializer.toJson<int>(active),
+      'aliasOf': serializer.toJson<String?>(aliasOf),
+      'version': serializer.toJson<int>(version),
+      'syncedAt': serializer.toJson<String>(syncedAt),
+    };
+  }
+
+  PulseTopicRow copyWith({
+    String? id,
+    String? label,
+    Value<String?> description = const Value.absent(),
+    int? active,
+    Value<String?> aliasOf = const Value.absent(),
+    int? version,
+    String? syncedAt,
+  }) => PulseTopicRow(
+    id: id ?? this.id,
+    label: label ?? this.label,
+    description: description.present ? description.value : this.description,
+    active: active ?? this.active,
+    aliasOf: aliasOf.present ? aliasOf.value : this.aliasOf,
+    version: version ?? this.version,
+    syncedAt: syncedAt ?? this.syncedAt,
+  );
+  PulseTopicRow copyWithCompanion(PulseTopicsCompanion data) {
+    return PulseTopicRow(
+      id: data.id.present ? data.id.value : this.id,
+      label: data.label.present ? data.label.value : this.label,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
+      active: data.active.present ? data.active.value : this.active,
+      aliasOf: data.aliasOf.present ? data.aliasOf.value : this.aliasOf,
+      version: data.version.present ? data.version.value : this.version,
+      syncedAt: data.syncedAt.present ? data.syncedAt.value : this.syncedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PulseTopicRow(')
+          ..write('id: $id, ')
+          ..write('label: $label, ')
+          ..write('description: $description, ')
+          ..write('active: $active, ')
+          ..write('aliasOf: $aliasOf, ')
+          ..write('version: $version, ')
+          ..write('syncedAt: $syncedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, label, description, active, aliasOf, version, syncedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PulseTopicRow &&
+          other.id == this.id &&
+          other.label == this.label &&
+          other.description == this.description &&
+          other.active == this.active &&
+          other.aliasOf == this.aliasOf &&
+          other.version == this.version &&
+          other.syncedAt == this.syncedAt);
+}
+
+class PulseTopicsCompanion extends UpdateCompanion<PulseTopicRow> {
+  final Value<String> id;
+  final Value<String> label;
+  final Value<String?> description;
+  final Value<int> active;
+  final Value<String?> aliasOf;
+  final Value<int> version;
+  final Value<String> syncedAt;
+  final Value<int> rowid;
+  const PulseTopicsCompanion({
+    this.id = const Value.absent(),
+    this.label = const Value.absent(),
+    this.description = const Value.absent(),
+    this.active = const Value.absent(),
+    this.aliasOf = const Value.absent(),
+    this.version = const Value.absent(),
+    this.syncedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PulseTopicsCompanion.insert({
+    required String id,
+    required String label,
+    this.description = const Value.absent(),
+    required int active,
+    this.aliasOf = const Value.absent(),
+    required int version,
+    required String syncedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       label = Value(label),
+       active = Value(active),
+       version = Value(version),
+       syncedAt = Value(syncedAt);
+  static Insertable<PulseTopicRow> custom({
+    Expression<String>? id,
+    Expression<String>? label,
+    Expression<String>? description,
+    Expression<int>? active,
+    Expression<String>? aliasOf,
+    Expression<int>? version,
+    Expression<String>? syncedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (label != null) 'label': label,
+      if (description != null) 'description': description,
+      if (active != null) 'active': active,
+      if (aliasOf != null) 'alias_of': aliasOf,
+      if (version != null) 'version': version,
+      if (syncedAt != null) 'synced_at': syncedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PulseTopicsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? label,
+    Value<String?>? description,
+    Value<int>? active,
+    Value<String?>? aliasOf,
+    Value<int>? version,
+    Value<String>? syncedAt,
+    Value<int>? rowid,
+  }) {
+    return PulseTopicsCompanion(
+      id: id ?? this.id,
+      label: label ?? this.label,
+      description: description ?? this.description,
+      active: active ?? this.active,
+      aliasOf: aliasOf ?? this.aliasOf,
+      version: version ?? this.version,
+      syncedAt: syncedAt ?? this.syncedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (label.present) {
+      map['label'] = Variable<String>(label.value);
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (active.present) {
+      map['active'] = Variable<int>(active.value);
+    }
+    if (aliasOf.present) {
+      map['alias_of'] = Variable<String>(aliasOf.value);
+    }
+    if (version.present) {
+      map['version'] = Variable<int>(version.value);
+    }
+    if (syncedAt.present) {
+      map['synced_at'] = Variable<String>(syncedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PulseTopicsCompanion(')
+          ..write('id: $id, ')
+          ..write('label: $label, ')
+          ..write('description: $description, ')
+          ..write('active: $active, ')
+          ..write('aliasOf: $aliasOf, ')
+          ..write('version: $version, ')
+          ..write('syncedAt: $syncedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PulseWritingsTable extends PulseWritings
+    with TableInfo<$PulseWritingsTable, PulseWritingRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PulseWritingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _authorIdMeta = const VerificationMeta(
+    'authorId',
+  );
+  @override
+  late final GeneratedColumn<String> authorId = GeneratedColumn<String>(
+    'author_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _questionIdMeta = const VerificationMeta(
+    'questionId',
+  );
+  @override
+  late final GeneratedColumn<String> questionId = GeneratedColumn<String>(
+    'question_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _bodyCiphertextMeta = const VerificationMeta(
+    'bodyCiphertext',
+  );
+  @override
+  late final GeneratedColumn<String> bodyCiphertext = GeneratedColumn<String>(
+    'body_ciphertext',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bodyNonceMeta = const VerificationMeta(
+    'bodyNonce',
+  );
+  @override
+  late final GeneratedColumn<String> bodyNonce = GeneratedColumn<String>(
+    'body_nonce',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _cipherVersionMeta = const VerificationMeta(
+    'cipherVersion',
+  );
+  @override
+  late final GeneratedColumn<int> cipherVersion = GeneratedColumn<int>(
+    'cipher_version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _topicIdsJsonMeta = const VerificationMeta(
+    'topicIdsJson',
+  );
+  @override
+  late final GeneratedColumn<String> topicIdsJson = GeneratedColumn<String>(
+    'topic_ids_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _weekKeyMeta = const VerificationMeta(
+    'weekKey',
+  );
+  @override
+  late final GeneratedColumn<String> weekKey = GeneratedColumn<String>(
+    'week_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<String> createdAt = GeneratedColumn<String>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<String> updatedAt = GeneratedColumn<String>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<String> deletedAt = GeneratedColumn<String>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _syncStateMeta = const VerificationMeta(
+    'syncState',
+  );
+  @override
+  late final GeneratedColumn<String> syncState = GeneratedColumn<String>(
+    'sync_state',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _revisionMeta = const VerificationMeta(
+    'revision',
+  );
+  @override
+  late final GeneratedColumn<int> revision = GeneratedColumn<int>(
+    'revision',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _classifiedRevisionMeta =
+      const VerificationMeta('classifiedRevision');
+  @override
+  late final GeneratedColumn<int> classifiedRevision = GeneratedColumn<int>(
+    'classified_revision',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    authorId,
+    questionId,
+    bodyCiphertext,
+    bodyNonce,
+    cipherVersion,
+    topicIdsJson,
+    weekKey,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    syncState,
+    revision,
+    classifiedRevision,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pulse_writings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PulseWritingRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('author_id')) {
+      context.handle(
+        _authorIdMeta,
+        authorId.isAcceptableOrUnknown(data['author_id']!, _authorIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_authorIdMeta);
+    }
+    if (data.containsKey('question_id')) {
+      context.handle(
+        _questionIdMeta,
+        questionId.isAcceptableOrUnknown(data['question_id']!, _questionIdMeta),
+      );
+    }
+    if (data.containsKey('body_ciphertext')) {
+      context.handle(
+        _bodyCiphertextMeta,
+        bodyCiphertext.isAcceptableOrUnknown(
+          data['body_ciphertext']!,
+          _bodyCiphertextMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_bodyCiphertextMeta);
+    }
+    if (data.containsKey('body_nonce')) {
+      context.handle(
+        _bodyNonceMeta,
+        bodyNonce.isAcceptableOrUnknown(data['body_nonce']!, _bodyNonceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bodyNonceMeta);
+    }
+    if (data.containsKey('cipher_version')) {
+      context.handle(
+        _cipherVersionMeta,
+        cipherVersion.isAcceptableOrUnknown(
+          data['cipher_version']!,
+          _cipherVersionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('topic_ids_json')) {
+      context.handle(
+        _topicIdsJsonMeta,
+        topicIdsJson.isAcceptableOrUnknown(
+          data['topic_ids_json']!,
+          _topicIdsJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('week_key')) {
+      context.handle(
+        _weekKeyMeta,
+        weekKey.isAcceptableOrUnknown(data['week_key']!, _weekKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_weekKeyMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('sync_state')) {
+      context.handle(
+        _syncStateMeta,
+        syncState.isAcceptableOrUnknown(data['sync_state']!, _syncStateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_syncStateMeta);
+    }
+    if (data.containsKey('revision')) {
+      context.handle(
+        _revisionMeta,
+        revision.isAcceptableOrUnknown(data['revision']!, _revisionMeta),
+      );
+    }
+    if (data.containsKey('classified_revision')) {
+      context.handle(
+        _classifiedRevisionMeta,
+        classifiedRevision.isAcceptableOrUnknown(
+          data['classified_revision']!,
+          _classifiedRevisionMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PulseWritingRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PulseWritingRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      authorId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}author_id'],
+      )!,
+      questionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}question_id'],
+      ),
+      bodyCiphertext: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body_ciphertext'],
+      )!,
+      bodyNonce: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body_nonce'],
+      )!,
+      cipherVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}cipher_version'],
+      )!,
+      topicIdsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}topic_ids_json'],
+      ),
+      weekKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}week_key'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      syncState: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sync_state'],
+      )!,
+      revision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}revision'],
+      )!,
+      classifiedRevision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}classified_revision'],
+      ),
+    );
+  }
+
+  @override
+  $PulseWritingsTable createAlias(String alias) {
+    return $PulseWritingsTable(attachedDatabase, alias);
+  }
+}
+
+class PulseWritingRow extends DataClass implements Insertable<PulseWritingRow> {
+  final String id;
+  final String authorId;
+  final String? questionId;
+  final String bodyCiphertext;
+  final String bodyNonce;
+  final int cipherVersion;
+  final String? topicIdsJson;
+
+  /// Immutable local calendar Monday `YYYY-MM-DD` computed once at creation.
+  final String weekKey;
+  final String createdAt;
+  final String updatedAt;
+  final String? deletedAt;
+  final String syncState;
+
+  /// Server-assigned revision from `pulse_push` (`0` = never pushed).
+  final int revision;
+
+  /// Last revision with a terminal classification outcome.
+  final int? classifiedRevision;
+  const PulseWritingRow({
+    required this.id,
+    required this.authorId,
+    this.questionId,
+    required this.bodyCiphertext,
+    required this.bodyNonce,
+    required this.cipherVersion,
+    this.topicIdsJson,
+    required this.weekKey,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.syncState,
+    required this.revision,
+    this.classifiedRevision,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['author_id'] = Variable<String>(authorId);
+    if (!nullToAbsent || questionId != null) {
+      map['question_id'] = Variable<String>(questionId);
+    }
+    map['body_ciphertext'] = Variable<String>(bodyCiphertext);
+    map['body_nonce'] = Variable<String>(bodyNonce);
+    map['cipher_version'] = Variable<int>(cipherVersion);
+    if (!nullToAbsent || topicIdsJson != null) {
+      map['topic_ids_json'] = Variable<String>(topicIdsJson);
+    }
+    map['week_key'] = Variable<String>(weekKey);
+    map['created_at'] = Variable<String>(createdAt);
+    map['updated_at'] = Variable<String>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<String>(deletedAt);
+    }
+    map['sync_state'] = Variable<String>(syncState);
+    map['revision'] = Variable<int>(revision);
+    if (!nullToAbsent || classifiedRevision != null) {
+      map['classified_revision'] = Variable<int>(classifiedRevision);
+    }
+    return map;
+  }
+
+  PulseWritingsCompanion toCompanion(bool nullToAbsent) {
+    return PulseWritingsCompanion(
+      id: Value(id),
+      authorId: Value(authorId),
+      questionId: questionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(questionId),
+      bodyCiphertext: Value(bodyCiphertext),
+      bodyNonce: Value(bodyNonce),
+      cipherVersion: Value(cipherVersion),
+      topicIdsJson: topicIdsJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(topicIdsJson),
+      weekKey: Value(weekKey),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      syncState: Value(syncState),
+      revision: Value(revision),
+      classifiedRevision: classifiedRevision == null && nullToAbsent
+          ? const Value.absent()
+          : Value(classifiedRevision),
+    );
+  }
+
+  factory PulseWritingRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PulseWritingRow(
+      id: serializer.fromJson<String>(json['id']),
+      authorId: serializer.fromJson<String>(json['authorId']),
+      questionId: serializer.fromJson<String?>(json['questionId']),
+      bodyCiphertext: serializer.fromJson<String>(json['bodyCiphertext']),
+      bodyNonce: serializer.fromJson<String>(json['bodyNonce']),
+      cipherVersion: serializer.fromJson<int>(json['cipherVersion']),
+      topicIdsJson: serializer.fromJson<String?>(json['topicIdsJson']),
+      weekKey: serializer.fromJson<String>(json['weekKey']),
+      createdAt: serializer.fromJson<String>(json['createdAt']),
+      updatedAt: serializer.fromJson<String>(json['updatedAt']),
+      deletedAt: serializer.fromJson<String?>(json['deletedAt']),
+      syncState: serializer.fromJson<String>(json['syncState']),
+      revision: serializer.fromJson<int>(json['revision']),
+      classifiedRevision: serializer.fromJson<int?>(json['classifiedRevision']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'authorId': serializer.toJson<String>(authorId),
+      'questionId': serializer.toJson<String?>(questionId),
+      'bodyCiphertext': serializer.toJson<String>(bodyCiphertext),
+      'bodyNonce': serializer.toJson<String>(bodyNonce),
+      'cipherVersion': serializer.toJson<int>(cipherVersion),
+      'topicIdsJson': serializer.toJson<String?>(topicIdsJson),
+      'weekKey': serializer.toJson<String>(weekKey),
+      'createdAt': serializer.toJson<String>(createdAt),
+      'updatedAt': serializer.toJson<String>(updatedAt),
+      'deletedAt': serializer.toJson<String?>(deletedAt),
+      'syncState': serializer.toJson<String>(syncState),
+      'revision': serializer.toJson<int>(revision),
+      'classifiedRevision': serializer.toJson<int?>(classifiedRevision),
+    };
+  }
+
+  PulseWritingRow copyWith({
+    String? id,
+    String? authorId,
+    Value<String?> questionId = const Value.absent(),
+    String? bodyCiphertext,
+    String? bodyNonce,
+    int? cipherVersion,
+    Value<String?> topicIdsJson = const Value.absent(),
+    String? weekKey,
+    String? createdAt,
+    String? updatedAt,
+    Value<String?> deletedAt = const Value.absent(),
+    String? syncState,
+    int? revision,
+    Value<int?> classifiedRevision = const Value.absent(),
+  }) => PulseWritingRow(
+    id: id ?? this.id,
+    authorId: authorId ?? this.authorId,
+    questionId: questionId.present ? questionId.value : this.questionId,
+    bodyCiphertext: bodyCiphertext ?? this.bodyCiphertext,
+    bodyNonce: bodyNonce ?? this.bodyNonce,
+    cipherVersion: cipherVersion ?? this.cipherVersion,
+    topicIdsJson: topicIdsJson.present ? topicIdsJson.value : this.topicIdsJson,
+    weekKey: weekKey ?? this.weekKey,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    syncState: syncState ?? this.syncState,
+    revision: revision ?? this.revision,
+    classifiedRevision: classifiedRevision.present
+        ? classifiedRevision.value
+        : this.classifiedRevision,
+  );
+  PulseWritingRow copyWithCompanion(PulseWritingsCompanion data) {
+    return PulseWritingRow(
+      id: data.id.present ? data.id.value : this.id,
+      authorId: data.authorId.present ? data.authorId.value : this.authorId,
+      questionId: data.questionId.present
+          ? data.questionId.value
+          : this.questionId,
+      bodyCiphertext: data.bodyCiphertext.present
+          ? data.bodyCiphertext.value
+          : this.bodyCiphertext,
+      bodyNonce: data.bodyNonce.present ? data.bodyNonce.value : this.bodyNonce,
+      cipherVersion: data.cipherVersion.present
+          ? data.cipherVersion.value
+          : this.cipherVersion,
+      topicIdsJson: data.topicIdsJson.present
+          ? data.topicIdsJson.value
+          : this.topicIdsJson,
+      weekKey: data.weekKey.present ? data.weekKey.value : this.weekKey,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      syncState: data.syncState.present ? data.syncState.value : this.syncState,
+      revision: data.revision.present ? data.revision.value : this.revision,
+      classifiedRevision: data.classifiedRevision.present
+          ? data.classifiedRevision.value
+          : this.classifiedRevision,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PulseWritingRow(')
+          ..write('id: $id, ')
+          ..write('authorId: $authorId, ')
+          ..write('questionId: $questionId, ')
+          ..write('bodyCiphertext: $bodyCiphertext, ')
+          ..write('bodyNonce: $bodyNonce, ')
+          ..write('cipherVersion: $cipherVersion, ')
+          ..write('topicIdsJson: $topicIdsJson, ')
+          ..write('weekKey: $weekKey, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncState: $syncState, ')
+          ..write('revision: $revision, ')
+          ..write('classifiedRevision: $classifiedRevision')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    authorId,
+    questionId,
+    bodyCiphertext,
+    bodyNonce,
+    cipherVersion,
+    topicIdsJson,
+    weekKey,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    syncState,
+    revision,
+    classifiedRevision,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PulseWritingRow &&
+          other.id == this.id &&
+          other.authorId == this.authorId &&
+          other.questionId == this.questionId &&
+          other.bodyCiphertext == this.bodyCiphertext &&
+          other.bodyNonce == this.bodyNonce &&
+          other.cipherVersion == this.cipherVersion &&
+          other.topicIdsJson == this.topicIdsJson &&
+          other.weekKey == this.weekKey &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.syncState == this.syncState &&
+          other.revision == this.revision &&
+          other.classifiedRevision == this.classifiedRevision);
+}
+
+class PulseWritingsCompanion extends UpdateCompanion<PulseWritingRow> {
+  final Value<String> id;
+  final Value<String> authorId;
+  final Value<String?> questionId;
+  final Value<String> bodyCiphertext;
+  final Value<String> bodyNonce;
+  final Value<int> cipherVersion;
+  final Value<String?> topicIdsJson;
+  final Value<String> weekKey;
+  final Value<String> createdAt;
+  final Value<String> updatedAt;
+  final Value<String?> deletedAt;
+  final Value<String> syncState;
+  final Value<int> revision;
+  final Value<int?> classifiedRevision;
+  final Value<int> rowid;
+  const PulseWritingsCompanion({
+    this.id = const Value.absent(),
+    this.authorId = const Value.absent(),
+    this.questionId = const Value.absent(),
+    this.bodyCiphertext = const Value.absent(),
+    this.bodyNonce = const Value.absent(),
+    this.cipherVersion = const Value.absent(),
+    this.topicIdsJson = const Value.absent(),
+    this.weekKey = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.syncState = const Value.absent(),
+    this.revision = const Value.absent(),
+    this.classifiedRevision = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PulseWritingsCompanion.insert({
+    required String id,
+    required String authorId,
+    this.questionId = const Value.absent(),
+    required String bodyCiphertext,
+    required String bodyNonce,
+    this.cipherVersion = const Value.absent(),
+    this.topicIdsJson = const Value.absent(),
+    required String weekKey,
+    required String createdAt,
+    required String updatedAt,
+    this.deletedAt = const Value.absent(),
+    required String syncState,
+    this.revision = const Value.absent(),
+    this.classifiedRevision = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       authorId = Value(authorId),
+       bodyCiphertext = Value(bodyCiphertext),
+       bodyNonce = Value(bodyNonce),
+       weekKey = Value(weekKey),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt),
+       syncState = Value(syncState);
+  static Insertable<PulseWritingRow> custom({
+    Expression<String>? id,
+    Expression<String>? authorId,
+    Expression<String>? questionId,
+    Expression<String>? bodyCiphertext,
+    Expression<String>? bodyNonce,
+    Expression<int>? cipherVersion,
+    Expression<String>? topicIdsJson,
+    Expression<String>? weekKey,
+    Expression<String>? createdAt,
+    Expression<String>? updatedAt,
+    Expression<String>? deletedAt,
+    Expression<String>? syncState,
+    Expression<int>? revision,
+    Expression<int>? classifiedRevision,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (authorId != null) 'author_id': authorId,
+      if (questionId != null) 'question_id': questionId,
+      if (bodyCiphertext != null) 'body_ciphertext': bodyCiphertext,
+      if (bodyNonce != null) 'body_nonce': bodyNonce,
+      if (cipherVersion != null) 'cipher_version': cipherVersion,
+      if (topicIdsJson != null) 'topic_ids_json': topicIdsJson,
+      if (weekKey != null) 'week_key': weekKey,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (syncState != null) 'sync_state': syncState,
+      if (revision != null) 'revision': revision,
+      if (classifiedRevision != null) 'classified_revision': classifiedRevision,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PulseWritingsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? authorId,
+    Value<String?>? questionId,
+    Value<String>? bodyCiphertext,
+    Value<String>? bodyNonce,
+    Value<int>? cipherVersion,
+    Value<String?>? topicIdsJson,
+    Value<String>? weekKey,
+    Value<String>? createdAt,
+    Value<String>? updatedAt,
+    Value<String?>? deletedAt,
+    Value<String>? syncState,
+    Value<int>? revision,
+    Value<int?>? classifiedRevision,
+    Value<int>? rowid,
+  }) {
+    return PulseWritingsCompanion(
+      id: id ?? this.id,
+      authorId: authorId ?? this.authorId,
+      questionId: questionId ?? this.questionId,
+      bodyCiphertext: bodyCiphertext ?? this.bodyCiphertext,
+      bodyNonce: bodyNonce ?? this.bodyNonce,
+      cipherVersion: cipherVersion ?? this.cipherVersion,
+      topicIdsJson: topicIdsJson ?? this.topicIdsJson,
+      weekKey: weekKey ?? this.weekKey,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      syncState: syncState ?? this.syncState,
+      revision: revision ?? this.revision,
+      classifiedRevision: classifiedRevision ?? this.classifiedRevision,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (authorId.present) {
+      map['author_id'] = Variable<String>(authorId.value);
+    }
+    if (questionId.present) {
+      map['question_id'] = Variable<String>(questionId.value);
+    }
+    if (bodyCiphertext.present) {
+      map['body_ciphertext'] = Variable<String>(bodyCiphertext.value);
+    }
+    if (bodyNonce.present) {
+      map['body_nonce'] = Variable<String>(bodyNonce.value);
+    }
+    if (cipherVersion.present) {
+      map['cipher_version'] = Variable<int>(cipherVersion.value);
+    }
+    if (topicIdsJson.present) {
+      map['topic_ids_json'] = Variable<String>(topicIdsJson.value);
+    }
+    if (weekKey.present) {
+      map['week_key'] = Variable<String>(weekKey.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<String>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<String>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<String>(deletedAt.value);
+    }
+    if (syncState.present) {
+      map['sync_state'] = Variable<String>(syncState.value);
+    }
+    if (revision.present) {
+      map['revision'] = Variable<int>(revision.value);
+    }
+    if (classifiedRevision.present) {
+      map['classified_revision'] = Variable<int>(classifiedRevision.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PulseWritingsCompanion(')
+          ..write('id: $id, ')
+          ..write('authorId: $authorId, ')
+          ..write('questionId: $questionId, ')
+          ..write('bodyCiphertext: $bodyCiphertext, ')
+          ..write('bodyNonce: $bodyNonce, ')
+          ..write('cipherVersion: $cipherVersion, ')
+          ..write('topicIdsJson: $topicIdsJson, ')
+          ..write('weekKey: $weekKey, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncState: $syncState, ')
+          ..write('revision: $revision, ')
+          ..write('classifiedRevision: $classifiedRevision, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PulseDraftsTable extends PulseDrafts
+    with TableInfo<$PulseDraftsTable, PulseDraftRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PulseDraftsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bodyCiphertextMeta = const VerificationMeta(
+    'bodyCiphertext',
+  );
+  @override
+  late final GeneratedColumn<String> bodyCiphertext = GeneratedColumn<String>(
+    'body_ciphertext',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bodyNonceMeta = const VerificationMeta(
+    'bodyNonce',
+  );
+  @override
+  late final GeneratedColumn<String> bodyNonce = GeneratedColumn<String>(
+    'body_nonce',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _cipherVersionMeta = const VerificationMeta(
+    'cipherVersion',
+  );
+  @override
+  late final GeneratedColumn<int> cipherVersion = GeneratedColumn<int>(
+    'cipher_version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<String> updatedAt = GeneratedColumn<String>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    bodyCiphertext,
+    bodyNonce,
+    cipherVersion,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pulse_drafts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PulseDraftRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('body_ciphertext')) {
+      context.handle(
+        _bodyCiphertextMeta,
+        bodyCiphertext.isAcceptableOrUnknown(
+          data['body_ciphertext']!,
+          _bodyCiphertextMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_bodyCiphertextMeta);
+    }
+    if (data.containsKey('body_nonce')) {
+      context.handle(
+        _bodyNonceMeta,
+        bodyNonce.isAcceptableOrUnknown(data['body_nonce']!, _bodyNonceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bodyNonceMeta);
+    }
+    if (data.containsKey('cipher_version')) {
+      context.handle(
+        _cipherVersionMeta,
+        cipherVersion.isAcceptableOrUnknown(
+          data['cipher_version']!,
+          _cipherVersionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PulseDraftRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PulseDraftRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      bodyCiphertext: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body_ciphertext'],
+      )!,
+      bodyNonce: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body_nonce'],
+      )!,
+      cipherVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}cipher_version'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $PulseDraftsTable createAlias(String alias) {
+    return $PulseDraftsTable(attachedDatabase, alias);
+  }
+}
+
+class PulseDraftRow extends DataClass implements Insertable<PulseDraftRow> {
+  final String id;
+  final String bodyCiphertext;
+  final String bodyNonce;
+  final int cipherVersion;
+  final String updatedAt;
+  const PulseDraftRow({
+    required this.id,
+    required this.bodyCiphertext,
+    required this.bodyNonce,
+    required this.cipherVersion,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['body_ciphertext'] = Variable<String>(bodyCiphertext);
+    map['body_nonce'] = Variable<String>(bodyNonce);
+    map['cipher_version'] = Variable<int>(cipherVersion);
+    map['updated_at'] = Variable<String>(updatedAt);
+    return map;
+  }
+
+  PulseDraftsCompanion toCompanion(bool nullToAbsent) {
+    return PulseDraftsCompanion(
+      id: Value(id),
+      bodyCiphertext: Value(bodyCiphertext),
+      bodyNonce: Value(bodyNonce),
+      cipherVersion: Value(cipherVersion),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory PulseDraftRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PulseDraftRow(
+      id: serializer.fromJson<String>(json['id']),
+      bodyCiphertext: serializer.fromJson<String>(json['bodyCiphertext']),
+      bodyNonce: serializer.fromJson<String>(json['bodyNonce']),
+      cipherVersion: serializer.fromJson<int>(json['cipherVersion']),
+      updatedAt: serializer.fromJson<String>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'bodyCiphertext': serializer.toJson<String>(bodyCiphertext),
+      'bodyNonce': serializer.toJson<String>(bodyNonce),
+      'cipherVersion': serializer.toJson<int>(cipherVersion),
+      'updatedAt': serializer.toJson<String>(updatedAt),
+    };
+  }
+
+  PulseDraftRow copyWith({
+    String? id,
+    String? bodyCiphertext,
+    String? bodyNonce,
+    int? cipherVersion,
+    String? updatedAt,
+  }) => PulseDraftRow(
+    id: id ?? this.id,
+    bodyCiphertext: bodyCiphertext ?? this.bodyCiphertext,
+    bodyNonce: bodyNonce ?? this.bodyNonce,
+    cipherVersion: cipherVersion ?? this.cipherVersion,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  PulseDraftRow copyWithCompanion(PulseDraftsCompanion data) {
+    return PulseDraftRow(
+      id: data.id.present ? data.id.value : this.id,
+      bodyCiphertext: data.bodyCiphertext.present
+          ? data.bodyCiphertext.value
+          : this.bodyCiphertext,
+      bodyNonce: data.bodyNonce.present ? data.bodyNonce.value : this.bodyNonce,
+      cipherVersion: data.cipherVersion.present
+          ? data.cipherVersion.value
+          : this.cipherVersion,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PulseDraftRow(')
+          ..write('id: $id, ')
+          ..write('bodyCiphertext: $bodyCiphertext, ')
+          ..write('bodyNonce: $bodyNonce, ')
+          ..write('cipherVersion: $cipherVersion, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, bodyCiphertext, bodyNonce, cipherVersion, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PulseDraftRow &&
+          other.id == this.id &&
+          other.bodyCiphertext == this.bodyCiphertext &&
+          other.bodyNonce == this.bodyNonce &&
+          other.cipherVersion == this.cipherVersion &&
+          other.updatedAt == this.updatedAt);
+}
+
+class PulseDraftsCompanion extends UpdateCompanion<PulseDraftRow> {
+  final Value<String> id;
+  final Value<String> bodyCiphertext;
+  final Value<String> bodyNonce;
+  final Value<int> cipherVersion;
+  final Value<String> updatedAt;
+  final Value<int> rowid;
+  const PulseDraftsCompanion({
+    this.id = const Value.absent(),
+    this.bodyCiphertext = const Value.absent(),
+    this.bodyNonce = const Value.absent(),
+    this.cipherVersion = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PulseDraftsCompanion.insert({
+    required String id,
+    required String bodyCiphertext,
+    required String bodyNonce,
+    this.cipherVersion = const Value.absent(),
+    required String updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       bodyCiphertext = Value(bodyCiphertext),
+       bodyNonce = Value(bodyNonce),
+       updatedAt = Value(updatedAt);
+  static Insertable<PulseDraftRow> custom({
+    Expression<String>? id,
+    Expression<String>? bodyCiphertext,
+    Expression<String>? bodyNonce,
+    Expression<int>? cipherVersion,
+    Expression<String>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (bodyCiphertext != null) 'body_ciphertext': bodyCiphertext,
+      if (bodyNonce != null) 'body_nonce': bodyNonce,
+      if (cipherVersion != null) 'cipher_version': cipherVersion,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PulseDraftsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? bodyCiphertext,
+    Value<String>? bodyNonce,
+    Value<int>? cipherVersion,
+    Value<String>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return PulseDraftsCompanion(
+      id: id ?? this.id,
+      bodyCiphertext: bodyCiphertext ?? this.bodyCiphertext,
+      bodyNonce: bodyNonce ?? this.bodyNonce,
+      cipherVersion: cipherVersion ?? this.cipherVersion,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (bodyCiphertext.present) {
+      map['body_ciphertext'] = Variable<String>(bodyCiphertext.value);
+    }
+    if (bodyNonce.present) {
+      map['body_nonce'] = Variable<String>(bodyNonce.value);
+    }
+    if (cipherVersion.present) {
+      map['cipher_version'] = Variable<int>(cipherVersion.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<String>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PulseDraftsCompanion(')
+          ..write('id: $id, ')
+          ..write('bodyCiphertext: $bodyCiphertext, ')
+          ..write('bodyNonce: $bodyNonce, ')
+          ..write('cipherVersion: $cipherVersion, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PulseKeyEnvelopeMetaTable extends PulseKeyEnvelopeMeta
+    with TableInfo<$PulseKeyEnvelopeMetaTable, PulseKeyEnvelopeMetaRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PulseKeyEnvelopeMetaTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('local'),
+  );
+  static const VerificationMeta _envelopeVersionMeta = const VerificationMeta(
+    'envelopeVersion',
+  );
+  @override
+  late final GeneratedColumn<int> envelopeVersion = GeneratedColumn<int>(
+    'envelope_version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _hasRecoveryEnvelopeMeta =
+      const VerificationMeta('hasRecoveryEnvelope');
+  @override
+  late final GeneratedColumn<int> hasRecoveryEnvelope = GeneratedColumn<int>(
+    'has_recovery_envelope',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _syncedAtMeta = const VerificationMeta(
+    'syncedAt',
+  );
+  @override
+  late final GeneratedColumn<String> syncedAt = GeneratedColumn<String>(
+    'synced_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    envelopeVersion,
+    hasRecoveryEnvelope,
+    syncedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pulse_key_envelope_meta';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PulseKeyEnvelopeMetaRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('envelope_version')) {
+      context.handle(
+        _envelopeVersionMeta,
+        envelopeVersion.isAcceptableOrUnknown(
+          data['envelope_version']!,
+          _envelopeVersionMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_envelopeVersionMeta);
+    }
+    if (data.containsKey('has_recovery_envelope')) {
+      context.handle(
+        _hasRecoveryEnvelopeMeta,
+        hasRecoveryEnvelope.isAcceptableOrUnknown(
+          data['has_recovery_envelope']!,
+          _hasRecoveryEnvelopeMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_hasRecoveryEnvelopeMeta);
+    }
+    if (data.containsKey('synced_at')) {
+      context.handle(
+        _syncedAtMeta,
+        syncedAt.isAcceptableOrUnknown(data['synced_at']!, _syncedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PulseKeyEnvelopeMetaRow map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PulseKeyEnvelopeMetaRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      envelopeVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}envelope_version'],
+      )!,
+      hasRecoveryEnvelope: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}has_recovery_envelope'],
+      )!,
+      syncedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}synced_at'],
+      ),
+    );
+  }
+
+  @override
+  $PulseKeyEnvelopeMetaTable createAlias(String alias) {
+    return $PulseKeyEnvelopeMetaTable(attachedDatabase, alias);
+  }
+}
+
+class PulseKeyEnvelopeMetaRow extends DataClass
+    implements Insertable<PulseKeyEnvelopeMetaRow> {
+  final String id;
+  final int envelopeVersion;
+
+  /// Stored as SQLite INTEGER (0/1) matching the Drift v6 contract.
+  final int hasRecoveryEnvelope;
+  final String? syncedAt;
+  const PulseKeyEnvelopeMetaRow({
+    required this.id,
+    required this.envelopeVersion,
+    required this.hasRecoveryEnvelope,
+    this.syncedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['envelope_version'] = Variable<int>(envelopeVersion);
+    map['has_recovery_envelope'] = Variable<int>(hasRecoveryEnvelope);
+    if (!nullToAbsent || syncedAt != null) {
+      map['synced_at'] = Variable<String>(syncedAt);
+    }
+    return map;
+  }
+
+  PulseKeyEnvelopeMetaCompanion toCompanion(bool nullToAbsent) {
+    return PulseKeyEnvelopeMetaCompanion(
+      id: Value(id),
+      envelopeVersion: Value(envelopeVersion),
+      hasRecoveryEnvelope: Value(hasRecoveryEnvelope),
+      syncedAt: syncedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(syncedAt),
+    );
+  }
+
+  factory PulseKeyEnvelopeMetaRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PulseKeyEnvelopeMetaRow(
+      id: serializer.fromJson<String>(json['id']),
+      envelopeVersion: serializer.fromJson<int>(json['envelopeVersion']),
+      hasRecoveryEnvelope: serializer.fromJson<int>(
+        json['hasRecoveryEnvelope'],
+      ),
+      syncedAt: serializer.fromJson<String?>(json['syncedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'envelopeVersion': serializer.toJson<int>(envelopeVersion),
+      'hasRecoveryEnvelope': serializer.toJson<int>(hasRecoveryEnvelope),
+      'syncedAt': serializer.toJson<String?>(syncedAt),
+    };
+  }
+
+  PulseKeyEnvelopeMetaRow copyWith({
+    String? id,
+    int? envelopeVersion,
+    int? hasRecoveryEnvelope,
+    Value<String?> syncedAt = const Value.absent(),
+  }) => PulseKeyEnvelopeMetaRow(
+    id: id ?? this.id,
+    envelopeVersion: envelopeVersion ?? this.envelopeVersion,
+    hasRecoveryEnvelope: hasRecoveryEnvelope ?? this.hasRecoveryEnvelope,
+    syncedAt: syncedAt.present ? syncedAt.value : this.syncedAt,
+  );
+  PulseKeyEnvelopeMetaRow copyWithCompanion(
+    PulseKeyEnvelopeMetaCompanion data,
+  ) {
+    return PulseKeyEnvelopeMetaRow(
+      id: data.id.present ? data.id.value : this.id,
+      envelopeVersion: data.envelopeVersion.present
+          ? data.envelopeVersion.value
+          : this.envelopeVersion,
+      hasRecoveryEnvelope: data.hasRecoveryEnvelope.present
+          ? data.hasRecoveryEnvelope.value
+          : this.hasRecoveryEnvelope,
+      syncedAt: data.syncedAt.present ? data.syncedAt.value : this.syncedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PulseKeyEnvelopeMetaRow(')
+          ..write('id: $id, ')
+          ..write('envelopeVersion: $envelopeVersion, ')
+          ..write('hasRecoveryEnvelope: $hasRecoveryEnvelope, ')
+          ..write('syncedAt: $syncedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, envelopeVersion, hasRecoveryEnvelope, syncedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PulseKeyEnvelopeMetaRow &&
+          other.id == this.id &&
+          other.envelopeVersion == this.envelopeVersion &&
+          other.hasRecoveryEnvelope == this.hasRecoveryEnvelope &&
+          other.syncedAt == this.syncedAt);
+}
+
+class PulseKeyEnvelopeMetaCompanion
+    extends UpdateCompanion<PulseKeyEnvelopeMetaRow> {
+  final Value<String> id;
+  final Value<int> envelopeVersion;
+  final Value<int> hasRecoveryEnvelope;
+  final Value<String?> syncedAt;
+  final Value<int> rowid;
+  const PulseKeyEnvelopeMetaCompanion({
+    this.id = const Value.absent(),
+    this.envelopeVersion = const Value.absent(),
+    this.hasRecoveryEnvelope = const Value.absent(),
+    this.syncedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PulseKeyEnvelopeMetaCompanion.insert({
+    this.id = const Value.absent(),
+    required int envelopeVersion,
+    required int hasRecoveryEnvelope,
+    this.syncedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : envelopeVersion = Value(envelopeVersion),
+       hasRecoveryEnvelope = Value(hasRecoveryEnvelope);
+  static Insertable<PulseKeyEnvelopeMetaRow> custom({
+    Expression<String>? id,
+    Expression<int>? envelopeVersion,
+    Expression<int>? hasRecoveryEnvelope,
+    Expression<String>? syncedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (envelopeVersion != null) 'envelope_version': envelopeVersion,
+      if (hasRecoveryEnvelope != null)
+        'has_recovery_envelope': hasRecoveryEnvelope,
+      if (syncedAt != null) 'synced_at': syncedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PulseKeyEnvelopeMetaCompanion copyWith({
+    Value<String>? id,
+    Value<int>? envelopeVersion,
+    Value<int>? hasRecoveryEnvelope,
+    Value<String?>? syncedAt,
+    Value<int>? rowid,
+  }) {
+    return PulseKeyEnvelopeMetaCompanion(
+      id: id ?? this.id,
+      envelopeVersion: envelopeVersion ?? this.envelopeVersion,
+      hasRecoveryEnvelope: hasRecoveryEnvelope ?? this.hasRecoveryEnvelope,
+      syncedAt: syncedAt ?? this.syncedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (envelopeVersion.present) {
+      map['envelope_version'] = Variable<int>(envelopeVersion.value);
+    }
+    if (hasRecoveryEnvelope.present) {
+      map['has_recovery_envelope'] = Variable<int>(hasRecoveryEnvelope.value);
+    }
+    if (syncedAt.present) {
+      map['synced_at'] = Variable<String>(syncedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PulseKeyEnvelopeMetaCompanion(')
+          ..write('id: $id, ')
+          ..write('envelopeVersion: $envelopeVersion, ')
+          ..write('hasRecoveryEnvelope: $hasRecoveryEnvelope, ')
+          ..write('syncedAt: $syncedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -4318,6 +6935,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ShieldUsagesTable shieldUsages = $ShieldUsagesTable(this);
   late final $BadgeUnlocksTable badgeUnlocks = $BadgeUnlocksTable(this);
   late final $SyncOutboxTable syncOutbox = $SyncOutboxTable(this);
+  late final $PulseQuestionsTable pulseQuestions = $PulseQuestionsTable(this);
+  late final $PulseTopicsTable pulseTopics = $PulseTopicsTable(this);
+  late final $PulseWritingsTable pulseWritings = $PulseWritingsTable(this);
+  late final $PulseDraftsTable pulseDrafts = $PulseDraftsTable(this);
+  late final $PulseKeyEnvelopeMetaTable pulseKeyEnvelopeMeta =
+      $PulseKeyEnvelopeMetaTable(this);
   late final Index idxCheckInsHabitDate = Index(
     'idx_check_ins_habit_date',
     'CREATE INDEX idx_check_ins_habit_date ON check_ins (habit_id, local_date)',
@@ -4325,6 +6948,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Index idxSyncOutboxDrain = Index(
     'idx_sync_outbox_drain',
     'CREATE INDEX idx_sync_outbox_drain ON sync_outbox (dead_at, next_attempt_at, created_at, id)',
+  );
+  late final Index idxPulseWritingsWeekActive = Index(
+    'idx_pulse_writings_week_active',
+    'CREATE INDEX idx_pulse_writings_week_active ON pulse_writings (week_key, deleted_at)',
   );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -4339,8 +6966,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     shieldUsages,
     badgeUnlocks,
     syncOutbox,
+    pulseQuestions,
+    pulseTopics,
+    pulseWritings,
+    pulseDrafts,
+    pulseKeyEnvelopeMeta,
     idxCheckInsHabitDate,
     idxSyncOutboxDrain,
+    idxPulseWritingsWeekActive,
   ];
 }
 
@@ -4640,6 +7273,7 @@ typedef $$CloudAccountTableCreateCompanionBuilder =
       Value<String> accountState,
       Value<String> visibilityTier,
       Value<int> lastPulledRev,
+      Value<int> lastPulseRev,
       Value<String?> lastSyncedAt,
       Value<String?> lastSyncError,
       Value<String?> claimIdempotencyKey,
@@ -4655,6 +7289,7 @@ typedef $$CloudAccountTableUpdateCompanionBuilder =
       Value<String> accountState,
       Value<String> visibilityTier,
       Value<int> lastPulledRev,
+      Value<int> lastPulseRev,
       Value<String?> lastSyncedAt,
       Value<String?> lastSyncError,
       Value<String?> claimIdempotencyKey,
@@ -4699,6 +7334,11 @@ class $$CloudAccountTableFilterComposer
 
   ColumnFilters<int> get lastPulledRev => $composableBuilder(
     column: $table.lastPulledRev,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastPulseRev => $composableBuilder(
+    column: $table.lastPulseRev,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4767,6 +7407,11 @@ class $$CloudAccountTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get lastPulseRev => $composableBuilder(
+    column: $table.lastPulseRev,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get lastSyncedAt => $composableBuilder(
     column: $table.lastSyncedAt,
     builder: (column) => ColumnOrderings(column),
@@ -4825,6 +7470,11 @@ class $$CloudAccountTableAnnotationComposer
 
   GeneratedColumn<int> get lastPulledRev => $composableBuilder(
     column: $table.lastPulledRev,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get lastPulseRev => $composableBuilder(
+    column: $table.lastPulseRev,
     builder: (column) => column,
   );
 
@@ -4887,6 +7537,7 @@ class $$CloudAccountTableTableManager
                 Value<String> accountState = const Value.absent(),
                 Value<String> visibilityTier = const Value.absent(),
                 Value<int> lastPulledRev = const Value.absent(),
+                Value<int> lastPulseRev = const Value.absent(),
                 Value<String?> lastSyncedAt = const Value.absent(),
                 Value<String?> lastSyncError = const Value.absent(),
                 Value<String?> claimIdempotencyKey = const Value.absent(),
@@ -4900,6 +7551,7 @@ class $$CloudAccountTableTableManager
                 accountState: accountState,
                 visibilityTier: visibilityTier,
                 lastPulledRev: lastPulledRev,
+                lastPulseRev: lastPulseRev,
                 lastSyncedAt: lastSyncedAt,
                 lastSyncError: lastSyncError,
                 claimIdempotencyKey: claimIdempotencyKey,
@@ -4915,6 +7567,7 @@ class $$CloudAccountTableTableManager
                 Value<String> accountState = const Value.absent(),
                 Value<String> visibilityTier = const Value.absent(),
                 Value<int> lastPulledRev = const Value.absent(),
+                Value<int> lastPulseRev = const Value.absent(),
                 Value<String?> lastSyncedAt = const Value.absent(),
                 Value<String?> lastSyncError = const Value.absent(),
                 Value<String?> claimIdempotencyKey = const Value.absent(),
@@ -4928,6 +7581,7 @@ class $$CloudAccountTableTableManager
                 accountState: accountState,
                 visibilityTier: visibilityTier,
                 lastPulledRev: lastPulledRev,
+                lastPulseRev: lastPulseRev,
                 lastSyncedAt: lastSyncedAt,
                 lastSyncError: lastSyncError,
                 claimIdempotencyKey: claimIdempotencyKey,
@@ -7365,6 +10019,1364 @@ typedef $$SyncOutboxTableProcessedTableManager =
       SyncOutboxRow,
       PrefetchHooks Function()
     >;
+typedef $$PulseQuestionsTableCreateCompanionBuilder =
+    PulseQuestionsCompanion Function({
+      required String id,
+      required String prompt,
+      required String family,
+      Value<String?> defaultTopicId,
+      Value<String> locale,
+      required int active,
+      required int sortOrder,
+      required int version,
+      required String syncedAt,
+      Value<int> rowid,
+    });
+typedef $$PulseQuestionsTableUpdateCompanionBuilder =
+    PulseQuestionsCompanion Function({
+      Value<String> id,
+      Value<String> prompt,
+      Value<String> family,
+      Value<String?> defaultTopicId,
+      Value<String> locale,
+      Value<int> active,
+      Value<int> sortOrder,
+      Value<int> version,
+      Value<String> syncedAt,
+      Value<int> rowid,
+    });
+
+class $$PulseQuestionsTableFilterComposer
+    extends Composer<_$AppDatabase, $PulseQuestionsTable> {
+  $$PulseQuestionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get prompt => $composableBuilder(
+    column: $table.prompt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get family => $composableBuilder(
+    column: $table.family,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get defaultTopicId => $composableBuilder(
+    column: $table.defaultTopicId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get locale => $composableBuilder(
+    column: $table.locale,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get active => $composableBuilder(
+    column: $table.active,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get syncedAt => $composableBuilder(
+    column: $table.syncedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PulseQuestionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PulseQuestionsTable> {
+  $$PulseQuestionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get prompt => $composableBuilder(
+    column: $table.prompt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get family => $composableBuilder(
+    column: $table.family,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get defaultTopicId => $composableBuilder(
+    column: $table.defaultTopicId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get locale => $composableBuilder(
+    column: $table.locale,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get active => $composableBuilder(
+    column: $table.active,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get syncedAt => $composableBuilder(
+    column: $table.syncedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PulseQuestionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PulseQuestionsTable> {
+  $$PulseQuestionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get prompt =>
+      $composableBuilder(column: $table.prompt, builder: (column) => column);
+
+  GeneratedColumn<String> get family =>
+      $composableBuilder(column: $table.family, builder: (column) => column);
+
+  GeneratedColumn<String> get defaultTopicId => $composableBuilder(
+    column: $table.defaultTopicId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get locale =>
+      $composableBuilder(column: $table.locale, builder: (column) => column);
+
+  GeneratedColumn<int> get active =>
+      $composableBuilder(column: $table.active, builder: (column) => column);
+
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+
+  GeneratedColumn<int> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
+
+  GeneratedColumn<String> get syncedAt =>
+      $composableBuilder(column: $table.syncedAt, builder: (column) => column);
+}
+
+class $$PulseQuestionsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PulseQuestionsTable,
+          PulseQuestionRow,
+          $$PulseQuestionsTableFilterComposer,
+          $$PulseQuestionsTableOrderingComposer,
+          $$PulseQuestionsTableAnnotationComposer,
+          $$PulseQuestionsTableCreateCompanionBuilder,
+          $$PulseQuestionsTableUpdateCompanionBuilder,
+          (
+            PulseQuestionRow,
+            BaseReferences<
+              _$AppDatabase,
+              $PulseQuestionsTable,
+              PulseQuestionRow
+            >,
+          ),
+          PulseQuestionRow,
+          PrefetchHooks Function()
+        > {
+  $$PulseQuestionsTableTableManager(
+    _$AppDatabase db,
+    $PulseQuestionsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PulseQuestionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PulseQuestionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PulseQuestionsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> prompt = const Value.absent(),
+                Value<String> family = const Value.absent(),
+                Value<String?> defaultTopicId = const Value.absent(),
+                Value<String> locale = const Value.absent(),
+                Value<int> active = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<int> version = const Value.absent(),
+                Value<String> syncedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PulseQuestionsCompanion(
+                id: id,
+                prompt: prompt,
+                family: family,
+                defaultTopicId: defaultTopicId,
+                locale: locale,
+                active: active,
+                sortOrder: sortOrder,
+                version: version,
+                syncedAt: syncedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String prompt,
+                required String family,
+                Value<String?> defaultTopicId = const Value.absent(),
+                Value<String> locale = const Value.absent(),
+                required int active,
+                required int sortOrder,
+                required int version,
+                required String syncedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => PulseQuestionsCompanion.insert(
+                id: id,
+                prompt: prompt,
+                family: family,
+                defaultTopicId: defaultTopicId,
+                locale: locale,
+                active: active,
+                sortOrder: sortOrder,
+                version: version,
+                syncedAt: syncedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PulseQuestionsTable, PulseQuestionRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $PulseQuestionsTable,
+                    PulseQuestionRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PulseQuestionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PulseQuestionsTable,
+      PulseQuestionRow,
+      $$PulseQuestionsTableFilterComposer,
+      $$PulseQuestionsTableOrderingComposer,
+      $$PulseQuestionsTableAnnotationComposer,
+      $$PulseQuestionsTableCreateCompanionBuilder,
+      $$PulseQuestionsTableUpdateCompanionBuilder,
+      (
+        PulseQuestionRow,
+        BaseReferences<_$AppDatabase, $PulseQuestionsTable, PulseQuestionRow>,
+      ),
+      PulseQuestionRow,
+      PrefetchHooks Function()
+    >;
+typedef $$PulseTopicsTableCreateCompanionBuilder =
+    PulseTopicsCompanion Function({
+      required String id,
+      required String label,
+      Value<String?> description,
+      required int active,
+      Value<String?> aliasOf,
+      required int version,
+      required String syncedAt,
+      Value<int> rowid,
+    });
+typedef $$PulseTopicsTableUpdateCompanionBuilder =
+    PulseTopicsCompanion Function({
+      Value<String> id,
+      Value<String> label,
+      Value<String?> description,
+      Value<int> active,
+      Value<String?> aliasOf,
+      Value<int> version,
+      Value<String> syncedAt,
+      Value<int> rowid,
+    });
+
+class $$PulseTopicsTableFilterComposer
+    extends Composer<_$AppDatabase, $PulseTopicsTable> {
+  $$PulseTopicsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get active => $composableBuilder(
+    column: $table.active,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get aliasOf => $composableBuilder(
+    column: $table.aliasOf,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get syncedAt => $composableBuilder(
+    column: $table.syncedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PulseTopicsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PulseTopicsTable> {
+  $$PulseTopicsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get active => $composableBuilder(
+    column: $table.active,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get aliasOf => $composableBuilder(
+    column: $table.aliasOf,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get syncedAt => $composableBuilder(
+    column: $table.syncedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PulseTopicsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PulseTopicsTable> {
+  $$PulseTopicsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get label =>
+      $composableBuilder(column: $table.label, builder: (column) => column);
+
+  GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get active =>
+      $composableBuilder(column: $table.active, builder: (column) => column);
+
+  GeneratedColumn<String> get aliasOf =>
+      $composableBuilder(column: $table.aliasOf, builder: (column) => column);
+
+  GeneratedColumn<int> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
+
+  GeneratedColumn<String> get syncedAt =>
+      $composableBuilder(column: $table.syncedAt, builder: (column) => column);
+}
+
+class $$PulseTopicsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PulseTopicsTable,
+          PulseTopicRow,
+          $$PulseTopicsTableFilterComposer,
+          $$PulseTopicsTableOrderingComposer,
+          $$PulseTopicsTableAnnotationComposer,
+          $$PulseTopicsTableCreateCompanionBuilder,
+          $$PulseTopicsTableUpdateCompanionBuilder,
+          (
+            PulseTopicRow,
+            BaseReferences<_$AppDatabase, $PulseTopicsTable, PulseTopicRow>,
+          ),
+          PulseTopicRow,
+          PrefetchHooks Function()
+        > {
+  $$PulseTopicsTableTableManager(_$AppDatabase db, $PulseTopicsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PulseTopicsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PulseTopicsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PulseTopicsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> label = const Value.absent(),
+                Value<String?> description = const Value.absent(),
+                Value<int> active = const Value.absent(),
+                Value<String?> aliasOf = const Value.absent(),
+                Value<int> version = const Value.absent(),
+                Value<String> syncedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PulseTopicsCompanion(
+                id: id,
+                label: label,
+                description: description,
+                active: active,
+                aliasOf: aliasOf,
+                version: version,
+                syncedAt: syncedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String label,
+                Value<String?> description = const Value.absent(),
+                required int active,
+                Value<String?> aliasOf = const Value.absent(),
+                required int version,
+                required String syncedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => PulseTopicsCompanion.insert(
+                id: id,
+                label: label,
+                description: description,
+                active: active,
+                aliasOf: aliasOf,
+                version: version,
+                syncedAt: syncedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PulseTopicsTable, PulseTopicRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $PulseTopicsTable,
+                    PulseTopicRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PulseTopicsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PulseTopicsTable,
+      PulseTopicRow,
+      $$PulseTopicsTableFilterComposer,
+      $$PulseTopicsTableOrderingComposer,
+      $$PulseTopicsTableAnnotationComposer,
+      $$PulseTopicsTableCreateCompanionBuilder,
+      $$PulseTopicsTableUpdateCompanionBuilder,
+      (
+        PulseTopicRow,
+        BaseReferences<_$AppDatabase, $PulseTopicsTable, PulseTopicRow>,
+      ),
+      PulseTopicRow,
+      PrefetchHooks Function()
+    >;
+typedef $$PulseWritingsTableCreateCompanionBuilder =
+    PulseWritingsCompanion Function({
+      required String id,
+      required String authorId,
+      Value<String?> questionId,
+      required String bodyCiphertext,
+      required String bodyNonce,
+      Value<int> cipherVersion,
+      Value<String?> topicIdsJson,
+      required String weekKey,
+      required String createdAt,
+      required String updatedAt,
+      Value<String?> deletedAt,
+      required String syncState,
+      Value<int> revision,
+      Value<int?> classifiedRevision,
+      Value<int> rowid,
+    });
+typedef $$PulseWritingsTableUpdateCompanionBuilder =
+    PulseWritingsCompanion Function({
+      Value<String> id,
+      Value<String> authorId,
+      Value<String?> questionId,
+      Value<String> bodyCiphertext,
+      Value<String> bodyNonce,
+      Value<int> cipherVersion,
+      Value<String?> topicIdsJson,
+      Value<String> weekKey,
+      Value<String> createdAt,
+      Value<String> updatedAt,
+      Value<String?> deletedAt,
+      Value<String> syncState,
+      Value<int> revision,
+      Value<int?> classifiedRevision,
+      Value<int> rowid,
+    });
+
+class $$PulseWritingsTableFilterComposer
+    extends Composer<_$AppDatabase, $PulseWritingsTable> {
+  $$PulseWritingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get authorId => $composableBuilder(
+    column: $table.authorId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get questionId => $composableBuilder(
+    column: $table.questionId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bodyCiphertext => $composableBuilder(
+    column: $table.bodyCiphertext,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bodyNonce => $composableBuilder(
+    column: $table.bodyNonce,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get cipherVersion => $composableBuilder(
+    column: $table.cipherVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get topicIdsJson => $composableBuilder(
+    column: $table.topicIdsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get weekKey => $composableBuilder(
+    column: $table.weekKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get syncState => $composableBuilder(
+    column: $table.syncState,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get revision => $composableBuilder(
+    column: $table.revision,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get classifiedRevision => $composableBuilder(
+    column: $table.classifiedRevision,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PulseWritingsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PulseWritingsTable> {
+  $$PulseWritingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get authorId => $composableBuilder(
+    column: $table.authorId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get questionId => $composableBuilder(
+    column: $table.questionId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bodyCiphertext => $composableBuilder(
+    column: $table.bodyCiphertext,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bodyNonce => $composableBuilder(
+    column: $table.bodyNonce,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get cipherVersion => $composableBuilder(
+    column: $table.cipherVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get topicIdsJson => $composableBuilder(
+    column: $table.topicIdsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get weekKey => $composableBuilder(
+    column: $table.weekKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get syncState => $composableBuilder(
+    column: $table.syncState,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get revision => $composableBuilder(
+    column: $table.revision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get classifiedRevision => $composableBuilder(
+    column: $table.classifiedRevision,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PulseWritingsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PulseWritingsTable> {
+  $$PulseWritingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get authorId =>
+      $composableBuilder(column: $table.authorId, builder: (column) => column);
+
+  GeneratedColumn<String> get questionId => $composableBuilder(
+    column: $table.questionId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get bodyCiphertext => $composableBuilder(
+    column: $table.bodyCiphertext,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get bodyNonce =>
+      $composableBuilder(column: $table.bodyNonce, builder: (column) => column);
+
+  GeneratedColumn<int> get cipherVersion => $composableBuilder(
+    column: $table.cipherVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get topicIdsJson => $composableBuilder(
+    column: $table.topicIdsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get weekKey =>
+      $composableBuilder(column: $table.weekKey, builder: (column) => column);
+
+  GeneratedColumn<String> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get syncState =>
+      $composableBuilder(column: $table.syncState, builder: (column) => column);
+
+  GeneratedColumn<int> get revision =>
+      $composableBuilder(column: $table.revision, builder: (column) => column);
+
+  GeneratedColumn<int> get classifiedRevision => $composableBuilder(
+    column: $table.classifiedRevision,
+    builder: (column) => column,
+  );
+}
+
+class $$PulseWritingsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PulseWritingsTable,
+          PulseWritingRow,
+          $$PulseWritingsTableFilterComposer,
+          $$PulseWritingsTableOrderingComposer,
+          $$PulseWritingsTableAnnotationComposer,
+          $$PulseWritingsTableCreateCompanionBuilder,
+          $$PulseWritingsTableUpdateCompanionBuilder,
+          (
+            PulseWritingRow,
+            BaseReferences<_$AppDatabase, $PulseWritingsTable, PulseWritingRow>,
+          ),
+          PulseWritingRow,
+          PrefetchHooks Function()
+        > {
+  $$PulseWritingsTableTableManager(_$AppDatabase db, $PulseWritingsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PulseWritingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PulseWritingsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PulseWritingsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> authorId = const Value.absent(),
+                Value<String?> questionId = const Value.absent(),
+                Value<String> bodyCiphertext = const Value.absent(),
+                Value<String> bodyNonce = const Value.absent(),
+                Value<int> cipherVersion = const Value.absent(),
+                Value<String?> topicIdsJson = const Value.absent(),
+                Value<String> weekKey = const Value.absent(),
+                Value<String> createdAt = const Value.absent(),
+                Value<String> updatedAt = const Value.absent(),
+                Value<String?> deletedAt = const Value.absent(),
+                Value<String> syncState = const Value.absent(),
+                Value<int> revision = const Value.absent(),
+                Value<int?> classifiedRevision = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PulseWritingsCompanion(
+                id: id,
+                authorId: authorId,
+                questionId: questionId,
+                bodyCiphertext: bodyCiphertext,
+                bodyNonce: bodyNonce,
+                cipherVersion: cipherVersion,
+                topicIdsJson: topicIdsJson,
+                weekKey: weekKey,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                syncState: syncState,
+                revision: revision,
+                classifiedRevision: classifiedRevision,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String authorId,
+                Value<String?> questionId = const Value.absent(),
+                required String bodyCiphertext,
+                required String bodyNonce,
+                Value<int> cipherVersion = const Value.absent(),
+                Value<String?> topicIdsJson = const Value.absent(),
+                required String weekKey,
+                required String createdAt,
+                required String updatedAt,
+                Value<String?> deletedAt = const Value.absent(),
+                required String syncState,
+                Value<int> revision = const Value.absent(),
+                Value<int?> classifiedRevision = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PulseWritingsCompanion.insert(
+                id: id,
+                authorId: authorId,
+                questionId: questionId,
+                bodyCiphertext: bodyCiphertext,
+                bodyNonce: bodyNonce,
+                cipherVersion: cipherVersion,
+                topicIdsJson: topicIdsJson,
+                weekKey: weekKey,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                syncState: syncState,
+                revision: revision,
+                classifiedRevision: classifiedRevision,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PulseWritingsTable, PulseWritingRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $PulseWritingsTable,
+                    PulseWritingRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PulseWritingsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PulseWritingsTable,
+      PulseWritingRow,
+      $$PulseWritingsTableFilterComposer,
+      $$PulseWritingsTableOrderingComposer,
+      $$PulseWritingsTableAnnotationComposer,
+      $$PulseWritingsTableCreateCompanionBuilder,
+      $$PulseWritingsTableUpdateCompanionBuilder,
+      (
+        PulseWritingRow,
+        BaseReferences<_$AppDatabase, $PulseWritingsTable, PulseWritingRow>,
+      ),
+      PulseWritingRow,
+      PrefetchHooks Function()
+    >;
+typedef $$PulseDraftsTableCreateCompanionBuilder =
+    PulseDraftsCompanion Function({
+      required String id,
+      required String bodyCiphertext,
+      required String bodyNonce,
+      Value<int> cipherVersion,
+      required String updatedAt,
+      Value<int> rowid,
+    });
+typedef $$PulseDraftsTableUpdateCompanionBuilder =
+    PulseDraftsCompanion Function({
+      Value<String> id,
+      Value<String> bodyCiphertext,
+      Value<String> bodyNonce,
+      Value<int> cipherVersion,
+      Value<String> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$PulseDraftsTableFilterComposer
+    extends Composer<_$AppDatabase, $PulseDraftsTable> {
+  $$PulseDraftsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bodyCiphertext => $composableBuilder(
+    column: $table.bodyCiphertext,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bodyNonce => $composableBuilder(
+    column: $table.bodyNonce,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get cipherVersion => $composableBuilder(
+    column: $table.cipherVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PulseDraftsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PulseDraftsTable> {
+  $$PulseDraftsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bodyCiphertext => $composableBuilder(
+    column: $table.bodyCiphertext,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bodyNonce => $composableBuilder(
+    column: $table.bodyNonce,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get cipherVersion => $composableBuilder(
+    column: $table.cipherVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PulseDraftsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PulseDraftsTable> {
+  $$PulseDraftsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get bodyCiphertext => $composableBuilder(
+    column: $table.bodyCiphertext,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get bodyNonce =>
+      $composableBuilder(column: $table.bodyNonce, builder: (column) => column);
+
+  GeneratedColumn<int> get cipherVersion => $composableBuilder(
+    column: $table.cipherVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$PulseDraftsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PulseDraftsTable,
+          PulseDraftRow,
+          $$PulseDraftsTableFilterComposer,
+          $$PulseDraftsTableOrderingComposer,
+          $$PulseDraftsTableAnnotationComposer,
+          $$PulseDraftsTableCreateCompanionBuilder,
+          $$PulseDraftsTableUpdateCompanionBuilder,
+          (
+            PulseDraftRow,
+            BaseReferences<_$AppDatabase, $PulseDraftsTable, PulseDraftRow>,
+          ),
+          PulseDraftRow,
+          PrefetchHooks Function()
+        > {
+  $$PulseDraftsTableTableManager(_$AppDatabase db, $PulseDraftsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PulseDraftsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PulseDraftsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PulseDraftsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> bodyCiphertext = const Value.absent(),
+                Value<String> bodyNonce = const Value.absent(),
+                Value<int> cipherVersion = const Value.absent(),
+                Value<String> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PulseDraftsCompanion(
+                id: id,
+                bodyCiphertext: bodyCiphertext,
+                bodyNonce: bodyNonce,
+                cipherVersion: cipherVersion,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String bodyCiphertext,
+                required String bodyNonce,
+                Value<int> cipherVersion = const Value.absent(),
+                required String updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => PulseDraftsCompanion.insert(
+                id: id,
+                bodyCiphertext: bodyCiphertext,
+                bodyNonce: bodyNonce,
+                cipherVersion: cipherVersion,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PulseDraftsTable, PulseDraftRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $PulseDraftsTable,
+                    PulseDraftRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PulseDraftsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PulseDraftsTable,
+      PulseDraftRow,
+      $$PulseDraftsTableFilterComposer,
+      $$PulseDraftsTableOrderingComposer,
+      $$PulseDraftsTableAnnotationComposer,
+      $$PulseDraftsTableCreateCompanionBuilder,
+      $$PulseDraftsTableUpdateCompanionBuilder,
+      (
+        PulseDraftRow,
+        BaseReferences<_$AppDatabase, $PulseDraftsTable, PulseDraftRow>,
+      ),
+      PulseDraftRow,
+      PrefetchHooks Function()
+    >;
+typedef $$PulseKeyEnvelopeMetaTableCreateCompanionBuilder =
+    PulseKeyEnvelopeMetaCompanion Function({
+      Value<String> id,
+      required int envelopeVersion,
+      required int hasRecoveryEnvelope,
+      Value<String?> syncedAt,
+      Value<int> rowid,
+    });
+typedef $$PulseKeyEnvelopeMetaTableUpdateCompanionBuilder =
+    PulseKeyEnvelopeMetaCompanion Function({
+      Value<String> id,
+      Value<int> envelopeVersion,
+      Value<int> hasRecoveryEnvelope,
+      Value<String?> syncedAt,
+      Value<int> rowid,
+    });
+
+class $$PulseKeyEnvelopeMetaTableFilterComposer
+    extends Composer<_$AppDatabase, $PulseKeyEnvelopeMetaTable> {
+  $$PulseKeyEnvelopeMetaTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get envelopeVersion => $composableBuilder(
+    column: $table.envelopeVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get hasRecoveryEnvelope => $composableBuilder(
+    column: $table.hasRecoveryEnvelope,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get syncedAt => $composableBuilder(
+    column: $table.syncedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PulseKeyEnvelopeMetaTableOrderingComposer
+    extends Composer<_$AppDatabase, $PulseKeyEnvelopeMetaTable> {
+  $$PulseKeyEnvelopeMetaTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get envelopeVersion => $composableBuilder(
+    column: $table.envelopeVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get hasRecoveryEnvelope => $composableBuilder(
+    column: $table.hasRecoveryEnvelope,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get syncedAt => $composableBuilder(
+    column: $table.syncedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PulseKeyEnvelopeMetaTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PulseKeyEnvelopeMetaTable> {
+  $$PulseKeyEnvelopeMetaTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get envelopeVersion => $composableBuilder(
+    column: $table.envelopeVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get hasRecoveryEnvelope => $composableBuilder(
+    column: $table.hasRecoveryEnvelope,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get syncedAt =>
+      $composableBuilder(column: $table.syncedAt, builder: (column) => column);
+}
+
+class $$PulseKeyEnvelopeMetaTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PulseKeyEnvelopeMetaTable,
+          PulseKeyEnvelopeMetaRow,
+          $$PulseKeyEnvelopeMetaTableFilterComposer,
+          $$PulseKeyEnvelopeMetaTableOrderingComposer,
+          $$PulseKeyEnvelopeMetaTableAnnotationComposer,
+          $$PulseKeyEnvelopeMetaTableCreateCompanionBuilder,
+          $$PulseKeyEnvelopeMetaTableUpdateCompanionBuilder,
+          (
+            PulseKeyEnvelopeMetaRow,
+            BaseReferences<
+              _$AppDatabase,
+              $PulseKeyEnvelopeMetaTable,
+              PulseKeyEnvelopeMetaRow
+            >,
+          ),
+          PulseKeyEnvelopeMetaRow,
+          PrefetchHooks Function()
+        > {
+  $$PulseKeyEnvelopeMetaTableTableManager(
+    _$AppDatabase db,
+    $PulseKeyEnvelopeMetaTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PulseKeyEnvelopeMetaTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PulseKeyEnvelopeMetaTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$PulseKeyEnvelopeMetaTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<int> envelopeVersion = const Value.absent(),
+                Value<int> hasRecoveryEnvelope = const Value.absent(),
+                Value<String?> syncedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PulseKeyEnvelopeMetaCompanion(
+                id: id,
+                envelopeVersion: envelopeVersion,
+                hasRecoveryEnvelope: hasRecoveryEnvelope,
+                syncedAt: syncedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                required int envelopeVersion,
+                required int hasRecoveryEnvelope,
+                Value<String?> syncedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PulseKeyEnvelopeMetaCompanion.insert(
+                id: id,
+                envelopeVersion: envelopeVersion,
+                hasRecoveryEnvelope: hasRecoveryEnvelope,
+                syncedAt: syncedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $PulseKeyEnvelopeMetaTable,
+                    PulseKeyEnvelopeMetaRow
+                  >(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $PulseKeyEnvelopeMetaTable,
+                    PulseKeyEnvelopeMetaRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PulseKeyEnvelopeMetaTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PulseKeyEnvelopeMetaTable,
+      PulseKeyEnvelopeMetaRow,
+      $$PulseKeyEnvelopeMetaTableFilterComposer,
+      $$PulseKeyEnvelopeMetaTableOrderingComposer,
+      $$PulseKeyEnvelopeMetaTableAnnotationComposer,
+      $$PulseKeyEnvelopeMetaTableCreateCompanionBuilder,
+      $$PulseKeyEnvelopeMetaTableUpdateCompanionBuilder,
+      (
+        PulseKeyEnvelopeMetaRow,
+        BaseReferences<
+          _$AppDatabase,
+          $PulseKeyEnvelopeMetaTable,
+          PulseKeyEnvelopeMetaRow
+        >,
+      ),
+      PulseKeyEnvelopeMetaRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -7385,4 +11397,14 @@ class $AppDatabaseManager {
       $$BadgeUnlocksTableTableManager(_db, _db.badgeUnlocks);
   $$SyncOutboxTableTableManager get syncOutbox =>
       $$SyncOutboxTableTableManager(_db, _db.syncOutbox);
+  $$PulseQuestionsTableTableManager get pulseQuestions =>
+      $$PulseQuestionsTableTableManager(_db, _db.pulseQuestions);
+  $$PulseTopicsTableTableManager get pulseTopics =>
+      $$PulseTopicsTableTableManager(_db, _db.pulseTopics);
+  $$PulseWritingsTableTableManager get pulseWritings =>
+      $$PulseWritingsTableTableManager(_db, _db.pulseWritings);
+  $$PulseDraftsTableTableManager get pulseDrafts =>
+      $$PulseDraftsTableTableManager(_db, _db.pulseDrafts);
+  $$PulseKeyEnvelopeMetaTableTableManager get pulseKeyEnvelopeMeta =>
+      $$PulseKeyEnvelopeMetaTableTableManager(_db, _db.pulseKeyEnvelopeMeta);
 }

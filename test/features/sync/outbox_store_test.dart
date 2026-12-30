@@ -245,4 +245,78 @@ void main() {
     expect(batch[1].isValid, isFalse);
     expect(batch[1].parseErrorCode, SyncErrorCode.unsupportedEntity);
   });
+
+  test('skips pulse_writing_upsert and pulse_writing_delete without modifying or dead-lettering them', () async {
+    final now = DateTime.utc(2026, 12, 30, 12, 0, 0);
+    await insertOutbox(
+      id: 'pulse-up-1',
+      entityType: 'pulse_writing_upsert',
+      entityId: 'w-1',
+      payloadJson: '{"id":"w-1","body_ciphertext":"abc"}',
+      createdAt: '2026-12-30T10:00:00.000Z',
+    );
+    await insertOutbox(
+      id: 'pulse-del-1',
+      entityType: 'pulse_writing_delete',
+      entityId: 'w-2',
+      operation: 'delete',
+      payloadJson: '{"id":"w-2"}',
+      createdAt: '2026-12-30T10:00:01.000Z',
+    );
+    await insertOutbox(
+      id: 'slice2-habit-1',
+      entityType: 'habit',
+      entityId: 'h-1',
+      payloadJson: jsonEncode(habitPayload('h-1')),
+      createdAt: '2026-12-30T10:00:02.000Z',
+    );
+
+    // Dead-lettered pulse row must also stay excluded from Slice 2 dead-letter queries/reset.
+    await db.into(db.syncOutbox).insert(
+          SyncOutboxCompanion.insert(
+            id: 'pulse-dead-1',
+            entityType: 'pulse_writing_upsert',
+            entityId: 'w-dead',
+            operation: 'upsert',
+            payloadJson: '{"id":"w-dead"}',
+            createdAt: '2026-12-30T09:00:00.000Z',
+            attempts: const Value(3),
+            lastError: const Value('weekly_quota_exceeded'),
+            deadAt: Value(now.toIso8601String()),
+          ),
+        );
+
+    final batch = await store.selectEligibleBatch(now);
+    expect(batch.map((item) => item.row.id).toList(), ['slice2-habit-1']);
+    expect(batch.single.isValid, isTrue);
+
+    final batchIgnoreBackoff = await store.selectEligibleBatch(
+      now,
+      ignoreBackoff: true,
+    );
+    expect(batchIgnoreBackoff.map((item) => item.row.id).toList(), [
+      'slice2-habit-1',
+    ]);
+
+    expect(await store.countPending(), 1);
+    expect(await store.countDeadLetter(), 0);
+    expect(await store.watchPendingCount().first, 1);
+    expect(await store.watchDeadLetterCount().first, 0);
+    expect(await store.pendingEntityKeys(), {('habit', 'h-1')});
+    expect(await store.deadLetterEntityKeys(), isEmpty);
+
+    expect(await store.retryDeadLetters(), 0);
+
+    final pulseRows = await (db.select(db.syncOutbox)
+          ..where((t) => t.entityType.isIn(const [
+                'pulse_writing_upsert',
+                'pulse_writing_delete',
+              ])))
+        .get();
+    expect(pulseRows, hasLength(3));
+    final deadPulse = pulseRows.singleWhere((r) => r.id == 'pulse-dead-1');
+    expect(deadPulse.deadAt, isNotNull);
+    expect(deadPulse.attempts, 3);
+    expect(deadPulse.lastError, 'weekly_quota_exceeded');
+  });
 }

@@ -1,0 +1,218 @@
+{
+  "description": "Shared parity vectors for Social Pulse weekly quota, Monday week_key boundaries, and [-14h, +14h] plausibility checks (D4).",
+  "week_key_cases": [
+    {
+      "name": "monday_itself",
+      "local_date": "2026-12-28",
+      "expected_week_key": "2026-12-28"
+    },
+    {
+      "name": "sunday_maps_to_same_week_monday",
+      "local_date": "2026-12-27",
+      "expected_week_key": "2026-12-21"
+    },
+    {
+      "name": "wednesday_midweek",
+      "local_date": "2026-12-30",
+      "expected_week_key": "2026-12-28"
+    },
+    {
+      "name": "leap_day_2024_thursday",
+      "local_date": "2024-02-29",
+      "expected_week_key": "2024-02-26"
+    },
+    {
+      "name": "day_after_leap_day_2024_friday",
+      "local_date": "2024-03-01",
+      "expected_week_key": "2024-02-26"
+    },
+    {
+      "name": "non_leap_year_march_1_2026_sunday",
+      "local_date": "2026-03-01",
+      "expected_week_key": "2026-02-23"
+    },
+    {
+      "name": "year_rollover_dec_31_2026_thursday",
+      "local_date": "2026-12-31",
+      "expected_week_key": "2026-12-28"
+    },
+    {
+      "name": "year_rollover_jan_1_2027_friday",
+      "local_date": "2027-01-01",
+      "expected_week_key": "2026-12-28"
+    },
+    {
+      "name": "timezone_invariant_monday_0015_local_sunday_utc",
+      "local_date": "2026-12-28",
+      "expected_week_key": "2026-12-28",
+      "note": "Created Mon 00:15 UTC+2 (Sun 22:15 UTC). Stored week_key stays 2026-12-28 regardless of later timezone travel."
+    }
+  ],
+  "plausibility_cases": [
+    {
+      "name": "exact_monday_utc",
+      "week_key": "2026-12-28",
+      "created_at_utc": "2026-12-28T12:00:00Z",
+      "expected_plausible": true
+    },
+    {
+      "name": "mon_0015_local_in_utc_plus_14_is_sun_1015_utc",
+      "week_key": "2026-12-28",
+      "created_at_utc": "2026-12-27T10:15:00Z",
+      "expected_plausible": true
+    },
+    {
+      "name": "exact_plus_14h_boundary",
+      "week_key": "2026-12-28",
+      "created_at_utc": "2026-12-27T10:00:00Z",
+      "expected_plausible": true
+    },
+    {
+      "name": "just_outside_plus_14h_boundary",
+      "week_key": "2026-12-28",
+      "created_at_utc": "2026-12-27T09:59:59Z",
+      "expected_plausible": false
+    },
+    {
+      "name": "sun_2345_local_in_utc_minus_12_is_mon_1145_utc",
+      "week_key": "2026-12-21",
+      "created_at_utc": "2026-12-28T11:45:00Z",
+      "expected_plausible": true
+    },
+    {
+      "name": "exact_minus_14h_boundary",
+      "week_key": "2026-12-21",
+      "created_at_utc": "2026-12-28T13:59:59Z",
+      "expected_plausible": true
+    },
+    {
+      "name": "just_outside_minus_14h_boundary",
+      "week_key": "2026-12-21",
+      "created_at_utc": "2026-12-28T14:00:00Z",
+      "expected_plausible": false
+    },
+    {
+      "name": "tuesday_date_rejected_even_same_week",
+      "week_key": "2026-12-29",
+      "created_at_utc": "2026-12-29T12:00:00Z",
+      "expected_plausible": false
+    },
+    {
+      "name": "prior_week_rejected",
+      "week_key": "2026-12-14",
+      "created_at_utc": "2026-12-28T12:00:00Z",
+      "expected_plausible": false
+    },
+    {
+      "name": "malformed_week_key_rejected",
+      "week_key": "2026-02-30",
+      "created_at_utc": "2026-02-28T12:00:00Z",
+      "expected_plausible": false
+    }
+  ],
+  "quota_cases": [
+    {
+      "name": "zero_writings",
+      "current_local_date": "2026-12-30",
+      "writings": [],
+      "expected": {
+        "week_key": "2026-12-28",
+        "used": 0,
+        "limit": 3,
+        "remaining": 3,
+        "can_create": true,
+        "can_extend": true,
+        "active_writing_ids": []
+      }
+    },
+    {
+      "name": "one_active_writing",
+      "current_local_date": "2026-12-30",
+      "writings": [
+        { "id": "w1", "week_key": "2026-12-28", "deleted_at": null }
+      ],
+      "expected": {
+        "week_key": "2026-12-28",
+        "used": 1,
+        "limit": 3,
+        "remaining": 2,
+        "can_create": true,
+        "can_extend": true,
+        "active_writing_ids": ["w1"]
+      }
+    },
+    {
+      "name": "two_active_plus_prior_week",
+      "current_local_date": "2026-12-30",
+      "writings": [
+        { "id": "w1", "week_key": "2026-12-28", "deleted_at": null },
+        { "id": "w2", "week_key": "2026-12-28", "deleted_at": null },
+        { "id": "w-prev", "week_key": "2026-12-21", "deleted_at": null }
+      ],
+      "expected": {
+        "week_key": "2026-12-28",
+        "used": 2,
+        "limit": 3,
+        "remaining": 1,
+        "can_create": true,
+        "can_extend": true,
+        "active_writing_ids": ["w1", "w2"]
+      }
+    },
+    {
+      "name": "three_active_at_limit_extension_exempt",
+      "current_local_date": "2026-12-30",
+      "writings": [
+        { "id": "w1", "week_key": "2026-12-28", "deleted_at": null },
+        { "id": "w2", "week_key": "2026-12-28", "deleted_at": null },
+        { "id": "w3", "week_key": "2026-12-28", "deleted_at": null }
+      ],
+      "expected": {
+        "week_key": "2026-12-28",
+        "used": 3,
+        "limit": 3,
+        "remaining": 0,
+        "can_create": false,
+        "can_extend": true,
+        "active_writing_ids": ["w1", "w2", "w3"]
+      }
+    },
+    {
+      "name": "four_active_merged_overflow_clamps_remaining_zero",
+      "current_local_date": "2026-12-30",
+      "writings": [
+        { "id": "w1", "week_key": "2026-12-28", "deleted_at": null },
+        { "id": "w2", "week_key": "2026-12-28", "deleted_at": null },
+        { "id": "w3", "week_key": "2026-12-28", "deleted_at": null },
+        { "id": "w4", "week_key": "2026-12-28", "deleted_at": null }
+      ],
+      "expected": {
+        "week_key": "2026-12-28",
+        "used": 4,
+        "limit": 3,
+        "remaining": 0,
+        "can_create": false,
+        "can_extend": true,
+        "active_writing_ids": ["w1", "w2", "w3", "w4"]
+      }
+    },
+    {
+      "name": "delete_refills_slot_immediately",
+      "current_local_date": "2026-12-30",
+      "writings": [
+        { "id": "w1", "week_key": "2026-12-28", "deleted_at": null },
+        { "id": "w2", "week_key": "2026-12-28", "deleted_at": "2026-12-30T10:00:00Z" },
+        { "id": "w3", "week_key": "2026-12-28", "deleted_at": null }
+      ],
+      "expected": {
+        "week_key": "2026-12-28",
+        "used": 2,
+        "limit": 3,
+        "remaining": 1,
+        "can_create": true,
+        "can_extend": true,
+        "active_writing_ids": ["w1", "w3"]
+      }
+    }
+  ]
+}

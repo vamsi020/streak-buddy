@@ -56,3 +56,6 @@ verify_jwt = true
 
 [functions.delete-cloud-account]
 verify_jwt = true
+
+[functions.classify-pulse-writing]
+verify_jwt = true

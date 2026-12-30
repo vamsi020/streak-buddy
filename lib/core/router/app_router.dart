@@ -13,9 +13,13 @@ import '../../features/habits/presentation/today_dashboard_screen.dart';
 import '../../features/onboarding/application/identity_providers.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
+import '../../features/pulse/presentation/pulse_my_writings_screen.dart';
+import '../../features/pulse/presentation/pulse_questions_screen.dart';
+import '../../features/pulse/presentation/pulse_recovery_screen.dart';
+import '../../features/pulse/presentation/pulse_writing_editor_screen.dart';
 import '../crypto/identity_service.dart';
 
-/// Canonical Slice 1 & Slice 2 route paths.
+/// Canonical Slice 1, Slice 2 & Slice 3 route paths.
 abstract final class AppRoutes {
   static const String onboarding = '/onboarding';
   static const String today = '/';
@@ -28,6 +32,12 @@ abstract final class AppRoutes {
   static const String accountClaim = '/account/claim';
   static const String accountSignIn = '/account/sign-in';
   static const String accountDevices = '/account/devices';
+  static const String pulse = '/pulse';
+  static const String pulseQuestions = '/pulse/questions';
+  static const String pulseWrite = '/pulse/write';
+  static const String pulseWritings = '/pulse/writings';
+  static const String pulseWritingDetail = '/pulse/writings/:id';
+  static const String pulseRecovery = '/pulse/recovery';
 }
 
 /// Provides the application [GoRouter] configured with the mandatory
@@ -40,6 +50,10 @@ abstract final class AppRoutes {
 final appRouterProvider = Provider<GoRouter>((ref) {
   final refreshNotifier = _RouterRefreshNotifier();
 
+  // Ensure imperative `push` routes (e.g. `/pulse/questions`) are reflected in
+  // browser URLs so reloads and back/forward navigation keep the current route.
+  GoRouter.optionURLReflectsImperativeAPIs = true;
+
   ref.listen<AsyncValue<AnonymousIdentity>>(
     identityControllerProvider,
     (_, _) => refreshNotifier.notify(),
@@ -51,16 +65,36 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     errorBuilder: (context, state) => const _RouteNotFoundScreen(),
     redirect: (context, state) {
       final identityState = ref.read(identityControllerProvider);
+      final isResolved = identityState.hasValue || identityState.hasError;
       final isAcknowledged =
           identityState.asData?.value.isDisclosureAcknowledged ?? false;
       final location = state.matchedLocation;
+      final uri = state.uri;
 
       if (!isAcknowledged) {
-        return location == AppRoutes.onboarding ? null : AppRoutes.onboarding;
+        if (location == AppRoutes.onboarding) {
+          return null;
+        }
+        // Identity is resolved only after secure-storage bootstrap. If the
+        // app was cold-started on a deep link, remember the requested route
+        // instead of losing it when an already-acknowledged user is bounced
+        // through onboarding while identity is still loading.
+        final shouldPreserveReturnLocation =
+            !isResolved &&
+            location != AppRoutes.today &&
+            location != AppRoutes.onboarding;
+        if (shouldPreserveReturnLocation) {
+          return Uri(
+            path: AppRoutes.onboarding,
+            queryParameters: {'from': uri.toString()},
+          ).toString();
+        }
+        return AppRoutes.onboarding;
       }
 
       if (location == AppRoutes.onboarding) {
-        return AppRoutes.today;
+        return _safeReturnLocation(uri.queryParameters['from']) ??
+            AppRoutes.today;
       }
 
       return null;
@@ -112,6 +146,33 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.accountDevices,
         builder: (context, state) => const AccountDevicesScreen(),
       ),
+      GoRoute(
+        path: AppRoutes.pulse,
+        builder: (context, state) => const PulseQuestionsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.pulseQuestions,
+        builder: (context, state) => const PulseQuestionsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.pulseWrite,
+        builder: (context, state) => PulseWritingEditorScreen(
+          questionId: state.uri.queryParameters['questionId'],
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.pulseWritings,
+        builder: (context, state) => const PulseMyWritingsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.pulseWritingDetail,
+        builder: (context, state) =>
+            PulseWritingEditorScreen(writingId: state.pathParameters['id']),
+      ),
+      GoRoute(
+        path: AppRoutes.pulseRecovery,
+        builder: (context, state) => const PulseRecoveryScreen(),
+      ),
     ],
   );
 
@@ -147,4 +208,23 @@ class _RouteNotFoundScreen extends StatelessWidget {
 
 final class _RouterRefreshNotifier extends ChangeNotifier {
   void notify() => notifyListeners();
+}
+
+/// Validates an internal return path captured during identity bootstrap.
+/// Rejects external URLs, scheme/authority tricks, and onboarding loops.
+String? _safeReturnLocation(String? raw) {
+  if (raw == null || raw.isEmpty) {
+    return null;
+  }
+  final uri = Uri.tryParse(raw);
+  if (uri == null || uri.hasScheme || uri.hasAuthority) {
+    return null;
+  }
+  if (!uri.path.startsWith('/') || uri.path.startsWith('//')) {
+    return null;
+  }
+  if (uri.path == AppRoutes.onboarding) {
+    return null;
+  }
+  return uri.toString();
 }

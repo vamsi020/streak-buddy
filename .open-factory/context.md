@@ -1,25 +1,26 @@
 # Streak Buddy — Project Context
 
 ## Product Summary
-Cross-platform activity tracking and social streak application combining flexible habit tracking, social accountability (group challenges, live leaderboards, squad chat), and privacy-first offline operation with optional zero-PII anonymity.
+Cross-platform activity tracking and social streak application combining flexible habit tracking, social accountability (group challenges, live leaderboards, squad chat), private encrypted anonymous reflections (Social Pulse Core), and privacy-first offline operation with optional zero-PII anonymity.
 
 ## Target MVP Stack
 - **Mobile Client**: Flutter (Dart) — single cross-platform codebase (iOS & Android)
-- **Local Storage & Sync**: Drift (SQLite; schema v5 with `cloud_account` singleton incl. persisted `primary_handle` and `sync_outbox` retry/dead-letter columns + drain index) + platform secure storage (iOS Keychain / Android Keystore via `flutter_secure_storage` v11 native AES-GCM defaults, not `EncryptedSharedPreferences`) for local cryptographic keys (`streak_buddy.identity.ed25519_seed_v1`) and Supabase sessions (`streak_buddy.cloud.session_v1`) + single-flight in-app opportunistic sync worker with startup session restore and mutation-debounced auto-sync
+- **Local Storage & Sync**: Drift (SQLite; schema v6 with `cloud_account.last_pulse_rev`, 5 Social Pulse tables incl. `pulse_writings` with `idx_pulse_writings_week_active`, and isolated pulse outbox events) + platform secure storage (`flutter_secure_storage` v11 native AES-GCM defaults, `resetOnError: false`, iOS `first_unlock_this_device`) for Ed25519 seed (`streak_buddy.identity.ed25519_seed_v1`), Supabase session (`streak_buddy.cloud.session_v1`), and Pulse DEK/rotation slots (`streak_buddy.pulse.dek_v1`, `streak_buddy.pulse.pending_dek_v1`) + bundled offline catalog (`assets/pulse/catalog.json`)
 - **Backend (BaaS)**: Supabase (All-in-One)
-  - **Database**: PostgreSQL + JSONB (RLS enabled on all tables, RPC-only writes via `sync_push`/`sync_pull` and service-role `claim_account_merge`)
-  - **API & Security**: PostgREST + Row Level Security (RLS) + sanitized `security_barrier` public views (`public_profiles`, `public_habits`) granted only to `authenticated` — no custom middleware for MVP
-  - **Media & Assets**: Supabase Storage (workout proof photos, share cards) — **deferred out of Slice 2** to a later slice
-  - **Serverless Compute**: Supabase Edge Functions (`bind-device-identity`, `claim-account`, `delete-cloud-account`; zero external runtime deps, Web Crypto Ed25519)
-  - **Realtime**: Supabase Realtime WebSockets (live leaderboards, squad chat) — planned for Slice 3
+  - **Database**: PostgreSQL + JSONB (RLS deny-by-default on all tables; RPC-only writes via `sync_push`/`sync_pull`, `pulse_push`/`pulse_pull`, `pulse_catalog`, service-role `claim_account_merge` and `refresh_pulse_aggregates`)
+  - **API & Security**: PostgREST + Row Level Security (RLS) + sanitized `security_barrier` public views (`public_profiles`, `public_habits`, `public_pulse_heatmap` with `k >= 20`, nearest-5 rounding, and residual country rollup) granted only to `authenticated`
+  - **Media & Assets**: Supabase Storage (workout proof photos, share cards) — **deferred out of Slice 2** per ADR 007
+  - **Serverless Compute**: Supabase Edge Functions (`bind-device-identity`, `claim-account`, `delete-cloud-account`, `classify-pulse-writing`; zero external runtime deps, Web Crypto Ed25519, zero plaintext/IP logging)
+  - **Realtime**: Supabase Realtime WebSockets — planned for upcoming social slices
 
 ## Phased MVP Delivery Roadmap
 - **Slice 1 (Complete)**: Foundation & Offline-First Core — Flutter scaffold, Drift/SQLite local DB, zero-PII anonymous onboarding & secure-enclave keypair, flexible habits, daily check-ins, deterministic streak engine with shields/rest days, milestone badges.
-- **Slice 2 (Complete)**: Cloud Sync, Auth & Claim Account — optional Supabase backend (RLS, sanitized public views, `sync_push`/`sync_pull`, `claim_account_merge`, Edge Functions), Drift schema v5, pure-Dart `SyncMergeRules` + cross-language parity fixtures, single-flight `SyncEngine`, email OTP Claim Account & new-device recovery, pseudonymous visibility tiers (`anonymous`/`public`), confirmed cloud deletion controls, Slate Kinetic Penpot handoff & Flutter UI. *(Photo proofs explicitly deferred per ADR 007.)*
-- **Slice 3 (Next)**: Social, Challenges & Realtime — Co-op & Competitive group challenges, live leaderboards (Supabase Realtime), squad chat, custom stakes, branded share cards.
-- **Slice 4**: Engagement & Polish — Push notifications (Supabase Edge Functions/webhooks), optional wearable integrations, polish & release prep.
+- **Slice 2 (Complete)**: Cloud Sync, Auth & Claim Account — optional Supabase backend, Drift v5, `SyncMergeRules`, single-flight `SyncEngine`, email OTP Claim Account & new-device recovery, visibility tiers, confirmed cloud deletion controls, Slate Kinetic UI.
+- **Social Pulse Core — Spec 003 / Issue #14 (Complete)**: Server-managed offline-cached question pool & versioned topic taxonomy, owner-only AES-256-GCM encrypted writings (immutable 3/week local calendar quota, encrypted draft autosave), Argon2id recovery-code/passphrase key wrapping & resumable ADR 012 re-encryption, dedicated `pulse_push`/`pulse_pull`/`pulse_catalog` RPCs (ADR 013), in-flight `classify-pulse-writing` Edge Function (ADR 008, online-only crisis detection + private helpline sheet), `refresh_pulse_aggregates()` & `public_pulse_heatmap` privacy foundation (ADR 011), and approved Penpot Slice 3 Flutter UI.
+- **Upcoming Social Pulse specs (draft)**: **004** (Global Heatmap, Topic Trends & Wellbeing Index), **005** (Habit Groups — Opt-In Squads, Shared Streak & Team Shield), **006** (Reflection Habit & Unified Ritual Home).
 
 ## Non-Negotiable Constraints
 - Keep MVP infra cost minimal (~<$50/month at low traffic) by maximizing native Supabase capabilities (RLS, Edge Functions, PostgREST RPCs) with no custom middleware.
 - Offline-first: app must work without internet connectivity or mandatory login; local data is never deleted automatically by cloud actions.
+- Zero plaintext persistence/logging for Social Pulse writings; raw IP discarded at Edge Function boundary; Ed25519 seed stays strictly device-bound (ADR 005).
 - Repository conventions: Conventional Commits, branch-to-PR delivery via `gh`, spec-driven workflow.

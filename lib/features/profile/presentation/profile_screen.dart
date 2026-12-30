@@ -1,10 +1,12 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/config/supabase_config.dart';
 import '../../../core/config/supabase_providers.dart';
 import '../../../core/crypto/identity_service.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/widgets/sb_primitives.dart';
 import '../../../domain/sync/sync_contracts.dart';
@@ -179,6 +181,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
             final cloudSection = const CloudSyncCard();
 
+            final reflectionsSection = _PulseReflectionsCard(
+              onTap: () => context.push(AppRoutes.pulseQuestions),
+            );
+
             final appearanceSection = _AppearanceCard(
               themeMode: themeMode,
               onThemeModeChanged: (mode) {
@@ -231,6 +237,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                   identitySection,
                                   SizedBox(height: spacing.lg),
                                   cloudSection,
+                                  SizedBox(height: spacing.lg),
+                                  reflectionsSection,
                                 ],
                               ),
                             ),
@@ -272,6 +280,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       identitySection,
                       SizedBox(height: spacing.lg),
                       cloudSection,
+                      SizedBox(height: spacing.lg),
+                      reflectionsSection,
                       SizedBox(height: spacing.lg),
                       appearanceSection,
                       SizedBox(height: spacing.lg),
@@ -438,6 +448,72 @@ class SbIdentityCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _PulseReflectionsCard extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _PulseReflectionsCard({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.sbColors;
+    final spacing = context.sbSpacing;
+    final radii = context.sbRadii;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Semantics(
+      button: true,
+      label:
+          'Private Reflections. Browse prompts and write encrypted reflections.',
+      child: SbSurfaceCard(
+        onTap: onTap,
+        padding: EdgeInsets.all(spacing.lg),
+        child: ExcludeSemantics(
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: colors.statusActive.container,
+                  borderRadius: BorderRadius.circular(radii.iconBox),
+                ),
+                child: Icon(
+                  Icons.lock_outline_rounded,
+                  color: colors.statusActive.foreground,
+                  size: 20,
+                ),
+              ),
+              SizedBox(width: spacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Private Reflections',
+                      style: textTheme.titleMedium,
+                    ),
+                    Text(
+                      'Encrypted thoughts & weekly prompts',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(width: spacing.sm),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: colors.textSecondary,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
