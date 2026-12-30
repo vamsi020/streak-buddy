@@ -237,8 +237,19 @@ member `joined_date`/`left_date`, active check-in dates, `today_local_date`,
 per-period `status`/`required`/`completed`/`shield_used`/`shield_earned`:
 
 - 9 consecutive completed daily periods earning one shield (start 1 → 2, run 2).
-- One shielded miss followed by an unshielded miss that resets the streak.
+- One shielded miss (streak unchanged at 3, earning run restarts) followed by an
+  unshielded miss that resets the streak to 0, then one completed period
+  (streak 1, shields 0, earning 1).
 - A member joining mid-period not required until the next period.
-- Weekly `weekly_target = 3` with a shielded miss and an open current week.
-- Open period before 12:00 UTC next day vs. late sync at 12:00 UTC correcting it.
-- Leaver history plus a skipped period with no required members.
+- Weekly `weekly_target = 3` with a shielded miss (streak stays 1, shields 0,
+  earning 0) and an open current week.
+- Open period before 12:00 UTC next day vs. late sync at 12:00 UTC correcting
+  it to a shielded miss (streak stays 8, shields 1, earning 0).
+- Leaver history plus a skipped period with no required members: Dec21–25 are
+  `missed_reset` at streak 0 and consume no shield (`shields_remaining = 1`),
+  followed by a skipped Dec26 and 3 completed periods (streak 3, earning 3).
+
+Canonical shield rule: a missed period consumes one shield **only when the
+current streak > 0 and a shield is available**, keeping the streak unchanged
+(never incrementing it); with no shield or a streak of 0 it is `missed_reset`
+and consumes no shield. Either kind of miss restarts `earning_run_periods` at 0.

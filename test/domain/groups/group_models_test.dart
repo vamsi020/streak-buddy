@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:streak_buddy/domain/groups/group_models.dart';
@@ -11,6 +12,97 @@ import 'package:streak_buddy/domain/sync/sync_errors.dart';
 Map<String, Object?> _jsonFixture(String name) {
   final content = File('test/fixtures/$name').readAsStringSync();
   return jsonDecode(content) as Map<String, Object?>;
+}
+
+/// Replays only the *expected period statuses* in a shared vector to verify
+/// canonical shield/streak accounting without duplicating G2's engine (which
+/// derives required members, completion, period boundaries and judgment gates
+/// from raw membership/check-in history).
+void _assertCanonicalAccounting(
+  Map<String, Object?> vector, {
+  required int expectedStreak,
+  required int expectedShields,
+  required int expectedEarning,
+}) {
+  final expected = vector['expected'] as Map<String, Object?>;
+  final periods = expected['periods'] as List<Object?>;
+  final frequency = GroupFrequency.parse(
+    (vector['group'] as Map<String, Object?>)['frequency'] as String,
+  );
+  final earnInterval = frequency == GroupFrequency.daily
+      ? GroupLimits.dailyPeriodsPerShield
+      : GroupLimits.weeklyPeriodsPerShield;
+
+  var streak = 0;
+  var shields = GroupLimits.startShields;
+  var earningRun = 0;
+  var shieldEarnedCount = 0;
+  var shieldUsedCount = 0;
+  var judgedCompletedOrShielded = 0;
+
+  for (final raw in periods) {
+    final period = raw as Map<String, Object?>;
+    final label = '${vector['id']} ${period['start']}';
+    final status = period['status'] as String;
+    final shieldUsed = period['shield_used'] as bool;
+    final shieldEarned = period['shield_earned'] as bool;
+    if (shieldEarned) shieldEarnedCount++;
+    if (shieldUsed) shieldUsedCount++;
+    if (shieldEarned) expect(status, 'completed', reason: label);
+    if (shieldUsed) expect(status, 'missed_shielded', reason: label);
+
+    switch (status) {
+      case 'completed':
+        judgedCompletedOrShielded++;
+        streak++;
+        earningRun++;
+        if (earningRun == earnInterval) {
+          earningRun = 0;
+          if (shields < GroupLimits.maxShields) shields++;
+          expect(shieldEarned, isTrue, reason: 'earn interval at $label');
+        } else {
+          expect(shieldEarned, isFalse, reason: label);
+        }
+      case 'missed_shielded':
+        judgedCompletedOrShielded++;
+        // Shielded miss NEVER advances the streak and only consumes a shield
+        // when streak > 0 and a shield is available.
+        expect(streak, greaterThan(0), reason: label);
+        expect(shields, greaterThan(0), reason: label);
+        expect(shieldUsed, isTrue, reason: label);
+        shields--;
+        earningRun = 0;
+      case 'missed_reset':
+        expect(shieldUsed, isFalse, reason: label);
+        expect(shields == 0 || streak == 0, isTrue, reason: label);
+        streak = 0;
+        earningRun = 0;
+      case 'skipped':
+      case 'open':
+        expect(shieldUsed, isFalse, reason: label);
+        expect(shieldEarned, isFalse, reason: label);
+    }
+    expect(shields, inInclusiveRange(0, GroupLimits.maxShields), reason: label);
+  }
+
+  expect(
+    expected['shields_remaining'],
+    math.min(
+      GroupLimits.maxShields,
+      GroupLimits.startShields + shieldEarnedCount - shieldUsedCount,
+    ),
+    reason: '${vector['id']} shield conservation',
+  );
+  expect(
+    expected['current_streak_periods'] as int,
+    lessThanOrEqualTo(judgedCompletedOrShielded),
+    reason: '${vector['id']} streak cannot exceed judged positive periods',
+  );
+  expect(expected['current_streak_periods'], streak, reason: '${vector['id']} streak replay');
+  expect(expected['earning_run_periods'], earningRun, reason: '${vector['id']} earning run');
+  expect(expected['current_streak_periods'], expectedStreak, reason: '${vector['id']} canonical streak');
+  expect(expected['shields_remaining'], expectedShields, reason: '${vector['id']} canonical shields');
+  expect(expected['earning_run_periods'], expectedEarning, reason: '${vector['id']} canonical earning');
 }
 
 void main() {
@@ -87,6 +179,65 @@ void main() {
       expect(isValidGroupWeeklyTarget(GroupFrequency.weekly, 7), isFalse);
       expect(() => GroupFrequency.parse('monthly'), throwsArgumentError);
       expect(() => GroupRole.parse('admin'), throwsArgumentError);
+    });
+
+    test('validators match PostgreSQL btrim()/char_length() parity exactly', () {
+      // SQL btrim() strips only ASCII space U+0020; char_length() counts Unicode
+      // code points. Every server-valid value must parse cleanly on Dart.
+      expect(isValidGroupName('Morning Crew\n'), isTrue);
+      expect(isValidGroupName('\u00A0Crew'), isTrue);
+      expect(isValidGroupName(' Crew '), isFalse);
+      expect(isValidGroupName('\tCrew'), isTrue);
+      expect(isValidGroupName('🏃' * 48), isTrue);
+      expect(isValidGroupName('🏃' * 49), isFalse);
+      expect(isValidGroupName('x' * 47 + '\n'), isTrue);
+      expect(isValidGroupName('x' * 48 + '\n'), isFalse);
+
+      expect(isValidSharedHabitTitle('Morning Run\n'), isTrue);
+      expect(isValidSharedHabitTitle(' Run '), isFalse);
+      expect(isValidSharedHabitTitle('🏃' * 60), isTrue);
+      expect(isValidSharedHabitTitle('🏃' * 61), isFalse);
+      expect(isValidSharedHabitTitle('x' * 59 + '\n'), isTrue);
+      expect(isValidSharedHabitTitle('x' * 60 + '\n'), isFalse);
+
+      final date = LocalDate.parse('2026-12-30');
+      const key = 'device-key-b64';
+      final request = CreateHabitGroupRequest(
+        key: key,
+        name: 'Morning Crew\n',
+        title: '🏃' * 60,
+        frequency: GroupFrequency.daily,
+        target: 7,
+        habitId: 'habit-1',
+        localDate: date,
+      );
+      expect(request.toJson()['name'], 'Morning Crew\n');
+      expect(request.toJson()['title'], '🏃' * 60);
+
+      final groupJson = HabitGroup(
+        id: 'group-1',
+        name: 'Morning Crew\n',
+        sharedHabitTitle: '🏃' * 60,
+        frequency: GroupFrequency.daily,
+        weeklyTarget: 7,
+        createdAtUtc: DateTime.utc(2026, 12, 20),
+        updatedAtUtc: DateTime.utc(2026, 12, 20),
+      ).toJson();
+      expect(HabitGroupJson.fromJson(groupJson).name, 'Morning Crew\n');
+      expect(HabitGroupJson.fromJson(groupJson).sharedHabitTitle, '🏃' * 60);
+
+      expect(
+        () => CreateHabitGroupRequest(
+          key: key,
+          name: '🏃' * 49,
+          title: 'Run',
+          frequency: GroupFrequency.daily,
+          target: 7,
+          habitId: 'habit-1',
+          localDate: date,
+        ),
+        throwsA(isA<GroupException>()),
+      );
     });
   });
 
@@ -328,6 +479,35 @@ void main() {
           previousEnd = end;
         }
         expect((periods.last as Map<String, Object?>)['status'], 'open');
+      }
+    });
+
+    test('canonical fixture expectations satisfy shield/streak accounting invariants', () {
+      // Pinned (current_streak_periods, shields_remaining, earning_run_periods)
+      // per vector under the canonical shield rule.
+      const canonical = <String, (int, int, int)>{
+        'daily_all_complete_and_shield_earn_run': (9, 2, 2),
+        'daily_shield_then_reset': (1, 0, 1),
+        'joiner_mid_period_not_required_until_next_period': (9, 2, 2),
+        'weekly_target_and_open_current_week': (1, 0, 0),
+        'open_period_not_judged_before_utc_noon': (8, 2, 1),
+        'late_sync_after_noon_corrects_streak': (8, 1, 0),
+        'skipped_period_when_no_required_members_and_leaver': (3, 1, 3),
+      };
+      final vectors = streakFixture['vectors'] as List<Object?>;
+      expect(
+        (vectors.map((v) => (v as Map<String, Object?>)['id'] as String).toSet()),
+        canonical.keys.toSet(),
+      );
+      for (final raw in vectors) {
+        final vector = raw as Map<String, Object?>;
+        final values = canonical[vector['id'] as String]!;
+        _assertCanonicalAccounting(
+          vector,
+          expectedStreak: values.$1,
+          expectedShields: values.$2,
+          expectedEarning: values.$3,
+        );
       }
     });
 

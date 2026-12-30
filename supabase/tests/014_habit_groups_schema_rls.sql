@@ -157,6 +157,26 @@ SELECT pg_temp.assert_true(
     AND NOT has_function_privilege('anon', 'public._habit_group_is_owner(uuid)', 'EXECUTE')
 );
 
+SELECT pg_temp.assert_true(
+  'RLS helpers are SECURITY DEFINER with SET search_path = empty',
+  (
+    SELECT count(*) = 2
+    FROM pg_proc
+    WHERE pronamespace = 'public'::regnamespace
+      AND proname IN ('_habit_group_is_active_member', '_habit_group_is_owner')
+      AND prosecdef
+      AND proconfig @> ARRAY['search_path=""']::text[]
+  )
+);
+
+SELECT pg_temp.assert_true(
+  'service_role retains SELECT/INSERT/UPDATE/DELETE on habit_group_join_attempts',
+  has_table_privilege('service_role', 'public.habit_group_join_attempts', 'SELECT')
+    AND has_table_privilege('service_role', 'public.habit_group_join_attempts', 'INSERT')
+    AND has_table_privilege('service_role', 'public.habit_group_join_attempts', 'UPDATE')
+    AND has_table_privilege('service_role', 'public.habit_group_join_attempts', 'DELETE')
+);
+
 -- ---------------------------------------------------------------------------
 -- 2. Seed users (profiles created by existing auth trigger)
 -- ---------------------------------------------------------------------------
@@ -233,6 +253,43 @@ SELECT pg_temp.assert_fails(
   'unknown frequency rejected',
   $$INSERT INTO public.habit_groups (id, name, shared_habit_title, frequency, weekly_target)
     VALUES ('10000000-0000-0000-0000-0000000000f8', 'Crew', 'Run', 'monthly', 7)$$,
+  '23514'
+);
+
+-- Validator parity with Dart: btrim() strips only ASCII space U+0020 and
+-- char_length() counts Unicode code points (trailing newline and emoji accepted
+-- at the exact code-point limit; leading/trailing ASCII spaces rejected).
+INSERT INTO public.habit_groups (
+  id, name, shared_habit_title, frequency, weekly_target
+) VALUES (
+  '10000000-0000-0000-0000-0000000000e1',
+  'Morning Crew' || E'\n',
+  repeat('🏃', 60),
+  'daily',
+  7
+);
+
+SELECT pg_temp.assert_true(
+  'trailing newline and 60 emoji are accepted by SQL CHECKs',
+  EXISTS (
+    SELECT 1 FROM public.habit_groups
+    WHERE id = '10000000-0000-0000-0000-0000000000e1'
+      AND name = 'Morning Crew' || E'\n'
+      AND char_length(shared_habit_title) = 60
+  )
+);
+
+SELECT pg_temp.assert_fails(
+  '61 emoji in shared_habit_title rejected',
+  $$INSERT INTO public.habit_groups (id, name, shared_habit_title, frequency, weekly_target)
+    VALUES ('10000000-0000-0000-0000-0000000000e2', 'Crew', repeat('🏃', 61), 'daily', 7)$$,
+  '23514'
+);
+
+SELECT pg_temp.assert_fails(
+  'ASCII-space-padded name rejected',
+  $$INSERT INTO public.habit_groups (id, name, shared_habit_title, frequency, weekly_target)
+    VALUES ('10000000-0000-0000-0000-0000000000e3', ' Crew ', 'Run', 'daily', 7)$$,
   '23514'
 );
 

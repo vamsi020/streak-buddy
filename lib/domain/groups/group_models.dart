@@ -103,10 +103,30 @@ enum GroupRole {
   }
 }
 
+/// Mirrors PostgreSQL `btrim(text)` with its default character set: only ASCII
+/// space (`U+0020`) is stripped, never `\n`, `\t`, NBSP, or other whitespace.
+String _trimAsciiSpaces(String value) {
+  var start = 0;
+  var end = value.length;
+  while (start < end && value.codeUnitAt(start) == 0x20) {
+    start++;
+  }
+  while (end > start && value.codeUnitAt(end - 1) == 0x20) {
+    end--;
+  }
+  return start == 0 && end == value.length
+      ? value
+      : value.substring(start, end);
+}
+
+/// Mirrors PostgreSQL `char_length(text)` (Unicode code points, not UTF-16
+/// code units) so multi-byte characters such as emoji count as one character.
+int _sqlCharLength(String value) => value.runes.length;
+
 /// Strict Crockford Base32 validation matching the SQL `habit_group_invites.code`
 /// CHECK (`^[0-9A-HJKMNP-TV-Z]{8}$`). Lowercase and ambiguous letters are rejected.
 bool isValidGroupInviteCode(String code) {
-  if (code.length != GroupLimits.inviteCodeLength) return false;
+  if (_sqlCharLength(code) != GroupLimits.inviteCodeLength) return false;
   for (final unit in code.codeUnits) {
     if (unit > 127 || !GroupLimits.crockfordBase32.contains(String.fromCharCode(unit))) {
       return false;
@@ -116,13 +136,20 @@ bool isValidGroupInviteCode(String code) {
 }
 
 /// Matches SQL `char_length(btrim(name)) BETWEEN 1 AND 48 AND name = btrim(name)`.
+///
+/// Uses ASCII-space-only trimming and Unicode code-point length for exact
+/// parity with PostgreSQL `btrim()` / `char_length()` on the server CHECK.
 bool isValidGroupName(String name) {
-  return name.isNotEmpty && name.length <= 48 && name == name.trim();
+  if (name != _trimAsciiSpaces(name)) return false;
+  final length = _sqlCharLength(name);
+  return length >= 1 && length <= 48;
 }
 
 /// Matches SQL `char_length(btrim(shared_habit_title)) BETWEEN 1 AND 60 ...`.
 bool isValidSharedHabitTitle(String title) {
-  return title.isNotEmpty && title.length <= 60 && title == title.trim();
+  if (title != _trimAsciiSpaces(title)) return false;
+  final length = _sqlCharLength(title);
+  return length >= 1 && length <= 60;
 }
 
 /// Matches SQL `habit_groups_weekly_target_check`.

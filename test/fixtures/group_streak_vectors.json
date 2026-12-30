@@ -8,8 +8,9 @@
     "Required members: joined_date < period first date AND (left_date is null OR left_date >= period last date).",
     "Daily completion: every required member has an active group check-in on that date.",
     "Weekly completion: every required member has >= weekly_target distinct active group check-in dates in that week.",
-    "Shields start at 1, cap at 3, +1 per 7 consecutive completed daily or 2 consecutive completed weekly periods.",
-    "A missed judged period consumes one shield and keeps the streak without advancing it, or resets the streak to 0 with no shield; either way earning_run_periods restarts at 0.",
+    "Shields start at 1, cap at 3, +1 per 7 consecutive completed daily or 2 consecutive completed weekly periods; shield_earned marks the period completing an earn interval.",
+    "A missed judged period consumes one shield ONLY when the current streak > 0 and a shield is available, and keeps the streak unchanged (never increments it); with none or a streak of 0 it is missed_reset and does NOT consume a shield.",
+    "Either kind of miss restarts earning_run_periods at 0; missed_shielded also restarts the consecutive completed earn run.",
     "Periods with no required member are skipped and do not change streak, shields, or earning run."
   ],
   "vectors": [
@@ -124,7 +125,7 @@
         {"user_id": "bob", "dates": ["2026-12-15", "2026-12-17", "2026-12-19", "2026-12-22", "2026-12-24"]}
       ],
       "expected": {
-        "current_streak_periods": 2,
+        "current_streak_periods": 1,
         "shields_remaining": 0,
         "earning_run_periods": 0,
         "periods": [
@@ -178,7 +179,7 @@
         {"user_id": "bob", "dates": ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28"]}
       ],
       "expected": {
-        "current_streak_periods": 9,
+        "current_streak_periods": 8,
         "shields_remaining": 1,
         "earning_run_periods": 0,
         "periods": [
@@ -209,7 +210,7 @@
       ],
       "expected": {
         "current_streak_periods": 3,
-        "shields_remaining": 0,
+        "shields_remaining": 1,
         "earning_run_periods": 3,
         "periods": [
           {"start": "2026-12-21", "end": "2026-12-21", "status": "missed_reset", "required": ["alice"], "completed": [], "shield_used": false, "shield_earned": false},
