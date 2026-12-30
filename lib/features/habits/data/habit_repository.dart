@@ -27,6 +27,10 @@ final class Habit {
   /// Allowlisted semantic color key from [kAllowedHabitColorKeys].
   final String colorKey;
 
+  /// Semantic kind (`standard` or `reflection`), fixed at creation and
+  /// immutable afterwards (Spec 006).
+  final HabitKind habitKind;
+
   /// Cadence type (`daily` or `weekly`).
   final FrequencyType frequencyType;
 
@@ -61,6 +65,7 @@ final class Habit {
     required this.description,
     required this.iconKey,
     required this.colorKey,
+    required this.habitKind,
     required this.frequencyType,
     required this.targetDaysPerWeek,
     required this.restDaysPerWeek,
@@ -80,6 +85,8 @@ final class Habit {
       description: row.description,
       iconKey: row.iconKey,
       colorKey: row.colorKey,
+      // Local-row parse: unknown legacy/corrupt values fall back to standard.
+      habitKind: HabitKind.parseOrDefault(row.habitKind),
       frequencyType: FrequencyType.fromWireValue(row.frequencyType),
       targetDaysPerWeek: row.targetDaysPerWeek,
       restDaysPerWeek: row.restDaysPerWeek,
@@ -113,11 +120,15 @@ final class Habit {
       frequencyType: frequencyType,
       targetDaysPerWeek: targetDaysPerWeek,
       initialShields: initialShields,
+      habitKind: habitKind,
     );
   }
 
   /// Serializes this habit into the snake_case JSON snapshot stored in
   /// `sync_outbox.payload_json`.
+  ///
+  /// `habit_kind` is always emitted so the server can persist it on insert;
+  /// servers ignore it on update because kind is immutable after creation.
   Map<String, Object?> toOutboxPayload() {
     return <String, Object?>{
       'id': id,
@@ -125,6 +136,7 @@ final class Habit {
       'description': description,
       'icon_key': iconKey,
       'color_key': colorKey,
+      'habit_kind': habitKind.wireValue,
       'frequency_type': frequencyType.wireValue,
       'target_days_per_week': targetDaysPerWeek,
       'rest_days_per_week': restDaysPerWeek,
@@ -146,6 +158,7 @@ final class Habit {
             other.description == description &&
             other.iconKey == iconKey &&
             other.colorKey == colorKey &&
+            other.habitKind == habitKind &&
             other.frequencyType == frequencyType &&
             other.targetDaysPerWeek == targetDaysPerWeek &&
             other.restDaysPerWeek == restDaysPerWeek &&
@@ -164,6 +177,7 @@ final class Habit {
     description,
     iconKey,
     colorKey,
+    habitKind,
     frequencyType,
     targetDaysPerWeek,
     restDaysPerWeek,
@@ -177,7 +191,8 @@ final class Habit {
 
   @override
   String toString() =>
-      'Habit(id: $id, title: $title, frequencyType: ${frequencyType.wireValue}, '
+      'Habit(id: $id, title: $title, habitKind: ${habitKind.wireValue}, '
+      'frequencyType: ${frequencyType.wireValue}, '
       'targetDaysPerWeek: $targetDaysPerWeek, restDaysPerWeek: $restDaysPerWeek, '
       'shieldsRemaining: $shieldsRemaining, isArchived: $isArchived, '
       'isDeleted: $isDeleted)';
@@ -189,6 +204,10 @@ final class CreateHabitInput {
   final String? description;
   final String iconKey;
   final String colorKey;
+
+  /// Semantic kind chosen at creation; immutable afterwards (Spec 006).
+  /// Defaults to [HabitKind.standard] so existing callers are unchanged.
+  final HabitKind habitKind;
   final FrequencyType frequencyType;
   final int targetDaysPerWeek;
   final int initialShields;
@@ -198,6 +217,7 @@ final class CreateHabitInput {
     this.description,
     required this.iconKey,
     required this.colorKey,
+    this.habitKind = HabitKind.standard,
     required this.frequencyType,
     required this.targetDaysPerWeek,
     this.initialShields = kDefaultInitialShields,
@@ -205,6 +225,9 @@ final class CreateHabitInput {
 }
 
 /// Input payload for updating an existing habit via [HabitRepository.updateHabit].
+///
+/// Deliberately omits `habitKind`: kind is immutable after creation and an
+/// update always preserves the persisted value.
 final class UpdateHabitInput {
   final String title;
   final String? description;
@@ -349,6 +372,7 @@ class HabitRepository {
       description: description,
       iconKey: iconKey,
       colorKey: colorKey,
+      habitKind: input.habitKind,
       frequencyType: input.frequencyType,
       targetDaysPerWeek: input.targetDaysPerWeek,
       restDaysPerWeek: restDaysPerWeek,
@@ -370,6 +394,7 @@ class HabitRepository {
               description: Value(habit.description),
               iconKey: habit.iconKey,
               colorKey: habit.colorKey,
+              habitKind: Value(habit.habitKind.wireValue),
               frequencyType: habit.frequencyType.wireValue,
               targetDaysPerWeek: habit.targetDaysPerWeek,
               restDaysPerWeek: habit.restDaysPerWeek,
@@ -435,6 +460,8 @@ class HabitRepository {
           description: Value(description),
           iconKey: Value(iconKey),
           colorKey: Value(colorKey),
+          // `habit_kind` is immutable after creation: deliberately not
+          // writable through updates and preserved in the outbox snapshot.
           frequencyType: Value(input.frequencyType.wireValue),
           targetDaysPerWeek: Value(input.targetDaysPerWeek),
           restDaysPerWeek: Value(restDaysPerWeek),

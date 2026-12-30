@@ -31,8 +31,15 @@ enum HabitKind {
     };
   }
 
-  /// Lenient parser for persisted/synced rows: unknown, null, or non-string
-  /// values fall back to [HabitKind.standard] so existing data never breaks.
+  /// Lenient parser for **local persisted rows only** (Drift `habits` rows).
+  ///
+  /// Unknown, null, or non-string column values fall back to
+  /// [HabitKind.standard] so legacy/corrupt local data never breaks.
+  ///
+  /// Never use this for wire/sync payloads: `HabitWirePayload.fromJson`
+  /// decodes `habit_kind` strictly, defaulting only absent/null to
+  /// [HabitKind.standard] and rejecting unknown or non-string values with
+  /// `invalid_payload`.
   static HabitKind parseOrDefault(Object? value) {
     if (value is String) {
       return switch (value) {

@@ -30,6 +30,7 @@ void main() {
     String updatedAt = '2026-12-20T10:00:00.000Z',
     String? archivedAt,
     String? deletedAt,
+    String? habitKind,
   }) => <String, Object?>{
     'id': id,
     'title': title,
@@ -45,6 +46,7 @@ void main() {
     'updated_at': updatedAt,
     'archived_at': archivedAt,
     'deleted_at': deletedAt,
+    'habit_kind': ?habitKind,
   };
 
   Map<String, Object?> pauseJson({
@@ -468,6 +470,135 @@ void main() {
     expect(second.compensatingIntentCount, 0);
     expect(await db.select(db.syncOutbox).get(), isEmpty);
     expect((await pullStore.readCloudAccount())!.lastPulledRev, 2);
+  });
+
+  test('applies reflection habit_kind on insert and preserves it on later updates', () async {
+    await pullStore.applyStagedPull(
+      rows: [
+        SyncPullRow(
+          entityType: 'habit',
+          serverRev: 1,
+          payload: habitJson(
+            id: 'h-reflect',
+            habitKind: 'reflection',
+            updatedAt: '2026-12-20T10:00:00.000Z',
+          ),
+        ),
+      ],
+      profile: null,
+      nextSinceRev: 1,
+      nowUtc: baseTime,
+    );
+    var row = (await db.select(db.habits).get()).single;
+    expect(row.habitKind, 'reflection');
+
+    // Older-client update omitting habit_kind must not reset reflection.
+    await pullStore.applyStagedPull(
+      rows: [
+        SyncPullRow(
+          entityType: 'habit',
+          serverRev: 2,
+          payload: habitJson(
+            id: 'h-reflect',
+            title: 'Updated',
+            updatedAt: '2026-12-21T10:00:00.000Z',
+          ),
+        ),
+      ],
+      profile: null,
+      nextSinceRev: 2,
+      nowUtc: baseTime,
+    );
+    row = (await db.select(db.habits).get()).single;
+    expect(row.title, 'Updated');
+    expect(row.habitKind, 'reflection');
+
+    // Update explicitly sending standard also preserves reflection.
+    final explicit = await pullStore.applyStagedPull(
+      rows: [
+        SyncPullRow(
+          entityType: 'habit',
+          serverRev: 3,
+          payload: habitJson(
+            id: 'h-reflect',
+            title: 'Updated Again',
+            habitKind: 'standard',
+            updatedAt: '2026-12-22T10:00:00.000Z',
+          ),
+        ),
+      ],
+      profile: null,
+      nextSinceRev: 3,
+      nowUtc: baseTime,
+    );
+    expect(explicit.appliedCount, 1);
+    row = (await db.select(db.habits).get()).single;
+    expect(row.title, 'Updated Again');
+    expect(row.habitKind, 'reflection');
+
+    // Replaying the same snapshot is a no-op.
+    final replay = await pullStore.applyStagedPull(
+      rows: [
+        SyncPullRow(
+          entityType: 'habit',
+          serverRev: 4,
+          payload: habitJson(
+            id: 'h-reflect',
+            title: 'Updated Again',
+            habitKind: 'standard',
+            updatedAt: '2026-12-22T10:00:00.000Z',
+          ),
+        ),
+      ],
+      profile: null,
+      nextSinceRev: 4,
+      nowUtc: baseTime,
+    );
+    expect(replay.appliedCount, 0);
+  });
+
+  test('merges canonical push snapshots with reflection habit_kind immutability', () async {
+    final inserted = await pullStore.applyCanonicalSnapshots(
+      [
+        CanonicalPushSnapshot(
+          entityType: SyncEntityType.habit,
+          entityId: 'h-canon',
+          operation: SyncOperation.upsert,
+          eventCreatedAt: baseTime,
+          payload: habitJson(
+            id: 'h-canon',
+            habitKind: 'reflection',
+            updatedAt: '2026-12-20T10:00:00.000Z',
+          ),
+        ),
+      ],
+      nowUtc: baseTime,
+    );
+    expect(inserted, 1);
+    var row = (await db.select(db.habits).get()).single;
+    expect(row.habitKind, 'reflection');
+
+    // A canonical snapshot from an older client omitting habit_kind cannot
+    // reset the local reflection row.
+    await pullStore.applyCanonicalSnapshots(
+      [
+        CanonicalPushSnapshot(
+          entityType: SyncEntityType.habit,
+          entityId: 'h-canon',
+          operation: SyncOperation.upsert,
+          eventCreatedAt: baseTime.add(const Duration(days: 1)),
+          payload: habitJson(
+            id: 'h-canon',
+            title: 'Canonical Update',
+            updatedAt: '2026-12-21T10:00:00.000Z',
+          ),
+        ),
+      ],
+      nowUtc: baseTime.add(const Duration(days: 1)),
+    );
+    row = (await db.select(db.habits).get()).single;
+    expect(row.title, 'Canonical Update');
+    expect(row.habitKind, 'reflection');
   });
 
   test('applies remote profile visibility_tier even after routine updateSyncMetadata bumped updated_at', () async {

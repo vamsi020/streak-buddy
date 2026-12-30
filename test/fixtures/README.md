@@ -35,7 +35,16 @@ Shared deterministic merge test vectors for pure-Dart `SyncMergeRules` and
 Postgres RPC SQL parity tests (`sync_push` / `claim_account_merge`).
 
 - `habit[]`: LWW by `updated_at`, exact-tie keeps existing row, monotonic
-  earliest `deleted_at`, and archive/restore with newer `updated_at`.
+  earliest `deleted_at`, archive/restore with newer `updated_at`, and the
+  immutable Spec 006 `habit_kind` contract: omitted kind defaults to
+  `standard` on insert (`insert_omitted_habit_kind_defaults_standard`), an
+  update omitting `habit_kind` or explicitly sending `standard` preserves an
+  existing `reflection` kind (`update_omitting_habit_kind_preserves_reflection`,
+  `update_sending_standard_preserves_reflection`), reflection updates are
+  order-independent (`reflection_insert_and_update_permuted_parity`), and the
+  tie, archive, and tombstone branches all keep the existing kind
+  (`reflection_tie_keeps_existing_kind`, `archive_preserves_reflection_kind`,
+  `delete_tombstone_preserves_reflection_kind`).
 - `habit_pause_period[]`: immutable field mismatch rejection
   (`invalid_payload`), monotonic close (never reopens, earlier `ended_at`
   wins, tie breaks by earlier `end_date`).
@@ -173,6 +182,10 @@ ADR 016), matching `supabase/tests/008_pulse_index.sql`:
 ### Verification (Spec 006 R1)
 - **Dart:** `test/domain/models/habit_kind_test.dart`, `test/domain/sync/sync_contracts_test.dart` (`HabitKind` + optional wire `habit_kind`), `test/core/database/app_database_test.dart` (populated v6→v7 migration), `test/domain/pulse/pulse_reflection_streak_test.dart` (`reflection_streak_vectors.json`).
 - **SQL:** `supabase/tests/010_reflection_habit_activity_rls.sql` (`habits.habit_kind` default/CHECK and `pulse_activity_days` RLS/owner-only/cascade).
+
+### Verification (Spec 006 R2 — `habit_kind` through repository and sync)
+- **Dart:** `test/features/habits/habit_repository_test.dart` (create-with-kind, immutable update/archive/restore/delete, outbox `habit_kind`), `test/domain/sync/sync_merge_rules_test.dart` (`sync_merge_vectors.json` immutable-kind vectors), `test/features/sync/pull_store_test.dart` (reflection kind applied on insert, preserved on staged pull and canonical push updates).
+- **SQL:** `supabase/tests/011_habit_kind_sync.sql` (insert/canonical/pull `habit_kind`, omitted-field and explicit `standard` updates preserve reflection, invalid insert rejection, claim merge preservation, anon/other-user isolation) plus `002_sync_rpcs_and_parity.sql` expected canonicals.
 
 ### Verification (Spec 004 independent QA)
 - **SQL black-box (QA):** `supabase/tests/009_qa_pulse_heatmap_index.sql` (`./supabase/tests/run.sh`).
