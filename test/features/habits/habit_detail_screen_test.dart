@@ -330,8 +330,8 @@ void main() {
     );
 
     testWidgets(
-      'reflection habit detail pending check-in and note action route to the '
-      'Pulse editor and record no check-in or activity date',
+      'pending reflection habit detail shows only the reflection check-in '
+      'control and routes to the Pulse editor without a note action',
       (tester) async {
         final container = await pumpApp(tester);
         final habit = await createReflectionHabit(container);
@@ -341,6 +341,13 @@ void main() {
         expect(detailText('Write reflection to check in'), findsOneWidget);
         expect(detailText('Check in for today'), findsNothing);
         expect(detailText('Checked in today — Undo'), findsNothing);
+
+        // Pending reflection notes attach to existing check-ins, so the note
+        // card and its misleading pending-note copy are hidden.
+        expect(detailText('No note added for today yet.'), findsNothing);
+        expect(detailText('Check in with note'), findsNothing);
+        expect(detailText('Add note'), findsNothing);
+        expect(detailText('Edit note'), findsNothing);
 
         // Pending reflection button uses the approved ocean pen treatment.
         final pendingButton = find.ancestor(
@@ -362,19 +369,6 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('New writing'), findsOneWidget);
         expect(find.text('Only you can ever read this'), findsOneWidget);
-        expect(await db.select(db.checkIns).get(), isEmpty);
-        expect(await db.select(db.reflectionActivityDays).get(), isEmpty);
-
-        await tester.tap(find.byTooltip('Back'));
-        await tester.pumpAndSettle();
-        expect(detailText('Write reflection to check in'), findsOneWidget);
-
-        // The secondary pending note action also routes to the editor rather
-        // than opening the direct check-in note sheet.
-        expect(detailText('Check in with note'), findsOneWidget);
-        await tester.tap(detailText('Check in with note'));
-        await tester.pumpAndSettle();
-        expect(find.text('New writing'), findsOneWidget);
         expect(find.text("Today's note"), findsNothing);
         expect(await db.select(db.checkIns).get(), isEmpty);
         expect(await db.select(db.reflectionActivityDays).get(), isEmpty);
@@ -382,6 +376,8 @@ void main() {
         await tester.tap(find.byTooltip('Back'));
         await tester.pumpAndSettle();
         expect(detailText('Write reflection to check in'), findsOneWidget);
+        expect(detailText('No note added for today yet.'), findsNothing);
+        expect(detailText('Check in with note'), findsNothing);
         expect(await db.select(db.checkIns).get(), isEmpty);
         expect(await db.select(db.reflectionActivityDays).get(), isEmpty);
 

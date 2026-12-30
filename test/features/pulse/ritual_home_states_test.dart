@@ -283,6 +283,55 @@ void main() {
     );
 
     testWidgets(
+      'Retry shows the loading skeleton in flight and ignores duplicate taps',
+      (tester) async {
+        var attempts = 0;
+        final retryStream = StreamController<List<LocalDate>>();
+        addTearDown(() async {
+          if (!retryStream.isClosed) {
+            await retryStream.close();
+          }
+        });
+        final container = await pumpApp(
+          tester,
+          activityOverride: () {
+            attempts++;
+            if (attempts == 1) {
+              return Stream<List<LocalDate>>.error(
+                StateError('local read failed'),
+              );
+            }
+            return retryStream.stream;
+          },
+        );
+
+        await openRitual(tester, container);
+        expect(find.text("Couldn't load your ritual"), findsOneWidget);
+        expect(find.text('Retry'), findsOneWidget);
+
+        final retry = find.text('Retry');
+        await tester.tap(retry);
+        // Second tap before the frame updates is ignored while in flight.
+        await tester.tap(retry, warnIfMissed: false);
+        await tester.pump();
+
+        expect(attempts, 2);
+        expect(find.text('Loading your ritual…'), findsOneWidget);
+        expect(find.text('Retry'), findsNothing);
+        expect(find.text("Couldn't load your ritual"), findsNothing);
+        expect(find.byType(SbHabitStreakCounter), findsNothing);
+
+        retryStream.add(const <LocalDate>[]);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Loading your ritual…'), findsNothing);
+        expect(find.text("Couldn't load your ritual"), findsNothing);
+        expect(find.text('0 weeks'), findsOneWidget);
+        expect(find.text('Weekly reset'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
       'resume and midnight day rollover refresh today-dependent habit and reflection streaks',
       (tester) async {
         final container = await pumpApp(tester);

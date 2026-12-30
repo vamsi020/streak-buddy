@@ -220,6 +220,11 @@ void main() {
         );
 
     expect(response.userId, 'existing-account-1');
+    // Post-commit Pulse sync is fire-and-forget; wait for it to settle.
+    await _waitUntil(() async {
+      final rows = await activityRows();
+      return rows.length == 2 && rows.every((row) => row.syncedAt != null);
+    });
     final activityCalls = pulseGateway.calls
         .where((c) => c.method == 'pulseActivitySync')
         .toList();
@@ -263,6 +268,10 @@ void main() {
           .claimAccount(email: 'claim@example.com', otpCode: '654321');
 
       expect(response.status, 'claimed');
+      await _waitUntil(() async {
+        final rows = await activityRows();
+        return rows.length == 2 && rows.every((row) => row.syncedAt != null);
+      });
       final activityCall = pulseGateway.calls
           .where((c) => c.method == 'pulseActivitySync')
           .single;
@@ -298,6 +307,10 @@ void main() {
           .read(cloudAccountControllerProvider.notifier)
           .enableAnonymousCloudSync();
 
+      await _waitUntil(() async {
+        final rows = await activityRows();
+        return rows.length == 1 && rows.single.syncedAt != null;
+      });
       final activityCalls = pulseGateway.calls
           .where((c) => c.method == 'pulseActivitySync')
           .toList();
@@ -533,6 +546,9 @@ void main() {
     )..where((t) => t.id.equals('local'))).getSingle();
     expect(account.accountState, 'claimed');
     expect(account.userId, 'existing-1');
+    // Fire-and-forget hook invocations settle asynchronously; errors are
+    // swallowed and never escape to the zone.
+    await _waitUntil(() async => hookCalls >= 3);
     expect(hookCalls, 3);
   });
 

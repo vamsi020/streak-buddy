@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -176,6 +178,11 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
   /// (anonymous cloud enable, claim, sign-in) once the session and device
   /// binding have committed. `pulseActivitySync` / new-device activity-date
   /// restore run even when pulse pushes are held; failures are non-fatal.
+  ///
+  /// Callers must not await this inline: account transitions fire it
+  /// fire-and-forget so they never block on Pulse network work. All failures
+  /// (including synchronous hook throws) are swallowed so no unhandled async
+  /// error escapes.
   Future<void> _requestPulseSyncBestEffort() async {
     if (!ref.mounted) return;
     try {
@@ -256,7 +263,7 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
     }
 
     _syncEngine.scheduleMutationSync();
-    await _requestPulseSyncBestEffort();
+    unawaited(_requestPulseSyncBestEffort());
   }
 
   /// Requests a Supabase email one-time code.
@@ -425,7 +432,7 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
     }
 
     await _checkPulseAccountKeyBestEffort();
-    await _requestPulseSyncBestEffort();
+    unawaited(_requestPulseSyncBestEffort());
     await syncNow();
     return claimResponse;
   }
@@ -502,7 +509,7 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
     }
 
     await _checkPulseAccountKeyBestEffort();
-    await _requestPulseSyncBestEffort();
+    unawaited(_requestPulseSyncBestEffort());
     await syncNow();
     return bindResponse;
   }

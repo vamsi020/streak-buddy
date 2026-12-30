@@ -38,6 +38,7 @@ class _RitualHomeScreenState extends ConsumerState<RitualHomeScreen>
     with WidgetsBindingObserver {
   DayRolloverTimer? _dayRolloverTimer;
   bool _isNavigating = false;
+  bool _isRetrying = false;
 
   @override
   void initState() {
@@ -118,7 +119,13 @@ class _RitualHomeScreenState extends ConsumerState<RitualHomeScreen>
     ).toString();
   }
 
-  void _handleRetry() {
+  /// Invalidates every `/ritual` data provider and keeps the screen in a
+  /// loading state until the reload attempts settle. While in flight, duplicate
+  /// Retry taps are ignored and the error card is replaced by the loading
+  /// skeleton.
+  Future<void> _handleRetry() async {
+    if (_isRetrying) return;
+    setState(() => _isRetrying = true);
     ref.invalidate(activeHabitsProvider);
     ref.invalidate(allActiveCheckInsProvider);
     ref.invalidate(allShieldUsagesProvider);
@@ -127,6 +134,22 @@ class _RitualHomeScreenState extends ConsumerState<RitualHomeScreen>
     ref.invalidate(pulseQuestionsProvider(const PulseQuestionsFilter()));
     ref.invalidate(pulseTopicsProvider);
     ref.invalidate(answeredQuestionIdsProvider);
+    try {
+      await Future.wait<Object?>([
+        ref.read(activeHabitsWithStreaksProvider.future),
+        ref.read(reflectionActivityDatesProvider.future),
+        ref.read(pulseQuestionsProvider(const PulseQuestionsFilter()).future),
+        ref.read(pulseTopicsProvider.future),
+        ref.read(answeredQuestionIdsProvider.future),
+      ]);
+    } catch (_) {
+      // A failed reload is already represented by the watched providers' error
+      // state; clearing `_isRetrying` reveals the retryable error card.
+    } finally {
+      if (mounted) {
+        setState(() => _isRetrying = false);
+      }
+    }
   }
 
   @override
@@ -168,7 +191,9 @@ class _RitualHomeScreenState extends ConsumerState<RitualHomeScreen>
                 : null;
 
             final Widget content;
-            if (hasError) {
+            if (_isRetrying) {
+              content = _buildLoadingState(context, isWide: isWide);
+            } else if (hasError) {
               content = _buildErrorState(context);
             } else if (!hasAllData) {
               content = _buildLoadingState(context, isWide: isWide);
@@ -252,7 +277,7 @@ class _RitualHomeScreenState extends ConsumerState<RitualHomeScreen>
             message:
                 'There was a problem reading your local habits and '
                 'reflections. Nothing was changed — please try again.',
-            onRetry: _handleRetry,
+            onRetry: () => unawaited(_handleRetry()),
           ),
           SizedBox(height: spacing.md),
           Text(

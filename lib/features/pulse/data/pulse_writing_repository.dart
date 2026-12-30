@@ -645,14 +645,18 @@ final class PulseWritingRepository {
   /// Streams the distinct non-null `question_id` values of **all** local
   /// `pulse_writings` rows, including soft-deleted rows.
   ///
-  /// Drafts (`pulse_drafts`) never appear here, so a saved draft never marks a
-  /// Weekly Reset question as read. Deleting a writing keeps its question
-  /// answered.
+  /// The query projects only the `question_id` column (no ciphertext or body
+  /// metadata is loaded) while still reacting to inserts, updates, and deletes
+  /// on `pulse_writings`. Drafts (`pulse_drafts`) never appear here, so a saved
+  /// draft never marks a Weekly Reset question as read. Deleting a writing
+  /// keeps its question answered.
   Stream<Set<String>> watchAnsweredQuestionIds() {
-    return _db.select(_db.pulseWritings).watch().map((rows) {
+    final query = _db.selectOnly(_db.pulseWritings)
+      ..addColumns([_db.pulseWritings.questionId]);
+    return query.watch().map((rows) {
       final ids = <String>{};
       for (final row in rows) {
-        final questionId = row.questionId;
+        final questionId = row.read(_db.pulseWritings.questionId);
         if (questionId != null && questionId.isNotEmpty) {
           ids.add(questionId);
         }

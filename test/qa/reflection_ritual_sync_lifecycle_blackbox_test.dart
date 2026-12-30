@@ -91,6 +91,19 @@ List<List<String>> _sentDateBatches(FakePulseCall call) {
   return [dates];
 }
 
+Future<void> _waitUntil(
+  Future<bool> Function() condition, {
+  Duration timeout = const Duration(seconds: 3),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (!await condition()) {
+    if (DateTime.now().isAfter(deadline)) {
+      fail('Timed out waiting for condition');
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+}
+
 class _EngineFixture {
   _EngineFixture({
     LocalDate? today,
@@ -452,6 +465,10 @@ void main() {
           .read(cloudAccountControllerProvider.notifier)
           .enableAnonymousCloudSync();
 
+      await _waitUntil(() async {
+        final rows = await _activityRows(h.db);
+        return rows.length == 1 && rows.single.syncedAt != null;
+      });
       expect(_activityCalls(h.pulseGateway), isNotEmpty);
       final rows = await _activityRows(h.db);
       expect(rows.map((r) => r.activityDate).toList(), ['2026-12-23']);
@@ -467,6 +484,10 @@ void main() {
           .read(cloudAccountControllerProvider.notifier)
           .claimAccount(email: 'qa@example.com', otpCode: '123456');
 
+      await _waitUntil(() async {
+        final rows = await _activityRows(h.db);
+        return rows.length == 1 && rows.single.syncedAt != null;
+      });
       expect(_activityCalls(h.pulseGateway), isNotEmpty);
       final rows = await _activityRows(h.db);
       expect(rows.map((r) => r.activityDate).toList(), ['2026-12-16']);
@@ -482,6 +503,10 @@ void main() {
           .read(cloudAccountControllerProvider.notifier)
           .signInToExistingAccount(email: 'qa@example.com', otpCode: '123456');
 
+      await _waitUntil(() async {
+        final rows = await _activityRows(h.db);
+        return rows.length == 1 && rows.single.syncedAt != null;
+      });
       expect(_activityCalls(h.pulseGateway), isNotEmpty);
       final rows = await _activityRows(h.db);
       expect(rows.map((r) => r.activityDate).toList(), ['2026-12-09']);

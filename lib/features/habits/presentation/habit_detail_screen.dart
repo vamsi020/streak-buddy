@@ -24,9 +24,10 @@ import 'widgets/sb_note_bottom_sheet.dart';
 /// history interleaving active check-ins with shield-protected dates.
 ///
 /// Reflection habits keep the same layout but use their dedicated check-in
-/// path: pending check-in controls (and the pending note action) open the
-/// private Pulse editor without recording a check-in, while a completed
-/// check-in still undoes today only and supports editing its optional note.
+/// path: the pending check-in control opens the private Pulse editor without
+/// recording a check-in, and the note card is hidden while pending because
+/// notes attach to an existing check-in. A completed check-in still undoes
+/// today only and supports editing its optional note.
 class HabitDetailScreen extends ConsumerStatefulWidget {
   final String habitId;
 
@@ -170,14 +171,6 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen>
 
   Future<void> _handleEditTodayNote(HabitWithStreak item) async {
     if (_isBusy) return;
-    if (item.habit.habitKind.isReflection && !item.snapshot.isCompletedToday) {
-      // Writing is the reflection habit's check-in path. Do not open the
-      // direct check-in note sheet for an incomplete reflection habit; route
-      // to the private editor instead. Once checked in, adding/editing a note
-      // on the existing check-in remains available through the normal path.
-      await _openPulseEditor();
-      return;
-    }
 
     final result = await showCheckInNoteBottomSheet(
       context,
@@ -1072,64 +1065,69 @@ class _TodayCheckInCard extends StatelessWidget {
                     : 'Check in for today',
               ),
             ),
-          SizedBox(height: spacing.md),
-          Container(
-            padding: EdgeInsets.all(spacing.md),
-            decoration: BoxDecoration(
-              color: colors.surfaceSubtle,
-              borderRadius: BorderRadius.circular(radii.control),
-              border: Border.all(color: colors.borderHairline, width: 1),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (note != null && note.isNotEmpty) ...[
-                  Text(note, style: textTheme.bodyMedium),
-                  SizedBox(height: spacing.sm),
-                ] else ...[
-                  Text(
-                    'No note added for today yet.',
-                    style: textTheme.bodySmall?.copyWith(
-                      color: colors.textSecondary,
+          // Notes attach to an existing check-in, so pending reflection
+          // habits show no note card/action (their check-in path is the
+          // private Pulse editor).
+          if (!isReflection || isCompleted) ...[
+            SizedBox(height: spacing.md),
+            Container(
+              padding: EdgeInsets.all(spacing.md),
+              decoration: BoxDecoration(
+                color: colors.surfaceSubtle,
+                borderRadius: BorderRadius.circular(radii.control),
+                border: Border.all(color: colors.borderHairline, width: 1),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (note != null && note.isNotEmpty) ...[
+                    Text(note, style: textTheme.bodyMedium),
+                    SizedBox(height: spacing.sm),
+                  ] else ...[
+                    Text(
+                      'No note added for today yet.',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: colors.textSecondary,
+                      ),
                     ),
-                  ),
-                  SizedBox(height: spacing.xs),
-                ],
-                SizedBox(
-                  width: double.infinity,
-                  child: Wrap(
-                    spacing: spacing.sm,
-                    runSpacing: spacing.xs,
-                    alignment: note != null && note.isNotEmpty
-                        ? WrapAlignment.spaceBetween
-                        : WrapAlignment.end,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      if (note != null && note.isNotEmpty)
-                        Text(
-                          '${note.length} / ${HabitValidation.maxNoteLength}',
-                          style: textTheme.labelSmall?.copyWith(
-                            color: colors.textSecondary,
-                            fontFeatures: AppTheme.tabularFigures,
+                    SizedBox(height: spacing.xs),
+                  ],
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      spacing: spacing.sm,
+                      runSpacing: spacing.xs,
+                      alignment: note != null && note.isNotEmpty
+                          ? WrapAlignment.spaceBetween
+                          : WrapAlignment.end,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (note != null && note.isNotEmpty)
+                          Text(
+                            '${note.length} / ${HabitValidation.maxNoteLength}',
+                            style: textTheme.labelSmall?.copyWith(
+                              color: colors.textSecondary,
+                              fontFeatures: AppTheme.tabularFigures,
+                            ),
+                          ),
+                        TextButton.icon(
+                          onPressed: isBusy ? null : onEditNote,
+                          icon: const Icon(Icons.edit_note_rounded, size: 20),
+                          label: Text(
+                            note != null && note.isNotEmpty
+                                ? 'Edit note'
+                                : isCompleted
+                                ? 'Add note'
+                                : 'Check in with note',
                           ),
                         ),
-                      TextButton.icon(
-                        onPressed: isBusy ? null : onEditNote,
-                        icon: const Icon(Icons.edit_note_rounded, size: 20),
-                        label: Text(
-                          note != null && note.isNotEmpty
-                              ? 'Edit note'
-                              : isCompleted
-                              ? 'Add note'
-                              : 'Check in with note',
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );
