@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' show OrderingTerm, Value;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -45,6 +47,56 @@ Future<void> _waitUntil(
   }
 }
 
+final class _DelayedRestoreAuthGateway implements AuthGateway {
+  final FakeAuthGateway _delegate;
+  final Completer<void> restoreStarted = Completer<void>();
+  final Completer<void> releaseRestore = Completer<void>();
+
+  _DelayedRestoreAuthGateway(this._delegate);
+
+  @override
+  Future<CloudAuthSession?> restoreSession() async {
+    if (!restoreStarted.isCompleted) {
+      restoreStarted.complete();
+    }
+    await releaseRestore.future;
+    return _delegate.restoreSession();
+  }
+
+  @override
+  Future<CloudAuthSession> signInAnonymously() => _delegate.signInAnonymously();
+
+  @override
+  CloudAuthSession? currentSession() => _delegate.currentSession();
+
+  @override
+  Stream<CloudAuthSession?> get sessionChanges => _delegate.sessionChanges;
+
+  @override
+  Future<void> requestEmailOtp(String email) =>
+      _delegate.requestEmailOtp(email);
+
+  @override
+  Future<CloudAuthSession> verifyEmailOtp({
+    required String email,
+    required String code,
+  }) => _delegate.verifyEmailOtp(email: email, code: code);
+
+  @override
+  Future<String?> captureSessionSnapshot() =>
+      _delegate.captureSessionSnapshot();
+
+  @override
+  Future<void> restoreSessionSnapshot(String? snapshot) =>
+      _delegate.restoreSessionSnapshot(snapshot);
+
+  @override
+  Future<void> signOut() => _delegate.signOut();
+
+  @override
+  bool get isAnonymousSession => _delegate.isAnonymousSession;
+}
+
 void main() {
   late AppDatabase db;
   late InMemorySecureKeyStore identityKeyStore;
@@ -56,7 +108,11 @@ void main() {
   late FakePulseRemoteGateway pulseGateway;
   late ProviderContainer container;
 
-  overridesFor({SupabaseConfig? config}) {
+  overridesFor({
+    SupabaseConfig? config,
+    AuthGateway? authGatewayOverride,
+    Future<void> Function()? pulseSyncHook,
+  }) {
     return [
       appDatabaseProvider.overrideWithValue(db),
       secureKeyStoreProvider.overrideWithValue(identityKeyStore),
@@ -65,14 +121,26 @@ void main() {
       localDateClockProvider.overrideWithValue(clock),
       supabaseConfigProvider.overrideWithValue(config ?? _availableConfig),
       supabaseClientProvider.overrideWithValue(null),
-      authGatewayProvider.overrideWithValue(authGateway),
+      authGatewayProvider.overrideWithValue(authGatewayOverride ?? authGateway),
       syncTransportProvider.overrideWithValue(syncTransport),
       pulseRemoteGatewayProvider.overrideWithValue(pulseGateway),
+      if (pulseSyncHook != null)
+        pulseSyncRequestHookProvider.overrideWithValue(pulseSyncHook),
     ];
   }
 
-  ProviderContainer createContainer({SupabaseConfig? config}) {
-    return ProviderContainer(overrides: overridesFor(config: config));
+  ProviderContainer createContainer({
+    SupabaseConfig? config,
+    AuthGateway? authGatewayOverride,
+    Future<void> Function()? pulseSyncHook,
+  }) {
+    return ProviderContainer(
+      overrides: overridesFor(
+        config: config,
+        authGatewayOverride: authGatewayOverride,
+        pulseSyncHook: pulseSyncHook,
+      ),
+    );
   }
 
   Future<void> seedAccount({
@@ -351,6 +419,122 @@ void main() {
       await tester.pump();
     },
   );
+
+  testWidgets(
+    'resume before startup restore completes does not trigger sync until ready',
+    (tester) async {
+      await seedAccount(accountState: AccountState.claimed.wireValue);
+      authGateway.setSession(
+        CloudAuthSession(
+          userId: 'user-cloud',
+          accessToken: 'fake-jwt',
+          isAnonymous: false,
+          expiresAt: DateTime.utc(2027, 1, 1),
+        ),
+      );
+      pulseGateway.activityServerDates.add(LocalDate(2026, 12, 23));
+      final delayedAuthGateway = _DelayedRestoreAuthGateway(authGateway);
+      container = createContainer(authGatewayOverride: delayedAuthGateway);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const StreakBuddyApp(),
+        ),
+      );
+      await tester.pump();
+      await tester.runAsync(() async {
+        await delayedAuthGateway.restoreStarted.future;
+      });
+
+      // Resume fires while startup restore is still pending: both sync
+      // engines must stay idle until bootstrap becomes ready.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      expect(pulseGateway.calls, isEmpty);
+      expect(syncTransport.calls, isEmpty);
+
+      delayedAuthGateway.releaseRestore.complete();
+      await tester.pump();
+      await tester.runAsync(() async {
+        await _waitUntil(
+          () async =>
+              pulseGateway.calls.any((c) => c.method == 'pulseActivitySync'),
+        );
+      });
+      await tester.pump();
+
+      // Startup trigger runs once after restore; the early resume did not
+      // queue a duplicate cycle.
+      expect(
+        pulseGateway.calls.where((c) => c.method == 'pulseActivitySync'),
+        hasLength(1),
+      );
+      expect(syncTransport.calls.any((c) => c.method == 'pullChanges'), isTrue);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    },
+  );
+
+  test('throwing pulse sync request hook is swallowed for enable, claim, and '
+      'sign-in', () async {
+    var hookCalls = 0;
+    container = createContainer(
+      pulseSyncHook: () async {
+        hookCalls++;
+        throw StateError('pulse sync hook failure');
+      },
+    );
+    final controller = container.read(cloudAccountControllerProvider.notifier);
+
+    await controller.enableAnonymousCloudSync();
+    var account = await (db.select(
+      db.cloudAccount,
+    )..where((t) => t.id.equals('local'))).getSingle();
+    expect(account.accountState, 'anonymous_cloud');
+
+    authGateway.nextVerifiedSession = CloudAuthSession(
+      userId: 'claimed-1',
+      accessToken: 'claimed-jwt',
+      isAnonymous: false,
+      expiresAt: DateTime.utc(2027, 1, 1),
+    );
+    await controller.claimAccount(
+      email: 'claim@example.com',
+      otpCode: '123456',
+    );
+    account = await (db.select(
+      db.cloudAccount,
+    )..where((t) => t.id.equals('local'))).getSingle();
+    expect(account.accountState, 'claimed');
+
+    authGateway.nextVerifiedSession = CloudAuthSession(
+      userId: 'existing-1',
+      accessToken: 'existing-jwt',
+      isAnonymous: false,
+      expiresAt: DateTime.utc(2027, 1, 1),
+    );
+    syncTransport.onBind = (_) => const BindDeviceResponse(
+      userId: 'existing-1',
+      device: <String, Object?>{'is_primary': false},
+      profile: <String, Object?>{'visibility_tier': 'anonymous'},
+      serverRev: 1,
+    );
+    await controller.signInToExistingAccount(
+      email: 'existing@example.com',
+      otpCode: '123456',
+    );
+    account = await (db.select(
+      db.cloudAccount,
+    )..where((t) => t.id.equals('local'))).getSingle();
+    expect(account.accountState, 'claimed');
+    expect(account.userId, 'existing-1');
+    expect(hookCalls, 3);
+  });
 
   test('pulse writing save works offline with zero network calls', () async {
     container = createContainer(config: _unavailableConfig);

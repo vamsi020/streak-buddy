@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -26,6 +27,19 @@ Future<String> _emptyCatalogAsset(String _) async =>
       'questions_version': 0,
       'topics_version': 0,
     });
+
+Future<void> _waitUntil(
+  Future<bool> Function() condition, {
+  Duration timeout = const Duration(seconds: 3),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (!await condition()) {
+    if (DateTime.now().isAfter(deadline)) {
+      fail('Timed out waiting for condition');
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+}
 
 void main() {
   setUpAll(() {
@@ -558,6 +572,110 @@ void main() {
       // Local rows and outbox remain intact for a later account transition.
       expect(await db.select(db.syncOutbox).get(), hasLength(1));
       expect((await activityRows(db)).single.syncedAt, isNull);
+    },
+  );
+
+  test(
+    'dispose cancels a pending debounced mutation sync without firing',
+    () async {
+      final engine = createEngine(
+        mutationDebounce: const Duration(milliseconds: 60),
+      );
+      engine.scheduleMutationSync();
+      engine.dispose();
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+
+      expect(gateway.calls, isEmpty);
+      expect(engine.isSyncing, isFalse);
+    },
+  );
+
+  test(
+    'a trigger during an in-flight cycle runs one bounded follow-up cycle that '
+    'drains new data',
+    () async {
+      final pullGate = Completer<PulsePullResponse>();
+      var pushCalls = 0;
+      var pullCalls = 0;
+      final pushedEventIds = <List<String>>[];
+      gateway.onPush = (deviceKey, events) {
+        pushCalls++;
+        pushedEventIds.add([for (final event in events) event.eventId]);
+        return PulsePushResponse(
+          results: [
+            for (final event in events)
+              PulsePushEventResult(
+                eventId: event.eventId,
+                status: 'applied',
+                revision: 1,
+              ),
+          ],
+        );
+      };
+      gateway.onPull = (deviceKey, sinceRev, limit) {
+        pullCalls++;
+        if (pullCalls == 1) {
+          return pullGate.future;
+        }
+        return PulsePullResponse(
+          writings: const <PulseWritingWire>[],
+          cursorRev: sinceRev,
+          hasMore: false,
+        );
+      };
+
+      await writingRepo.createWriting(
+        authorId: 'anon-1',
+        bodyText: 'First writing in initial cycle',
+      );
+      final firstOutbox = (await db.select(db.syncOutbox).get()).single;
+      final engine = createEngine(mutationDebounce: Duration.zero);
+      addTearDown(engine.dispose);
+
+      final firstSync = engine.syncNow();
+      // Push is complete and the first cycle is paused in its pull phase.
+      await _waitUntil(() async => pullCalls == 1);
+
+      // A new mutation arrives after the push phase; several triggers must
+      // collapse into exactly one follow-up.
+      final second = await writingRepo.createWriting(
+        authorId: 'anon-1',
+        bodyText: 'Second writing during in-flight cycle',
+      );
+      final secondOutbox = (await db.select(db.syncOutbox).get()).firstWhere(
+        (row) => row.entityId == second.metadata.id,
+      );
+      engine.onAppResumed();
+      engine.onAppStarted();
+      engine.scheduleMutationSync();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      pullGate.complete(
+        const PulsePullResponse(
+          writings: <PulseWritingWire>[],
+          cursorRev: 0,
+          hasMore: false,
+        ),
+      );
+      final firstResult = await firstSync;
+      expect(firstResult.pushed, 1);
+
+      await _waitUntil(() async => pushCalls >= 2);
+      await _waitUntil(() async => !engine.isSyncing);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(pushCalls, 2);
+      expect(pullCalls, 2);
+      expect(pushedEventIds, [
+        [firstOutbox.id],
+        [secondOutbox.id],
+      ]);
+      final secondRow = await (db.select(
+        db.pulseWritings,
+      )..where((t) => t.id.equals(second.metadata.id))).getSingle();
+      expect(secondRow.syncState, PulseSyncState.synced.wireValue);
+      expect(secondRow.revision, 1);
+      expect(await db.select(db.syncOutbox).get(), isEmpty);
     },
   );
 }

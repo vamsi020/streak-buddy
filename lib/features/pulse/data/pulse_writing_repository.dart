@@ -404,6 +404,7 @@ final class PulseWritingRepository {
   }) async {
     final nowUtc = _clock.nowUtc().toUtc();
     final nowIso = nowUtc.toIso8601String();
+    var mutated = false;
 
     await _db.transaction(() async {
       final existing = await (_db.select(
@@ -453,9 +454,12 @@ final class PulseWritingRepository {
       );
 
       await _deleteDraftKeys(<String>{writingId, ?draftKey});
+      mutated = true;
     });
 
-    _notifyMutation();
+    if (mutated) {
+      _notifyMutation();
+    }
   }
 
   /// Saves an encrypted local-only draft in `pulse_drafts`.

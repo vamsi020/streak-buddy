@@ -176,9 +176,10 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
   /// binding have committed. `pulseActivitySync` / new-device activity-date
   /// restore run even when pulse pushes are held; failures are non-fatal.
   Future<void> _requestPulseSyncBestEffort() async {
-    final hook = ref.read(pulseSyncRequestHookProvider);
-    if (hook == null) return;
+    if (!ref.mounted) return;
     try {
+      final hook = ref.read(pulseSyncRequestHookProvider);
+      if (hook == null) return;
       await hook();
     } catch (_) {
       // Non-fatal: Pulse sync must never break account enable/claim/sign-in.

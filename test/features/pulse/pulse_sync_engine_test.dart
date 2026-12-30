@@ -676,6 +676,13 @@ void main() {
     expect(pushCalls, 1);
     expect(results[0].pushed, 1);
     expect(results[1].pushed, 1);
+    // The concurrent trigger queues one follow-up cycle; wait for it to
+    // settle and confirm it emits no duplicate push when the outbox is empty.
+    final deadline = DateTime.now().add(const Duration(seconds: 2));
+    while (engine.isSyncing && DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(pushCalls, 1);
     expect(engine.isSyncing, isFalse);
   });
 

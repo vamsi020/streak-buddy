@@ -9,6 +9,11 @@
 -- Supersedes the function body from `20261231000005_reflection_activity_sync.sql`
 -- without rewriting that committed migration; all auth/device checks, payload
 -- limits, union semantics, return shape, and grants are preserved.
+--
+-- Deployment note: `20261231000005_reflection_activity_sync.sql` was never
+-- deployed to any environment (local-only migration work before R4 completion),
+-- so no pre-existing `pulse_activity_days` rows can contain dates below
+-- 0001-01-01; no data cleanup/backfill is required.
 
 BEGIN;
 

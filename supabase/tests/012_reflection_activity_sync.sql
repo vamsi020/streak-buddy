@@ -160,7 +160,11 @@ SELECT pg_temp.assert_true(
        AND bool_and(p.proconfig @> ARRAY['search_path=""']::text[])
        AND bool_and(has_function_privilege('authenticated', p.oid, 'EXECUTE'))
        AND bool_and(NOT has_function_privilege('anon', p.oid, 'EXECUTE'))
-       AND bool_and(NOT has_function_privilege('public', p.oid, 'EXECUTE'))
+       AND bool_and(NOT EXISTS (
+         SELECT 1
+         FROM aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) a
+         WHERE a.grantee = 0 AND a.privilege_type = 'EXECUTE'
+       ))
     FROM pg_proc p
     WHERE p.pronamespace = 'public'::regnamespace
       AND p.proname = 'pulse_activity_sync'

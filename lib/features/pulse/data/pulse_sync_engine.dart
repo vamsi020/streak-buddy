@@ -122,6 +122,8 @@ final class PulseSyncEngine {
   Future<PulseSyncResult>? _inFlight;
   Timer? _debounceTimer;
   bool _disposed = false;
+  bool _pendingFollowUp = false;
+  bool _pendingFollowUpIgnoreBackoff = false;
 
   PulseSyncEngine({
     required AppDatabase database,
@@ -170,11 +172,14 @@ final class PulseSyncEngine {
   void onConnectivityRestored() => _triggerNonBlocking();
 
   /// Cancels pending debounce timers; the provider disposes the engine with the
-  /// container. In-flight cycles settle on their own.
+  /// container. In-flight cycles settle on their own and never start a queued
+  /// follow-up after disposal.
   void dispose() {
     _disposed = true;
     _debounceTimer?.cancel();
     _debounceTimer = null;
+    _pendingFollowUp = false;
+    _pendingFollowUpIgnoreBackoff = false;
   }
 
   void _triggerNonBlocking() {
@@ -221,20 +226,54 @@ final class PulseSyncEngine {
   /// Runs a single push -> pull -> catalog refresh -> classify cycle.
   ///
   /// Concurrent calls coalesce onto the in-flight future so duplicate
-  /// `pulse_push` batches are never emitted.
+  /// `pulse_push` batches are never emitted. A trigger arriving while a cycle
+  /// is running queues at most one bounded follow-up cycle (multiple triggers
+  /// collapse into one); if any queued trigger requested `ignoreBackoff`, the
+  /// follow-up inherits it.
   Future<PulseSyncResult> syncNow({bool ignoreBackoff = false}) {
     final existing = _inFlight;
     if (existing != null) {
+      _requestFollowUp(ignoreBackoff: ignoreBackoff);
       return existing;
     }
+    return _startCycle(ignoreBackoff: ignoreBackoff);
+  }
+
+  void _requestFollowUp({required bool ignoreBackoff}) {
+    if (_disposed) return;
+    _pendingFollowUp = true;
+    _pendingFollowUpIgnoreBackoff =
+        _pendingFollowUpIgnoreBackoff || ignoreBackoff;
+  }
+
+  Future<PulseSyncResult> _startCycle({required bool ignoreBackoff}) {
     final future = _runSyncCycle(ignoreBackoff: ignoreBackoff);
     _inFlight = future;
-    future.whenComplete(() {
+    void onSettled() {
       if (identical(_inFlight, future)) {
         _inFlight = null;
       }
-    });
+      _startPendingFollowUp();
+    }
+
+    future.then<void>(
+      (_) => onSettled(),
+      onError: (Object _) => onSettled(),
+    );
     return future;
+  }
+
+  void _startPendingFollowUp() {
+    if (_disposed || !_pendingFollowUp || _inFlight != null) return;
+    final ignoreBackoff = _pendingFollowUpIgnoreBackoff;
+    _pendingFollowUp = false;
+    _pendingFollowUpIgnoreBackoff = false;
+    unawaited(
+      _startCycle(ignoreBackoff: ignoreBackoff).then<void>(
+        (_) {},
+        onError: (Object _) {},
+      ),
+    );
   }
 
   Future<PulseSyncResult> _runSyncCycle({required bool ignoreBackoff}) async {
