@@ -3,14 +3,8 @@ id: cloud-sync
 title: Optional Cloud Sync, Auth Binding, Claim Account & Visibility
 status: active
 paths: [lib/core/config/, lib/domain/sync/, lib/features/sync/, lib/features/account/, lib/features/pulse/data/, supabase/]
-updated: 2026-12-30T09:11:33.933Z
+updated: 2026-12-30T09:14:00.000Z
 ---
-# Optional Cloud Sync, Auth Binding, Claim Account & Visibility
-id: cloud-sync
-status: active
-paths: [lib/core/config/, lib/domain/sync/, lib/features/sync/, lib/features/account/, lib/features/pulse/data/, supabase/]
-updated: 2026-12-30T01:05:44.752Z
-
 ## Purpose
 Owns Streak Buddy's optional Supabase cloud layer (ADR 004, 005, 007): pure-Dart sync wire codecs and deterministic merge rules, Drift v5 cloud state and outbox retry/dead-letter queue, lazy Supabase client/session adapters, single-flight opportunistic `SyncEngine`, cryptographic Ed25519 device binding, atomic idempotent email-OTP Claim Account merge, pseudonymous visibility tiers, and confirmed cloud deletion controls. Photo proof uploads / Supabase Storage are explicitly deferred out of Slice 2.
 
