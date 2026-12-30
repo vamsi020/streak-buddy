@@ -155,8 +155,21 @@ abstract final class ReflectionStreakEngine {
 /// Returns the local calendar date (`YYYY-MM-DD`) to record for a reflection
 /// writing created or extended at [localDateTime].
 ///
-/// Callers pass the device-local wall clock; only the date portion is stored
-/// (never time, text, writing ID, or topic).
+/// [localDateTime] must be a device-local `DateTime` (`isUtc == false`).
+/// Production code should prefer `LocalDateClock.todayLocalDate()` directly so
+/// activity dates are always read from the device-local calendar clock; this
+/// helper rejects UTC values with [ArgumentError] so a UTC date can never be
+/// accidentally recorded as a local activity date.
+///
+/// Only the date portion is stored (never time, text, writing ID, or topic).
 LocalDate reflectionActivityDateFor(DateTime localDateTime) {
+  if (localDateTime.isUtc) {
+    throw ArgumentError.value(
+      localDateTime,
+      'localDateTime',
+      'Expected a local DateTime. Use LocalDateClock.todayLocalDate() instead '
+          'of converting a UTC timestamp into an activity date.',
+    );
+  }
   return LocalDate.fromDateTime(localDateTime);
 }

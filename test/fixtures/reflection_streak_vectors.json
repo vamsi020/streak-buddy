@@ -193,6 +193,45 @@
         "current_week_key": "2026-12-28",
         "active_week_keys": ["2026-12-28"]
       }
+    },
+    {
+      "name": "all_activity_dates_strictly_after_today_ignored",
+      "today_local_date": "2026-12-30",
+      "activity_dates": ["2026-12-31", "2027-01-05"],
+      "expected": {
+        "current_streak_weeks": 0,
+        "longest_streak_weeks": 0,
+        "has_activity_this_week": false,
+        "has_activity_today": false,
+        "current_week_key": "2026-12-28",
+        "active_week_keys": []
+      }
+    },
+    {
+      "name": "future_date_in_current_week_alone_ignored",
+      "today_local_date": "2026-12-30",
+      "activity_dates": ["2027-01-01"],
+      "expected": {
+        "current_streak_weeks": 0,
+        "longest_streak_weeks": 0,
+        "has_activity_this_week": false,
+        "has_activity_today": false,
+        "current_week_key": "2026-12-28",
+        "active_week_keys": []
+      }
+    },
+    {
+      "name": "future_date_in_current_week_with_today_activity",
+      "today_local_date": "2026-12-30",
+      "activity_dates": ["2026-12-30", "2027-01-01"],
+      "expected": {
+        "current_streak_weeks": 1,
+        "longest_streak_weeks": 1,
+        "has_activity_this_week": true,
+        "has_activity_today": true,
+        "current_week_key": "2026-12-28",
+        "active_week_keys": ["2026-12-28"]
+      }
     }
   ]
 }

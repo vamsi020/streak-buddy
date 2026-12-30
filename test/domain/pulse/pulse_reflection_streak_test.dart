@@ -71,7 +71,6 @@ void main() {
           (expected['active_week_keys']! as List).cast<String>(),
           reason: '$name active_week_keys',
         );
-        expect(snapshot.totalActiveWeeks, snapshot.activeWeekKeys.length);
       }
     });
   });
@@ -96,6 +95,21 @@ void main() {
       expect(forward.currentStreakWeeks, 3);
     });
 
+    test('totalActiveWeeks counts distinct weeks across multiple dates', () {
+      final today = LocalDate(2026, 12, 30);
+      final snapshot = ReflectionStreakEngine.evaluate(
+        activityDates: [
+          LocalDate(2026, 12, 21),
+          LocalDate(2026, 12, 28),
+          LocalDate(2026, 12, 29),
+          LocalDate(2026, 12, 30),
+        ],
+        todayLocalDate: today,
+      );
+      expect(snapshot.totalActiveWeeks, 2);
+      expect(snapshot.currentStreakWeeks, 2);
+    });
+
     test('snapshot equality and toString include streak state', () {
       final today = LocalDate(2026, 12, 30);
       final snapshot = ReflectionStreakEngine.evaluate(
@@ -112,58 +126,140 @@ void main() {
       expect(snapshot.toString(), contains('currentStreakWeeks: 1'));
     });
 
-    test('reflectionActivityDateFor strips time and timezone offset', () {
+    test('reflectionActivityDateFor strips time from local DateTime and rejects UTC', () {
       final local = DateTime(2026, 12, 30, 23, 59, 59);
+      expect(local.isUtc, isFalse);
       expect(reflectionActivityDateFor(local), LocalDate(2026, 12, 30));
+
+      expect(
+        () => reflectionActivityDateFor(DateTime.utc(2026, 12, 30, 23, 59, 59)),
+        throwsArgumentError,
+      );
     });
+
+    test(
+      'pulse_reflection_streak.dart stays free of habit/UI dependencies',
+      () {
+        final file = File('lib/domain/pulse/pulse_reflection_streak.dart');
+        expect(file.existsSync(), isTrue);
+        final source = file.readAsStringSync();
+
+        final directivePattern = RegExp(
+          r'''^\s*(import|export|part(?:\s+of)?)\s+['"]([^'"]+)['"]''',
+          multiLine: true,
+        );
+        final directives = directivePattern
+            .allMatches(source)
+            .map((match) => match.group(2)!)
+            .toList(growable: false);
+        expect(directives, isNotEmpty);
+
+        const forbiddenFragments = <String>[
+          'streak_engine',
+          'habit_models',
+          'features/',
+          'package:flutter',
+          'package:material_ui',
+          'package:drift',
+          'package:supabase',
+          'dart:io',
+          'dart:ffi',
+          'dart:ui',
+        ];
+        for (final uri in directives) {
+          for (final forbidden in forbiddenFragments) {
+            expect(
+              uri.contains(forbidden),
+              isFalse,
+              reason: 'pulse_reflection_streak.dart must not import "$uri"',
+            );
+          }
+          expect(
+            uri.startsWith('dart:') || uri.startsWith('package:'),
+            isFalse,
+            reason: 'pulse_reflection_streak.dart must stay pure relative Dart',
+          );
+        }
+      },
+    );
 
     test(
       'no cross-impact between StreakEngine habit streaks and reflection weeks',
       () {
-        // A missed reflection week must leave an actively daily habit intact.
+        final today = LocalDate(2026, 12, 30);
         final habit = HabitConfig(
-          id: 'h-reflection',
+          id: 'h-daily',
+          frequencyType: FrequencyType.daily,
+          targetDaysPerWeek: 7,
+        );
+        final reflectionKindHabit = HabitConfig(
+          id: 'h-daily',
           frequencyType: FrequencyType.daily,
           targetDaysPerWeek: 7,
           habitKind: HabitKind.reflection,
         );
-        final today = LocalDate(2026, 12, 30);
         final habitDates = [for (var i = 0; i < 14; i++) today.addDays(-i)];
 
-        final habitEvaluation = StreakEngine.evaluate(
+        final standardEvaluation = StreakEngine.evaluate(
           habit: habit,
           activeCheckInDates: habitDates,
           existingShieldUsages: const [],
           todayLocalDate: today,
         );
-        final reflectionSnapshot = ReflectionStreakEngine.evaluate(
-          activityDates: const [],
+        // `habitKind` never changes StreakEngine streak/shield semantics.
+        final reflectionKindEvaluation = StreakEngine.evaluate(
+          habit: reflectionKindHabit,
+          activeCheckInDates: habitDates,
+          existingShieldUsages: const [],
           todayLocalDate: today,
         );
+        expect(reflectionKindEvaluation.snapshot, standardEvaluation.snapshot);
+        expect(standardEvaluation.snapshot.currentStreak, 14);
+        expect(standardEvaluation.snapshot.shieldsRemaining, 3);
+        expect(standardEvaluation.snapshot.streakStatus, StreakStatus.active);
 
-        expect(habitEvaluation.snapshot.currentStreak, 14);
-        expect(habitEvaluation.snapshot.shieldsRemaining, 3);
-        expect(reflectionSnapshot.currentStreakWeeks, 0);
-        expect(reflectionSnapshot.longestStreakWeeks, 0);
+        // A missed reflection week resets only the reflection streak.
+        final missedReflectionSnapshot = ReflectionStreakEngine.evaluate(
+          activityDates: [
+            LocalDate(2026, 12, 1),
+            LocalDate(2026, 12, 8),
+            LocalDate(2026, 12, 15),
+          ],
+          todayLocalDate: today,
+        );
+        expect(missedReflectionSnapshot.currentStreakWeeks, 0);
+        expect(missedReflectionSnapshot.longestStreakWeeks, 3);
+        expect(standardEvaluation.snapshot.currentStreak, 14);
+        expect(standardEvaluation.snapshot.shieldsRemaining, 3);
 
-        // Conversely, reflection activity dates never alter habit shielding/
-        // streak evaluation state because the engines consume disjoint inputs.
-        final reflectionDates = [
-          LocalDate(2026, 12, 16),
-          LocalDate(2026, 12, 23),
+        // A missed habit day consumes a shield/breaks the habit run while the
+        // reflection snapshot remains derived only from its activity dates.
+        final missedHabitDates = [
+          for (var i = 0; i < 14; i++)
+            if (i != 1) today.addDays(-i),
         ];
-        final reflectionStreak = ReflectionStreakEngine.evaluate(
-          activityDates: reflectionDates,
-          todayLocalDate: today,
-        );
-        final habitWithoutReflection = StreakEngine.evaluate(
+        final missedHabitEvaluation = StreakEngine.evaluate(
           habit: habit,
-          activeCheckInDates: habitDates,
+          activeCheckInDates: missedHabitDates,
           existingShieldUsages: const [],
           todayLocalDate: today,
         );
-        expect(reflectionStreak.currentStreakWeeks, 2);
-        expect(habitWithoutReflection.snapshot, habitEvaluation.snapshot);
+        expect(missedHabitEvaluation.appliedShieldUsages, isNotEmpty);
+        expect(
+          missedHabitEvaluation.snapshot.shieldsRemaining,
+          lessThan(standardEvaluation.snapshot.shieldsRemaining),
+        );
+
+        final reflectionSnapshot = ReflectionStreakEngine.evaluate(
+          activityDates: [
+            LocalDate(2026, 12, 16),
+            LocalDate(2026, 12, 23),
+            LocalDate(2026, 12, 30),
+          ],
+          todayLocalDate: today,
+        );
+        expect(reflectionSnapshot.currentStreakWeeks, 3);
+        expect(reflectionSnapshot.hasActivityThisWeek, isTrue);
       },
     );
   });

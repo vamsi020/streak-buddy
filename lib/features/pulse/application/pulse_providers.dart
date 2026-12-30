@@ -4,7 +4,9 @@ import '../../../core/clock/clock_provider.dart';
 import '../../../core/config/supabase_config.dart';
 import '../../../core/config/supabase_providers.dart';
 import '../../../core/database/database_provider.dart';
+import '../../../domain/models/local_date.dart';
 import '../../../domain/pulse/pulse_contracts.dart';
+import '../../check_ins/application/check_in_controller.dart';
 import '../data/pulse_catalog_repository.dart';
 import '../data/pulse_encryption_service.dart';
 import '../data/pulse_envelope_gateway.dart';
@@ -50,12 +52,21 @@ final pulseCatalogRepositoryProvider = Provider<PulseCatalogRepository>((ref) {
 
 /// Provides the [PulseWritingRepository] wired to Drift, secure storage,
 /// encryption service, and [localDateClockProvider].
+///
+/// The post-save reflection check-in hook resolves [checkInControllerProvider]
+/// per call so widget/unit tests overriding that provider replace the
+/// production check-in path while preserving the write contract.
 final pulseWritingRepositoryProvider = Provider<PulseWritingRepository>((ref) {
+  final database = ref.watch(appDatabaseProvider);
+  final clock = ref.watch(localDateClockProvider);
   return PulseWritingRepository(
-    database: ref.watch(appDatabaseProvider),
+    database: database,
     keyStore: ref.watch(pulseKeyStoreProvider),
     encryptionService: ref.watch(pulseEncryptionServiceProvider),
-    clock: ref.watch(localDateClockProvider),
+    clock: clock,
+    checkInReflectionHabit: (habitId) async {
+      await ref.read(checkInControllerProvider).checkInToday(habitId: habitId);
+    },
   );
 });
 
@@ -131,4 +142,29 @@ final pulseWritingsProvider = StreamProvider<List<PulseDecryptedWriting>>((
 /// Streams the current local calendar week's [PulseQuotaSnapshot].
 final pulseQuotaProvider = StreamProvider<PulseQuotaSnapshot>((ref) {
   return ref.watch(pulseWritingRepositoryProvider).watchQuotaSnapshot();
+});
+
+/// Streams recorded reflection activity dates (`LocalDate`) ordered ascending.
+final reflectionActivityDatesProvider = StreamProvider<List<LocalDate>>((ref) {
+  return ref
+      .watch(pulseWritingRepositoryProvider)
+      .watchReflectionActivityDates();
+});
+
+/// Derives the weekly reflection streak snapshot from
+/// [reflectionActivityDatesProvider] and today's local date using
+/// [ReflectionStreakEngine] only.
+///
+/// Strictly independent of habit streaks, shields, check-ins, and
+/// `StreakEngine` (D10). Consumers that need loading or error UI should watch
+/// [reflectionActivityDatesProvider] directly for its [AsyncValue] state.
+final reflectionStreakProvider = Provider<ReflectionStreakSnapshot>((ref) {
+  final dates =
+      ref.watch(reflectionActivityDatesProvider).asData?.value ??
+      const <LocalDate>[];
+  final today = ref.watch(localDateClockProvider).todayLocalDate();
+  return ReflectionStreakEngine.evaluate(
+    activityDates: dates,
+    todayLocalDate: today,
+  );
 });

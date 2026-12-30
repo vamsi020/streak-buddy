@@ -29,19 +29,6 @@ import 'package:streak_buddy/features/pulse/data/pulse_writing_repository.dart';
 import 'package:streak_buddy/features/sync/data/sync_data_providers.dart';
 import 'package:streak_buddy/features/sync/data/sync_transport.dart';
 
-final class _FixedClock implements LocalDateClock {
-  final DateTime _nowUtc;
-
-  _FixedClock(this._nowUtc);
-
-  @override
-  DateTime nowUtc() => _nowUtc;
-
-  @override
-  LocalDate todayLocalDate() =>
-      LocalDate(_nowUtc.year, _nowUtc.month, _nowUtc.day);
-}
-
 void main() {
   // Fast real Argon2id parameters so unit tests exercise the full KDF path
   // without slow multi-second waits.
@@ -56,7 +43,7 @@ void main() {
   late InMemoryPulseKeyStore keyStore;
   late PulseEncryptionService encryptionService;
   late FakePulseEnvelopeGateway envelopeGateway;
-  late _FixedClock clock;
+  late FakeLocalDateClock clock;
   late PulseWritingRepository writingRepo;
   late PulseRecoveryService recoveryService;
 
@@ -65,7 +52,10 @@ void main() {
     keyStore = InMemoryPulseKeyStore();
     encryptionService = PulseEncryptionService();
     envelopeGateway = FakePulseEnvelopeGateway();
-    clock = _FixedClock(DateTime.utc(2026, 12, 30, 10, 0));
+    clock = FakeLocalDateClock(
+      today: LocalDate(2026, 12, 30),
+      nowUtc: DateTime.utc(2026, 12, 30, 10, 0),
+    );
     writingRepo = PulseWritingRepository(
       database: db,
       keyStore: keyStore,
@@ -262,6 +252,18 @@ void main() {
         db.pulseWritings,
       )..where((t) => t.id.equals(w2.metadata.id))).getSingle();
 
+      expect(
+        await writingRepo.getReflectionActivityDates(),
+        [LocalDate(2026, 12, 30)],
+      );
+
+      // Advance the clock so a re-encryption side effect would record a new
+      // activity date and be detected.
+      clock.setToday(
+        LocalDate(2026, 12, 31),
+        nowUtc: DateTime.utc(2026, 12, 31, 10, 0),
+      );
+
       // Remote account already has its own DEK & envelope.
       final accountDek = encryptionService.generateDek();
       final recoveryCode = encryptionService.generateRecoveryCode();
@@ -318,6 +320,12 @@ void main() {
       )..where((t) => t.id.equals(w2.metadata.id))).getSingle();
       expect(newW2Row.bodyNonce, isNot(oldW2Row.bodyNonce));
       expect(newW2Row.deletedAt, oldW2Row.deletedAt);
+
+      // Re-encrypting writings/drafts never records a reflection activity date.
+      expect(
+        await writingRepo.getReflectionActivityDates(),
+        [LocalDate(2026, 12, 30)],
+      );
 
       // Both active writing and tombstone + draft decrypt cleanly under accountDek.
       final loadedW1 = await writingRepo.getDecryptedWriting(w1.metadata.id);

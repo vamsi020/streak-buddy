@@ -363,10 +363,24 @@ void main() {
         );
       };
 
+      // Pulling remote rows must never record a local reflection activity date.
+      expect(
+        await writingRepo.getReflectionActivityDates(),
+        [LocalDate(2026, 12, 30)],
+      );
+      clock.setToday(
+        LocalDate(2026, 12, 31),
+        nowUtc: DateTime.utc(2026, 12, 31, 12, 0),
+      );
+
       final engine = createEngine();
       final result = await engine.syncNow();
       expect(result.succeeded, isTrue);
       expect(result.pulled, 2);
+      expect(
+        await writingRepo.getReflectionActivityDates(),
+        [LocalDate(2026, 12, 30)],
+      );
 
       // Pending local row untouched.
       final localRow = await (db.select(
