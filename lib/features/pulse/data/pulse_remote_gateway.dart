@@ -25,6 +25,7 @@ const Set<String> _knownPulseGatewayErrorCodes = <String>{
   ...PulseErrorCode.all,
   kPulseInvalidTopicErrorCode,
   SyncErrorCode.deviceKeyNotBound,
+  SyncErrorCode.accountMerged,
   SyncErrorCode.networkUnavailable,
   SyncErrorCode.sessionExpired,
   SyncErrorCode.authRequired,
@@ -208,6 +209,7 @@ String _staticMessageForCode(String code) => switch (code) {
   PulseErrorCode.submissionRejected => 'Submission was rejected.',
   kPulseInvalidTopicErrorCode => 'Topic was not found.',
   SyncErrorCode.deviceKeyNotBound => 'Device identity key is not bound.',
+  SyncErrorCode.accountMerged => 'Account has already been merged.',
   SyncErrorCode.networkUnavailable =>
     'Unable to reach the Social Pulse service.',
   SyncErrorCode.sessionExpired => 'Cloud session expired.',
@@ -362,6 +364,13 @@ final class SupabasePulseRemoteGateway implements PulseRemoteGateway {
     required List<LocalDate> dates,
   }) async {
     try {
+      if (dates.length > PulseActivitySyncRequest.maxDatesPerCall) {
+        throw PulseException(
+          PulseErrorCode.invalidPayload,
+          'pulse_activity_sync accepts at most '
+          '${PulseActivitySyncRequest.maxDatesPerCall} dates per call.',
+        );
+      }
       final data = await _client.rpc<Object?>(
         'pulse_activity_sync',
         params: <String, Object?>{

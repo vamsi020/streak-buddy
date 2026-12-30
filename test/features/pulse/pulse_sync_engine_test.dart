@@ -64,6 +64,19 @@ void main() {
       keyStore: identityKeyStore,
       clock: clock,
     );
+    // Active cloud account: _runSyncCycle is zero-network for absent/local_only
+    // accounts, so engine tests seed an active claimed account.
+    await db
+        .into(db.cloudAccount)
+        .insert(
+          CloudAccountCompanion.insert(
+            id: const Value('local'),
+            userId: const Value('user-cloud'),
+            accountState: const Value('claimed'),
+            createdAt: clock.nowUtc().toIso8601String(),
+            updatedAt: clock.nowUtc().toIso8601String(),
+          ),
+        );
     writingRepo = PulseWritingRepository(
       database: db,
       keyStore: pulseKeyStore,

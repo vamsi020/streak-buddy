@@ -8,6 +8,7 @@ import 'core/config/supabase_providers.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'features/account/application/account_providers.dart';
+import 'features/pulse/application/pulse_providers.dart';
 import 'features/sync/application/sync_providers.dart';
 
 /// Root Flutter widget for Streak Buddy wired to Riverpod, GoRouter, and the
@@ -52,6 +53,9 @@ class _StreakBuddyAppState extends ConsumerState<StreakBuddyApp>
     }
     if (!mounted) return;
     ref.read(syncEngineProvider).onAppStarted();
+    // Pulse sync restores date-only reflection activity on a new device and
+    // drains isolated Pulse outbox rows; local_only accounts no-op internally.
+    ref.read(pulseSyncEngineProvider).onAppStarted();
   }
 
   @override
@@ -59,6 +63,7 @@ class _StreakBuddyAppState extends ConsumerState<StreakBuddyApp>
     if (state == AppLifecycleState.resumed) {
       if (ref.read(supabaseConfigProvider).cloudMode == CloudMode.available) {
         ref.read(syncEngineProvider).onAppResumed();
+        ref.read(pulseSyncEngineProvider).onAppResumed();
       }
     }
   }

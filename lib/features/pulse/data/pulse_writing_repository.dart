@@ -100,6 +100,15 @@ final class PulseWritingRepository {
   final PulseEncryptionService _encryptionService;
   final LocalDateClock _clock;
   final ReflectionHabitCheckIn? _checkInReflectionHabit;
+
+  /// Optional best-effort notification after a writing create, extend, or
+  /// delete transaction commits.
+  ///
+  /// Production wires this to `PulseSyncEngine.scheduleMutationSync()`;
+  /// offline/local-only callers can omit it (or gate it before scheduling)
+  /// without affecting local saves.
+  final void Function()? onMutation;
+
   final Uuid _uuid;
 
   CheckInController? _defaultCheckInController;
@@ -110,9 +119,21 @@ final class PulseWritingRepository {
     required this._encryptionService,
     required this._clock,
     this._checkInReflectionHabit,
+    this.onMutation,
     Uuid? uuid,
   }) : _db = database,
        _uuid = uuid ?? const Uuid();
+
+  /// Best-effort, non-fatal notification after a writing create, extend, or
+  /// delete transaction commits. A sync scheduling hook must never fail or
+  /// roll back a local save.
+  void _notifyMutation() {
+    try {
+      onMutation?.call();
+    } catch (_) {
+      // Never propagate scheduling failures into local persistence.
+    }
+  }
 
   /// Creates and encrypts a new writing, atomically enforcing the 3-per-week
   /// local calendar quota (D4) inside a Drift transaction.
@@ -225,6 +246,7 @@ final class PulseWritingRepository {
     });
 
     await _checkInActiveReflectionHabits();
+    _notifyMutation();
 
     final metadata = PulseWritingMetadata(
       id: writingId,
@@ -345,6 +367,7 @@ final class PulseWritingRepository {
     });
 
     await _checkInActiveReflectionHabits();
+    _notifyMutation();
 
     final metadata = PulseWritingMetadata(
       id: existing.id,
@@ -431,6 +454,8 @@ final class PulseWritingRepository {
 
       await _deleteDraftKeys(<String>{writingId, ?draftKey});
     });
+
+    _notifyMutation();
   }
 
   /// Saves an encrypted local-only draft in `pulse_drafts`.

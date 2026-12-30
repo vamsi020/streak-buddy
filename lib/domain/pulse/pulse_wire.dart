@@ -452,7 +452,20 @@ final class PulseActivitySyncRequest {
 
   final List<LocalDate> dates;
 
-  const PulseActivitySyncRequest({required this.dates});
+  /// Creates a validated request and copies [dates] into an unmodifiable list.
+  ///
+  /// Throws [PulseException] with [PulseErrorCode.invalidPayload] when more
+  /// than [maxDatesPerCall] dates are supplied (enforced by the public
+  /// constructor as well as [fromJson]).
+  PulseActivitySyncRequest({required List<LocalDate> dates})
+    : dates = List<LocalDate>.unmodifiable(dates) {
+    if (this.dates.length > maxDatesPerCall) {
+      throw PulseException(
+        PulseErrorCode.invalidPayload,
+        'pulse_activity_sync accepts at most $maxDatesPerCall dates per call.',
+      );
+    }
+  }
 
   factory PulseActivitySyncRequest.fromJson(Map<String, Object?> json) {
     final raw = json['dates'];
@@ -469,16 +482,23 @@ final class PulseActivitySyncRequest {
       );
     }
     return PulseActivitySyncRequest(
-      dates: List.unmodifiable([
-        for (final entry in raw) _parseActivityDate(entry),
-      ]),
+      dates: <LocalDate>[for (final entry in raw) _parseActivityDate(entry)],
     );
   }
 
   /// Exact `p_dates` array sent to the RPC (strict `YYYY-MM-DD` strings).
-  List<String> toDateStrings() => [
-    for (final date in dates) date.toIsoString(),
-  ];
+  ///
+  /// Also re-checks [maxDatesPerCall] so passing a mutated list can never
+  /// bypass the constructor limit.
+  List<String> toDateStrings() {
+    if (dates.length > maxDatesPerCall) {
+      throw PulseException(
+        PulseErrorCode.invalidPayload,
+        'pulse_activity_sync accepts at most $maxDatesPerCall dates per call.',
+      );
+    }
+    return [for (final date in dates) date.toIsoString()];
+  }
 
   Map<String, Object?> toJson() => <String, Object?>{'dates': toDateStrings()};
 }

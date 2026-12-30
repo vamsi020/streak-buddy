@@ -8,6 +8,7 @@ import '../../../core/config/supabase_providers.dart';
 import '../../../core/crypto/identity_service.dart';
 import '../../../domain/sync/sync_contracts.dart';
 import '../../onboarding/application/identity_providers.dart';
+import '../../pulse/application/pulse_providers.dart';
 import '../../sync/application/sync_engine.dart';
 import '../../sync/application/sync_providers.dart';
 import '../../sync/data/sync_data_providers.dart';
@@ -170,6 +171,20 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
     }
   }
 
+  /// Requests a best-effort Social Pulse sync after account activation
+  /// (anonymous cloud enable, claim, sign-in) once the session and device
+  /// binding have committed. `pulseActivitySync` / new-device activity-date
+  /// restore run even when pulse pushes are held; failures are non-fatal.
+  Future<void> _requestPulseSyncBestEffort() async {
+    final hook = ref.read(pulseSyncRequestHookProvider);
+    if (hook == null) return;
+    try {
+      await hook();
+    } catch (_) {
+      // Non-fatal: Pulse sync must never break account enable/claim/sign-in.
+    }
+  }
+
   /// Enables device-bound anonymous cloud backup (`local_only` →
   /// `anonymous_cloud`).
   ///
@@ -239,6 +254,7 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
     }
 
     _syncEngine.scheduleMutationSync();
+    await _requestPulseSyncBestEffort();
   }
 
   /// Requests a Supabase email one-time code.
@@ -407,6 +423,7 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
     }
 
     await _checkPulseAccountKeyBestEffort();
+    await _requestPulseSyncBestEffort();
     await syncNow();
     return claimResponse;
   }
@@ -483,6 +500,7 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
     }
 
     await _checkPulseAccountKeyBestEffort();
+    await _requestPulseSyncBestEffort();
     await syncNow();
     return bindResponse;
   }
@@ -607,6 +625,10 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
     }
 
     await _signOutBestEffort();
+    // Cloud deletion intentionally preserves local SQLite data — including
+    // local `reflection_activity_days` rows and their `synced_at` values.
+    // Those dates stay device-local and are not auto-re-uploaded to a later
+    // account, avoiding accidental cross-account date leakage.
     await _repository.commitAccountTransition(
       accountState: AccountState.localOnly,
       userId: null,

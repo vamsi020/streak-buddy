@@ -48,6 +48,9 @@ void main() {
         cloudSessionStoreProvider.overrideWithValue(sessionStore),
         localDateClockProvider.overrideWithValue(clock),
         supabaseConfigProvider.overrideWithValue(config),
+        // Keep existing account tests isolated from Pulse networking: the
+        // default pulse sync hook no-ops when no Supabase client/gateway exists.
+        supabaseClientProvider.overrideWithValue(null),
         authGatewayProvider.overrideWithValue(authGateway),
         syncTransportProvider.overrideWithValue(syncTransport),
       ],

@@ -152,13 +152,15 @@ INSERT INTO public.device_identities (
 -- 2. Static privilege/contract checks
 -- ---------------------------------------------------------------------------
 SELECT pg_temp.assert_true(
-  'pulse_activity_sync is SECURITY DEFINER with search_path set and authenticated-only execute',
+  'pulse_activity_sync is SECURITY DEFINER with empty search_path and authenticated-only execute',
   (
     SELECT count(*) = 1
        AND bool_and(p.prosecdef)
        AND bool_and(p.proconfig IS NOT NULL)
+       AND bool_and(p.proconfig @> ARRAY['search_path=""']::text[])
        AND bool_and(has_function_privilege('authenticated', p.oid, 'EXECUTE'))
        AND bool_and(NOT has_function_privilege('anon', p.oid, 'EXECUTE'))
+       AND bool_and(NOT has_function_privilege('public', p.oid, 'EXECUTE'))
     FROM pg_proc p
     WHERE p.pronamespace = 'public'::regnamespace
       AND p.proname = 'pulse_activity_sync'
@@ -356,6 +358,40 @@ BEGIN
     (v_res -> 'dates' -> 0) = '"2000-01-01"'::jsonb
   );
 
+  -- Dates below 0001-01-01 (BC/year 0000) and -infinity are rejected.
+  PERFORM pg_temp.assert_fails_msg(
+    'BC/year-0000 date rejected with invalid_payload',
+    format(
+      'SELECT public.pulse_activity_sync(%L, ARRAY[DATE %L, DATE ''0001-01-01'' - 1]::date[])',
+      v_key, DATE '2026-11-04'
+    ),
+    'invalid_payload',
+    'P0001'
+  );
+  PERFORM pg_temp.assert_true(
+    'BC-date payload inserted no valid sibling date',
+    NOT EXISTS (
+      SELECT 1 FROM public.pulse_activity_days
+      WHERE user_id = v_alice AND activity_date = DATE '2026-11-04'
+    )
+  );
+  PERFORM pg_temp.assert_fails_msg(
+    '-infinity date rejected with invalid_payload',
+    format(
+      'SELECT public.pulse_activity_sync(%L, ARRAY[DATE %L, ''-infinity''::date]::date[])',
+      v_key, DATE '2026-11-05'
+    ),
+    'invalid_payload',
+    'P0001'
+  );
+  PERFORM pg_temp.assert_true(
+    '-infinity payload inserted no valid sibling date',
+    NOT EXISTS (
+      SELECT 1 FROM public.pulse_activity_days
+      WHERE user_id = v_alice AND activity_date = DATE '2026-11-05'
+    )
+  );
+
   -- NULL input array rejected.
   PERFORM pg_temp.assert_fails_msg(
     'NULL input array rejected with invalid_payload',
@@ -449,6 +485,13 @@ BEGIN
     (v_res -> 'dates' -> 0) = '"2000-01-01"'::jsonb
       AND (v_res -> 'dates' -> (jsonb_array_length(v_res -> 'dates') - 1))
           = to_jsonb(to_char(v_today + 1, 'YYYY-MM-DD'))
+  );
+
+  -- Exact lower boundary 0001-01-01 is accepted and emitted as 4-digit ISO.
+  v_res := public.pulse_activity_sync(v_key, ARRAY[DATE '0001-01-01']::date[]);
+  PERFORM pg_temp.assert_true(
+    'lower boundary 0001-01-01 accepted and returned first',
+    (v_res -> 'dates' -> 0) = '"0001-01-01"'::jsonb
   );
 END;
 $do$;

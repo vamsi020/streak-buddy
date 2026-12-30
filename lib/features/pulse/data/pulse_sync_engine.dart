@@ -79,9 +79,12 @@ typedef PulseCrisisSupportCallback =
 /// - Never logs or persists decrypted writing plaintext or crisis trigger
 ///   reasons.
 /// - Syncs the date-only `reflection_activity_days` log (Spec 006 / ADR 014)
-///   via `pulse_activity_sync` on every available-cloud cycle. Activity dates
+///   via `pulse_activity_sync` on every active-account cycle. Activity dates
 ///   are key-independent, so this runs even while [shouldHoldPushes] is true;
 ///   failures are non-fatal and never remove local dates.
+/// - Zero-network gate: `CloudMode.unavailable`, an absent `cloud_account`
+///   row, or `account_state == 'local_only'` returns a no-op before any
+///   gateway call (mirroring Slice 2 `SyncEngine`).
 /// - Respects [shouldHoldPushes] during account key conflicts (S10) without
 ///   dead-lettering or marking errors.
 final class PulseSyncEngine {
@@ -90,6 +93,7 @@ final class PulseSyncEngine {
   static const Duration baseBackoff = Duration(minutes: 5);
   static const Duration maxBackoff = Duration(minutes: 60);
   static const int maxJitterSeconds = 30;
+  static const Duration defaultMutationDebounce = Duration(milliseconds: 500);
   static const String classifyPurpose = 'pulse_classify';
 
   /// Permanent per-event rejection codes from `pulse_push` that dead-letter
@@ -112,7 +116,12 @@ final class PulseSyncEngine {
   final Random _random;
   final Uuid _uuid;
 
+  /// Debounce window used by [scheduleMutationSync] before firing a sync.
+  final Duration mutationDebounce;
+
   Future<PulseSyncResult>? _inFlight;
+  Timer? _debounceTimer;
+  bool _disposed = false;
 
   PulseSyncEngine({
     required AppDatabase database,
@@ -127,6 +136,7 @@ final class PulseSyncEngine {
     this._onCrisisSupport,
     Random? random,
     Uuid? uuid,
+    this.mutationDebounce = defaultMutationDebounce,
   }) : _db = database,
        _shouldHoldPushes = shouldHoldPushes ?? _neverHoldPushes,
        _random = random ?? Random(),
@@ -136,6 +146,49 @@ final class PulseSyncEngine {
 
   /// Whether a Pulse sync cycle is currently running.
   bool get isSyncing => _inFlight != null;
+
+  /// Schedules a debounced, non-blocking, fire-and-forget Pulse sync after a
+  /// local writing mutation or delete commits. Never throws or blocks callers.
+  void scheduleMutationSync() {
+    if (_disposed || _cloudMode != CloudMode.available) return;
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(mutationDebounce, () {
+      _debounceTimer = null;
+      if (_disposed) return;
+      unawaited(_safeFireAndForgetSync());
+    });
+  }
+
+  /// Opportunistic non-blocking sync trigger for app startup (after session
+  /// restore/device binding).
+  void onAppStarted() => _triggerNonBlocking();
+
+  /// Opportunistic non-blocking sync trigger for app resume.
+  void onAppResumed() => _triggerNonBlocking();
+
+  /// Opportunistic non-blocking sync trigger when connectivity is restored.
+  void onConnectivityRestored() => _triggerNonBlocking();
+
+  /// Cancels pending debounce timers; the provider disposes the engine with the
+  /// container. In-flight cycles settle on their own.
+  void dispose() {
+    _disposed = true;
+    _debounceTimer?.cancel();
+    _debounceTimer = null;
+  }
+
+  void _triggerNonBlocking() {
+    if (_disposed || _cloudMode != CloudMode.available) return;
+    unawaited(_safeFireAndForgetSync());
+  }
+
+  Future<void> _safeFireAndForgetSync() async {
+    try {
+      await syncNow();
+    } catch (_) {
+      // Opportunistic background triggers never crash the UI isolate.
+    }
+  }
 
   /// Computes bounded exponential backoff with jitter:
   /// `min(5 min * 2^(attempts - 1), 60 min) + random(0..30s)`.
@@ -190,6 +243,17 @@ final class PulseSyncEngine {
       return PulseSyncResult.noOp(startedAt);
     }
 
+    // Mirror Slice 2 `SyncEngine`: absent/local_only accounts are zero-network
+    // no-ops. This gates every production trigger so offline-only users never
+    // touch a gateway, even if a stale debounce or lifecycle callback fires.
+    final account = await (_db.select(
+      _db.cloudAccount,
+    )..where((t) => t.id.equals('local'))).getSingleOrNull();
+    if (account == null ||
+        account.accountState == AccountState.localOnly.wireValue) {
+      return PulseSyncResult.noOp(startedAt);
+    }
+
     final AnonymousIdentity identity;
     try {
       identity = await _identityService.ensureIdentity();
@@ -227,7 +291,28 @@ final class PulseSyncEngine {
     );
     final activitySynced = activityOutcome.activityDates;
     if (activityOutcome.errorCode != null) {
-      errorCode = activityOutcome.errorCode;
+      errorCode ??= activityOutcome.errorCode;
+    }
+
+    // Account/device auth failures are terminal for every Pulse RPC this
+    // cycle: surface the code once and skip remaining calls instead of
+    // multiplying failures or retrying in a loop.
+    if (errorCode == SyncErrorCode.accountMerged ||
+        errorCode == SyncErrorCode.deviceKeyNotBound) {
+      return PulseSyncResult(
+        pushed: 0,
+        quotaRejected: 0,
+        deadLettered: 0,
+        pulled: 0,
+        classified: 0,
+        crisisCount: 0,
+        activitySynced: activitySynced,
+        catalogUpdated: false,
+        pushHeld: false,
+        startedAt: startedAt,
+        finishedAt: _clock.nowUtc().toUtc(),
+        errorCode: errorCode,
+      );
     }
 
     // 2. Push (unless held during account key conflict before unlock).
@@ -254,7 +339,7 @@ final class PulseSyncEngine {
           pushHeld: false,
           startedAt: startedAt,
           finishedAt: _clock.nowUtc().toUtc(),
-          errorCode: pushOutcome.errorCode,
+          errorCode: errorCode ?? pushOutcome.errorCode,
         );
       }
     }
@@ -264,9 +349,7 @@ final class PulseSyncEngine {
       devicePublicKey: identity.publicKeyB64,
     );
     pulled = pullOutcome.pulled;
-    if (pullOutcome.errorCode != null) {
-      errorCode = pullOutcome.errorCode;
-    }
+    errorCode ??= pullOutcome.errorCode;
 
     // 4. Refresh question/topic catalog incrementally by version.
     try {
@@ -974,6 +1057,11 @@ final class PulseSyncEngine {
   /// and existing rows have `synced_at = now`; local dates absent from the
   /// response are kept and no other table or field is written. Failures are
   /// non-fatal: `synced_at` stays untouched so the next cycle retries.
+  ///
+  /// Cloud deletion intentionally preserves local `reflection_activity_days`
+  /// rows (including their `synced_at` values) and never clears `synced_at`
+  /// automatically: old synced dates stay device-local and are not re-uploaded
+  /// to a later account, avoiding accidental cross-account date leakage.
   Future<_ActivitySyncOutcome> _syncReflectionActivityDates({
     required String devicePublicKey,
   }) async {

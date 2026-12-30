@@ -52,6 +52,7 @@ void main() {
     PulseKeyStore? keyStore,
     IdentityService? service,
     LocalDateClock? localDateClock,
+    Duration mutationDebounce = PulseSyncEngine.defaultMutationDebounce,
   }) {
     return PulseSyncEngine(
       database: database ?? db,
@@ -65,6 +66,7 @@ void main() {
       shouldHoldPushes: () => holdPushes,
       onCrisisSupport: crisisEvents.add,
       random: Random(0),
+      mutationDebounce: mutationDebounce,
     );
   }
 
@@ -79,7 +81,7 @@ void main() {
     return [for (final row in rows) LocalDate.parse(row.activityDate)];
   }
 
-  setUp(() {
+  setUp(() async {
     db = AppDatabase.forTesting(NativeDatabase.memory());
     pulseKeyStore = InMemoryPulseKeyStore();
     identityKeyStore = InMemorySecureKeyStore();
@@ -93,6 +95,17 @@ void main() {
       keyStore: identityKeyStore,
       clock: clock,
     );
+    await db
+        .into(db.cloudAccount)
+        .insert(
+          CloudAccountCompanion.insert(
+            id: const Value('local'),
+            userId: const Value('user-cloud'),
+            accountState: const Value('claimed'),
+            createdAt: clock.nowUtc().toIso8601String(),
+            updatedAt: clock.nowUtc().toIso8601String(),
+          ),
+        );
     writingRepo = PulseWritingRepository(
       database: db,
       keyStore: pulseKeyStore,
@@ -261,6 +274,17 @@ void main() {
         today: LocalDate(2026, 12, 30),
         nowUtc: DateTime.utc(2026, 12, 30, 11, 0),
       );
+      await device2Db
+          .into(device2Db.cloudAccount)
+          .insert(
+            CloudAccountCompanion.insert(
+              id: const Value('local'),
+              userId: const Value('user-cloud'),
+              accountState: const Value('claimed'),
+              createdAt: device2Clock.nowUtc().toIso8601String(),
+              updatedAt: device2Clock.nowUtc().toIso8601String(),
+            ),
+          );
       final device2Engine = createEngine(
         database: device2Db,
         remoteGateway: gateway,
@@ -438,6 +462,102 @@ void main() {
       expect(rows, hasLength(1001));
       final nowIso = clock.nowUtc().toUtc().toIso8601String();
       expect(rows.every((row) => row.syncedAt == nowIso), isTrue);
+    },
+  );
+
+  test('local_only and absent cloud_account rows are zero-network no-ops for '
+      'direct and lifecycle triggers', () async {
+    await db
+        .into(db.reflectionActivityDays)
+        .insert(
+          ReflectionActivityDaysCompanion.insert(activityDate: '2026-12-30'),
+        );
+    await (db.update(db.cloudAccount)..where((t) => t.id.equals('local')))
+        .write(const CloudAccountCompanion(accountState: Value('local_only')));
+    final engine = createEngine(mutationDebounce: Duration.zero);
+    addTearDown(engine.dispose);
+
+    engine.onAppStarted();
+    engine.onAppResumed();
+    engine.scheduleMutationSync();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    final direct = await engine.syncNow();
+    expect(direct.succeeded, isTrue);
+    expect(direct.activitySynced, 0);
+    expect(gateway.calls, isEmpty);
+    expect((await activityRows(db)).single.syncedAt, isNull);
+
+    await (db.delete(db.cloudAccount)..where((t) => t.id.equals('local'))).go();
+    final absent = await engine.syncNow();
+    expect(absent.succeeded, isTrue);
+    expect(absent.activitySynced, 0);
+    expect(gateway.calls, isEmpty);
+    expect((await activityRows(db)).single.syncedAt, isNull);
+  });
+
+  test('preserves the first activity error when pull also fails', () async {
+    gateway.nextActivitySyncError = const SocketException('activity offline');
+    gateway.nextPullError = const PulseException(
+      PulseErrorCode.invalidPayload,
+      'bad pull',
+    );
+
+    final result = await createEngine().syncNow();
+
+    expect(result.errorCode, SyncErrorCode.networkUnavailable);
+  });
+
+  test(
+    'preserves activity error when push early-returns with another error',
+    () async {
+      await writingRepo.createWriting(
+        authorId: 'anon-1',
+        bodyText: 'Push error precedence',
+      );
+      gateway.nextActivitySyncError = const SocketException('activity offline');
+      gateway.nextPushError = const PulseException(
+        PulseErrorCode.invalidPayload,
+        'bad push',
+      );
+
+      final result = await createEngine().syncNow();
+
+      expect(result.errorCode, SyncErrorCode.networkUnavailable);
+      expect(result.pushed, 0);
+      expect(result.activitySynced, 0);
+      expect((await activityRows(db)).single.syncedAt, isNull);
+    },
+  );
+
+  test(
+    'account_merged surfaces once without push/pull/catalog calls or a retry '
+    'storm',
+    () async {
+      await writingRepo.createWriting(
+        authorId: 'anon-1',
+        bodyText: 'Merged account error surface',
+      );
+      gateway.nextActivitySyncError = const PulseException(
+        SyncErrorCode.accountMerged,
+        'account_merged SENTINEL',
+      );
+
+      final result = await createEngine().syncNow();
+
+      expect(result.succeeded, isFalse);
+      expect(result.errorCode, SyncErrorCode.accountMerged);
+      expect(result.activitySynced, 0);
+      expect(result.pushed, 0);
+      expect(
+        gateway.calls.where((c) => c.method == 'pulseActivitySync'),
+        hasLength(1),
+      );
+      expect(gateway.calls.where((c) => c.method == 'pulsePush'), isEmpty);
+      expect(gateway.calls.where((c) => c.method == 'pulsePull'), isEmpty);
+      // Local rows and outbox remain intact for a later account transition.
+      expect(await db.select(db.syncOutbox).get(), hasLength(1));
+      expect((await activityRows(db)).single.syncedAt, isNull);
     },
   );
 }

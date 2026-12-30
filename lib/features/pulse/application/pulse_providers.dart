@@ -70,6 +70,13 @@ final pulseWritingRepositoryProvider = Provider<PulseWritingRepository>((ref) {
     checkInReflectionHabit: (habitId) async {
       await ref.read(checkInControllerProvider).checkInToday(habitId: habitId);
     },
+    onMutation: () {
+      // Offline builds do not even resolve the pulse engine (zero network).
+      if (ref.read(supabaseConfigProvider).cloudMode != CloudMode.available) {
+        return;
+      }
+      ref.read(pulseSyncEngineProvider).scheduleMutationSync();
+    },
   );
 });
 
@@ -124,7 +131,7 @@ final pulseRemoteGatewayProvider = Provider<PulseRemoteGateway>((ref) {
 final pulseSyncEngineProvider = Provider<PulseSyncEngine>((ref) {
   final config = ref.watch(supabaseConfigProvider);
   final recovery = ref.watch(pulseRecoveryServiceProvider);
-  return PulseSyncEngine(
+  final engine = PulseSyncEngine(
     database: ref.watch(appDatabaseProvider),
     gateway: ref.watch(pulseRemoteGatewayProvider),
     catalogRepository: ref.watch(pulseCatalogRepositoryProvider),
@@ -135,6 +142,31 @@ final pulseSyncEngineProvider = Provider<PulseSyncEngine>((ref) {
     cloudMode: config.cloudMode,
     shouldHoldPushes: () => recovery.shouldHoldPushes,
   );
+  ref.onDispose(engine.dispose);
+  return engine;
+});
+
+/// Best-effort Social Pulse sync request used by `CloudAccountController`
+/// after account lifecycle transitions (anonymous cloud enable, claim,
+/// sign-in) once session/device binding has committed.
+///
+/// Returns `null` when cloud mode is unavailable. When a remote gateway is
+/// configured (not [UnavailablePulseRemoteGateway]) it awaits
+/// [PulseSyncEngine.syncNow] (single-flight; `local_only` accounts no-op via
+/// the engine gate) and swallows failures so account transitions never fail
+/// because of Pulse sync.
+final pulseSyncRequestHookProvider = Provider<Future<void> Function()?>((ref) {
+  final config = ref.watch(supabaseConfigProvider);
+  if (config.cloudMode != CloudMode.available) return null;
+  return () async {
+    try {
+      final gateway = ref.read(pulseRemoteGatewayProvider);
+      if (gateway is UnavailablePulseRemoteGateway) return;
+      await ref.read(pulseSyncEngineProvider).syncNow();
+    } catch (_) {
+      // Non-fatal: Pulse sync must never block account enable/claim/sign-in.
+    }
+  };
 });
 
 /// Streams the current [PulseVaultState] for S12 recovery/unlock UI and

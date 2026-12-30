@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -123,6 +124,26 @@ void main() {
         expect(decoded.toDateStrings(), ['2026-12-30', '2026-12-28']);
 
         expect(
+          () => PulseActivitySyncRequest(
+            dates: <LocalDate>[
+              for (
+                var i = 0;
+                i < PulseActivitySyncRequest.maxDatesPerCall + 1;
+                i++
+              )
+                LocalDate(2021, 1, 1),
+            ],
+          ),
+          throwsA(
+            isA<PulseException>().having(
+              (e) => e.code,
+              'code',
+              PulseErrorCode.invalidPayload,
+            ),
+          ),
+        );
+
+        expect(
           () => PulseActivitySyncRequest.fromJson(<String, Object?>{
             'dates': <Object?>[
               for (
@@ -235,6 +256,83 @@ void main() {
         );
       },
     );
+
+    test('rejects more than 1000 dates before issuing HTTP request', () async {
+      var called = false;
+      final client = _clientFor(
+        MockClient((request) async {
+          called = true;
+          return _jsonResponse(<String, Object?>{
+            'dates': <String>[],
+          }, request: request);
+        }),
+      );
+      addTearDown(client.dispose);
+
+      final gateway = SupabasePulseRemoteGateway(client);
+      await expectLater(
+        gateway.pulseActivitySync(
+          devicePublicKey: 'device-key-b64',
+          dates: <LocalDate>[
+            for (
+              var i = 0;
+              i < PulseActivitySyncRequest.maxDatesPerCall + 1;
+              i++
+            )
+              LocalDate(2021, 1, 1).addDays(i),
+          ],
+        ),
+        throwsA(
+          isA<PulseException>().having(
+            (e) => e.code,
+            'code',
+            PulseErrorCode.invalidPayload,
+          ),
+        ),
+      );
+      expect(called, isFalse);
+    });
+
+    test('maps account_merged to a sanitized static message', () async {
+      const sentinel = 'MERGED_SECRET_SENTINEL_4499';
+      final client = _clientFor(
+        MockClient((request) async {
+          return _jsonResponse(
+            <String, Object?>{
+              'code': 'P0001',
+              'message': 'account_merged $sentinel',
+              'details': null,
+              'hint': null,
+            },
+            status: 400,
+            request: request,
+          );
+        }),
+      );
+      addTearDown(client.dispose);
+
+      final gateway = SupabasePulseRemoteGateway(client);
+      await expectLater(
+        gateway.pulseActivitySync(
+          devicePublicKey: 'device-key-b64',
+          dates: const <LocalDate>[],
+        ),
+        throwsA(
+          isA<PulseException>()
+              .having((e) => e.code, 'code', SyncErrorCode.accountMerged)
+              .having(
+                (e) => e.message,
+                'message',
+                'Account has already been merged.',
+              )
+              .having(
+                (e) => e.toString(),
+                'toString',
+                isNot(contains(sentinel)),
+              ),
+        ),
+      );
+    });
 
     test('maps malformed response JSON body to invalid_payload', () async {
       final client = _clientFor(
@@ -400,6 +498,17 @@ void main() {
           today: LocalDate(2026, 12, 30),
           nowUtc: DateTime.utc(2026, 12, 30, 10, 0),
         );
+        await db
+            .into(db.cloudAccount)
+            .insert(
+              CloudAccountCompanion.insert(
+                id: const Value('local'),
+                userId: const Value('user-cloud'),
+                accountState: const Value('claimed'),
+                createdAt: clock.nowUtc().toIso8601String(),
+                updatedAt: clock.nowUtc().toIso8601String(),
+              ),
+            );
         final gateway = FakePulseRemoteGateway();
         final container = ProviderContainer(
           overrides: [
