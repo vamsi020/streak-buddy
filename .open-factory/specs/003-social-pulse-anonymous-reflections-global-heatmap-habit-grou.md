@@ -1,10 +1,11 @@
 ---
 id: 003-social-pulse-anonymous-reflections-global-heatmap-habit-grou
 title: Social Pulse Core — Question Pool, Encrypted Writings, Quota & Classification
-status: in_progress
+status: done
 created: 2026-12-29T23:37:32.454Z
-updated: 2026-12-30T00:00:26.882Z
+updated: 2026-12-30T01:15:00.000Z
 issue: 14
+promotion: [context.md, domains/offline-core.md, domains/cloud-sync.md, domains/design-system.md]
 ---
 # Social Pulse Core — Question Pool, Encrypted Writings, Quota & Classification
 

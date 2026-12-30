@@ -9,9 +9,10 @@ Cross-platform social streak and activity tracking app built with **Flutter** an
 - **Deterministic streaks, quota & merge rules:** Daily and weekly (`1..6` days/week with rest days) habits, auto-consumed & replenishable streak shields, pure-Dart `StreakEngine`, 7 monotonic milestone badges, pure-Dart `SyncMergeRules`, and pure-Dart `lib/domain/pulse/` contracts with cross-language Dart/Deno/SQL parity fixtures.
 - **Material 3 UI ("Slate Kinetic"):** Light, Dark, and System themes with accessible contrast, `>= 48x48dp` touch targets, `2.0x` text scaling, tabular numerals, Cloud Sync & Account flows, and Social Pulse core screens (`/pulse/questions`, `/pulse/write`, `/pulse/writings`, `/pulse/recovery`, and calm `SbCrisisSupportSheet`).
 
-Upcoming slices (photo proofs are explicitly deferred out of Slice 2 per ADR 007):
-- **Slice 3:** Co-op & Competitive group challenges, live leaderboards (Realtime), squad chat, custom stakes, branded share cards.
-- **Slice 4:** Push notifications, optional wearable integrations, release polish.
+Upcoming specs (photo proofs are explicitly deferred out of Slice 2 per ADR 007):
+- **Spec 004:** Social Pulse — Global Heatmap, Topic Trends & Wellbeing Index.
+- **Spec 005:** Habit Groups — Opt-In Squads, Shared Streak & Team Shield.
+- **Spec 006:** Reflection Habit & Unified Ritual Home.
 
 ## Local Development
 
