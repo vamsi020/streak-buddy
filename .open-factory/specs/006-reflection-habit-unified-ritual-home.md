@@ -3,7 +3,7 @@ id: 006-reflection-habit-unified-ritual-home
 title: Reflection Habit & Unified Ritual Home
 status: in_progress
 created: 2026-12-29T23:47:11.247Z
-updated: 2026-12-30T12:27:39.189Z
+updated: 2026-12-30T13:00:43.307Z
 issue: 16
 ---
 
@@ -42,8 +42,9 @@ Users benefit from pairing daily habits with reflection in one cohesive ritual, 
 
 - **Activity recording:** a successful local create or extend inserts today's local date in the same Drift transaction (no-op if present). Delete, autosaved drafts, sync pulls and re-encryption record nothing.
 - **Habit check-in hook:** after that save commits, call `CheckInController.checkInToday` for every active reflection habit. A check-in failure never fails or rolls back the writing.
-- **RPC `pulse_activity_sync(p_device_public_key text, p_dates date[])`** (`authenticated`, `SECURITY DEFINER`, `SET search_path = ''`): same auth and device checks as `pulse_push`; inserts the union and returns all of the caller's dates. Rejects more than 1,000 dates per call or dates more than 1 day ahead of UTC with `invalid_payload`.
-- **Account lifecycle:** `claim_account_merge` unions dates; `delete-cloud-account` removes server dates and keeps local ones.
+- **RPC `pulse_activity_sync(p_device_public_key text, p_dates date[]) returns jsonb`** (`authenticated` execute only, `SECURITY DEFINER`, `SET search_path = ''`): auth and device checks run first via `_sync_require_auth_context` (same `auth_required` / `account_merged` / `device_key_not_bound` contract as `pulse_push`). Payload must be a non-NULL one-dimensional array of at most 1,000 dates with no NULL elements, no date later than `(now() AT TIME ZONE 'utc')::date + 1`, and no date before `0001-01-01`; violations reject with `invalid_payload`. Empty array is valid. Inserts the caller-scoped union (`ON CONFLICT DO NOTHING`, idempotent replay) and returns **all** caller dates sorted ascending and unique as `{"dates":["YYYY-MM-DD", ...]}` (empty `{"dates":[]}`), with no text, writing ID, topic, or other keys. Direct table writes remain denied.
+- **Client activity sync:** `PulseRemoteGateway.pulseActivitySync` sends only local `reflection_activity_days` rows with `synced_at IS NULL` in chunks of ≤1,000 dates and performs at least one call per available-cloud sync cycle (including an empty list) so a fresh device restores server dates. Each response is applied in one Drift transaction: insert missing dates with `synced_at = now UTC ISO`, update `synced_at` on returned existing rows, preserve local dates absent from the response, and write no other tables. Failures are non-fatal and leave `synced_at` unchanged for retry. Activity sync runs before pulse push (also while `shouldHoldPushes` is true, since dates are key-independent) and is triggered from the real app lifecycle after session restore/device binding, claim/sign-in/cloud-enable, app resume, and pulse mutations. When cloud mode is unavailable or `cloud_account` is absent/`local_only`, the engine performs zero gateway calls.
+- **Account lifecycle:** `claim_account_merge` unions dates (source inserted into target with conflict-ignore, source rows deleted, target-only preserved, replay-idempotent, `merged_counts` keys unchanged); `delete-cloud-account` removes server dates for `user_id` in both `cloud_copy` and `account` scopes and never touches local `reflection_activity_days`.
 - **Habit sync:** the `habit` payload adds optional `habit_kind`. The server sets it on insert (absent = `'standard'`) and never changes it on update, so older clients cannot reset it.
 
 ## Behavioral invariants and state transitions
