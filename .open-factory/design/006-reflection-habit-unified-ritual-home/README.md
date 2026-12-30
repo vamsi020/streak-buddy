@@ -1,6 +1,6 @@
 # Design Handoff — 006-reflection-habit-unified-ritual-home
 
-> **Status:** `draft — awaiting user approval` (R5 design handoff complete; Penpot boards built, board-scoped PNGs exported and visually inspected/polished; Flutter UI work for R6 must wait for explicit user approval of this handoff).
+> **Status:** `approved` — **Approved by user** for R6 Flutter UI implementation (all 5 Slice 5 boards and board-scoped PNG exports inspected by designer and Orchestrator and approved by the user, including: Today header `Ritual` pill entry point with 3-tab `SbBottomNav` unchanged; post-save `Reflection saved · Checked in` + `Undo` only when a reflection check-in succeeded, otherwise `Saved privately`, with Undo removing today's check-in only; Light-mode body-size link/outlined-label text using `brandOnPrimaryContainer` `#8C2D04` for WCAG AA contrast).
 > **Tier chosen:** `handoff` — required by Spec `006-reflection-habit-unified-ritual-home` (GitHub Issue #16) because the slice adds a new habit type choice (create-only, immutable on edit), a reflection habit check-in path into the Pulse editor, a new guarded route `/ritual` with two separate metric sections (Habit Streak vs Reflection Streak, no composite score), a Weekly Reset suggestion card with all-caught-up state, and new empty/loading/error states across Light and Dark themes.
 
 ## Scope
@@ -125,9 +125,9 @@ All five board PNGs were exported individually with **board-scoped `export_shape
 4. Record invariants: reflection habit type create-only/immutable; `/ritual` separate **Habit Streak** vs **Reflection Streak** counters with no composite score and weekly reflection cadence (Mon–Sun, current week open, no shields); reflection check-in opens `/pulse/write`; idempotent date/check-in on create/extend; delete keeps both; check-in failure never rolls back writing; archived skipped; undo works as any check-in; Weekly Reset unread rule and all-caught-up actions; `/ritual` local-first/offline-capable with no offline placeholder; Light body-size link labels use `brandOnPrimaryContainer` (`#8C2D04`) for AA contrast instead of `brandPrimary` (`#E85426`, 3.67:1 on white).
 5. Record Pitfalls learned: Penpot `createShapeFromSvg` returns `24x24` groups regardless of width/height (resize before positioning); compute pill/chip widths for icon + label + padding; avoid `brandPrimary` for Light body-size link text.
 
-## Awaiting approval — items to confirm
+## Approval record — approved by user
 
-- Approve all 5 Slice 5 boards and their exported PNGs for R6 Flutter implementation.
-- Confirm the Today header `Ritual` pill as `/ritual` entry point (no fourth bottom-nav tab).
-- Confirm the post-save confirmation copy delta (`Reflection saved · Checked in` + `Undo` when a reflection habit check-in is recorded; `Saved privately` otherwise) and that confirmed undo removes the check-in only while keeping the writing/activity date.
-- Confirm the Light-mode link/action color delta (`brandOnPrimaryContainer #8C2D04`) for new ritual/habit surfaces; optionally decide later whether to promote it to a global `TextButton` theme change.
+- Approved: all 5 Slice 5 boards and their exported PNGs for R6 Flutter implementation.
+- Confirmed: Today header `Ritual` pill as `/ritual` entry point (no fourth bottom-nav tab).
+- Confirmed: post-save confirmation copy delta (`Reflection saved · Checked in` + `Undo` when a reflection habit check-in is recorded; `Saved privately` otherwise) and that Undo removes the check-in only while keeping the writing/activity date.
+- Confirmed: Light-mode link/action color delta (`brandOnPrimaryContainer #8C2D04`) for new ritual/habit surfaces; global `TextButton` theme promotion optionally later.
