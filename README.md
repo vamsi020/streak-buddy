@@ -91,6 +91,11 @@ deno test --allow-read supabase/functions/
   ```bash
   psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -f scripts/seed-local-demo.sql
   ```
+- **Backfill Social Pulse demo data (encrypted writings, classifications, key envelopes, and `public_pulse_heatmap` aggregates):**
+  ```bash
+  psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -f scripts/seed-pulse-demo.sql
+  ```
+  Run after `seed-local-demo.sql`. Demo writings for `demo@streak.local` are encrypted with a documented local-only demo passphrase (`streak-buddy-demo-passphrase`) so recovery/envelope unlock can be exercised manually.
 - **Mint a local JWT for any seeded user (no OTP needed):**
   ```bash
   TOKEN=$(python3 scripts/mint-local-jwt.py --email demo@streak.local --resolve)
