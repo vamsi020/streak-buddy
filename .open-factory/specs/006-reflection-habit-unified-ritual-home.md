@@ -3,7 +3,7 @@ id: 006-reflection-habit-unified-ritual-home
 title: Reflection Habit & Unified Ritual Home
 status: in_progress
 created: 2026-12-29T23:47:11.247Z
-updated: 2026-12-30T13:00:43.307Z
+updated: 2026-12-30T14:43:48.489Z
 issue: 16
 ---
 
@@ -63,20 +63,21 @@ Design tier: handoff
 
 **Penpot gate:** requires **Penpot** design handoff, PNG preview inspection, and user approval before Flutter UI code (per `design-system` domain).
 
-**Handoff bundle:** `.open-factory/design/006-reflection-habit-unified-ritual-home/` (status: `draft — awaiting user approval`; Penpot page `Refined - Slate Kinetic (Slice 5 — Reflection Ritual)` — `f4457407-fc3d-80df-8009-2cfa44541eb8`, 5 Light/Dark boards, 5 board-scoped PNG exports; universal flows + 4 screen contracts + system delta).
+**Handoff bundle:** `.open-factory/design/006-reflection-habit-unified-ritual-home/` (status: `approved` — **Approved by user** for R6 Flutter UI implementation; Penpot page `Refined - Slate Kinetic (Slice 5 — Reflection Ritual)` — `f4457407-fc3d-80df-8009-2cfa44541eb8`, 5 Light/Dark boards, 5 board-scoped PNG exports; universal flows + 4 screen contracts + system delta).
 
 ### Layer 1 — Universal UX & User Flows
 
 - **Habit Form:** Optional toggle/choice for habit type (`Standard` vs `Reflection`) with plain explanation that check-ins open the private editor. Create-only; immutable on edit (locked read-only card: `Locked` pill + *"Habit type can't be changed after creation."*); default `Standard`. Create mode includes the *"Private by design"* privacy card when Reflection is selected.
-- **Today reflection habit card:** ocean pen check-in control (`>= 48x48dp`) opens `/pulse/write`; no check-in/date is recorded until a writing save succeeds. A successful local create or extension records today's activity date and checks in every active reflection habit idempotently; combined confirmation `Reflection saved · Checked in` + `Undo` when recorded, otherwise `Saved privately`. Check-in failure never rolls back the writing; archived habits are skipped; undo removes today's check-in only; deleting a writing keeps the activity date and check-in.
-- **Unified Ritual Home (`/ritual`):** Entered from the Today header `Ritual` pill; guarded route; no fourth bottom-nav tab. Two clearly distinct sections — **Habits** and **Reflections** — with separate **Habit Streak** (`StreakEngine`, leading active habit current streak + active count + best) and **Reflection Streak** (`ReflectionStreakEngine`, weekly Mon–Sun weeks, current week open, no shields) counters, never summed or blended and with **no composite score**. Empty state shows `No habits yet`, `0 weeks`, and `Kept separate` note; loading skeleton and local read error with `Retry` are specified in the handoff.
+- **Today reflection habit card:** ocean pen check-in control (`>= 48x48dp`) opens `/pulse/write`; no check-in/date is recorded until a writing save succeeds. A successful local create or extension records today's activity date and checks in every active reflection habit idempotently; combined confirmation `Reflection saved · Checked in` + `Undo` when recorded, otherwise `Saved privately`. Check-in failure never rolls back the writing; archived habits are skipped; undo removes today's check-in only; deleting a writing keeps the activity date and check-in. The same check-in routing applies to reflection habits on Habit Detail.
+- **Unified Ritual Home (`/ritual`):** Entered from the Today header `Ritual` pill (approved user detail: keep 3-tab `SbBottomNav`, no 4th tab); guarded route. Two clearly distinct sections — **Habits** and **Reflections** — with separate **Habit Streak** (`StreakEngine`, leading active habit current streak + active count + best) and **Reflection Streak** (`ReflectionStreakEngine`, weekly Mon–Sun weeks, current week open, no shields) counters, never summed or blended and with **no composite score**. Empty state shows `No habits yet`, `0 weeks`, and `Kept separate` note; loading skeleton and local read error with `Retry` are specified in the handoff.
 - **Weekly Reset Card:** Reviews current habits (`N active habits` + ` · M reflection habit(s)` when present, or `No active habits yet`) and suggests one unread question from the cached/bundled pool — first `active` question by `sort_order ASC, id ASC` with no local `pulse_writings` row (including deleted). All-caught-up state shows `All caught up` with `Free write` / `My writings`. `/ritual` is local-first/offline-capable with no offline placeholder.
 
 ### Layer 2 — Slate Kinetic Platform Proposals
 
 - Reuse Material 3 (`package:material_ui/material_ui.dart`), `SbSurfaceCard`, `SbHeroCard`, `SbStatusChip`, `SbShieldPill`, `SbInfoBanner`, `SbErrorBanner`, dual Light/Dark/System themes, tabular numerals, `>= 48x48dp` targets, unclipped at `2.0x` text scaling.
 - Proposed new components/deltas (see `system-delta.md`): `SbHabitTypeSelector`, `SbReflectionHabitCard`, `SbRitualEntryPill`, `SbHabitStreakCounter`, `SbReflectionStreakCard`, `SbRitualHabitRow`, `SbWeeklyResetCard`, `SbRitualHabitsEmptyCard`, reflection-kind `SbCheckInButton`, and Habit Form / Today / Pulse editor integration deltas.
-- **Accessibility delta:** Light body-size action/link text uses existing `brandOnPrimaryContainer` (`#8C2D04`, 7.86–8.43:1) instead of `brandPrimary` (`#E85426`, 3.67:1 on white) to meet WCAG AA `>= 4.5:1`; `brandPrimary` stays for fills and non-text accents.
+- **Accessibility delta (approved user detail):** Light body-size action/link text uses existing `brandOnPrimaryContainer` (`#8C2D04`, 7.86–8.43:1) instead of `brandPrimary` (`#E85426`, 3.67:1 on white) to meet WCAG AA `>= 4.5:1`; `brandPrimary` stays for fills and non-text accents. Dark links use `brandPrimary`.
+- **Post-save confirmation delta (approved user detail):** show `Reflection saved · Checked in` + `Undo` only when at least one active reflection habit check-in was recorded; `Undo` removes today's check-in only (writing and activity date remain); otherwise keep `Saved privately`.
 
 ## Non-functional requirements and security
 
@@ -180,7 +181,8 @@ Kept as a small, focused spec (**006**) because it alters the existing `habits` 
 
 ## Documentation impact
 
-- **Active domains:** `offline-core` (`habits.habit_kind`, `ReflectionStreakEngine`, `/ritual`), `design-system` (Penpot Ritual Home board).
+- **Active domains:** `offline-core` (`habits.habit_kind`, `reflection_activity_days`, `ReflectionStreakEngine`, activity recording/check-in hook, providers, `/ritual` UI), `cloud-sync` (`pulse_activity_days`/`pulse_activity_sync`, immutable `habit_kind` sync/merge/claim, client activity sync + lifecycle triggers, claim union, cloud deletion), `design-system` (Penpot Slice 5 Ritual Home boards, implemented components, Light AA link delta).
+- **Other docs:** `context.md` (schema v7/14 tables, Spec 006 complete), `README.md` (commands, routes, counts, tests/E2E), `test/fixtures/README.md` (Spec 006 fixtures/verification), approved design handoff bundle `.open-factory/design/006-reflection-habit-unified-ritual-home/`.
 
 ## Rollout and rollback
 
