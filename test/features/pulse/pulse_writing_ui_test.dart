@@ -182,7 +182,10 @@ void main() {
 
         expect(find.text('3 / 3 used this week'), findsOneWidget);
         expect(find.text('Weekly limit reached'), findsOneWidget);
-        expect(find.text('Extend an existing writing'), findsAtLeastNWidgets(1));
+        expect(
+          find.text('Extend an existing writing'),
+          findsAtLeastNWidgets(1),
+        );
 
         final freeWriteButton = tester.widget<FilledButton>(
           find.widgetWithText(FilledButton, 'Free write'),
@@ -353,5 +356,28 @@ void main() {
         },
       );
     }
+
+    testWidgets(
+      'cold-start deep link preserves the requested Pulse route once identity resolves',
+      (tester) async {
+        tester.binding.platformDispatcher.defaultRouteNameTestValue =
+            AppRoutes.pulseQuestions;
+        addTearDown(
+          tester.binding.platformDispatcher.clearDefaultRouteNameTestValue,
+        );
+
+        final container = await pumpApp(tester);
+        expect(
+          container
+              .read(appRouterProvider)
+              .routerDelegate
+              .currentConfiguration
+              .uri
+              .path,
+          AppRoutes.pulseQuestions,
+        );
+        expect(find.text('Questions'), findsOneWidget);
+      },
+    );
   });
 }

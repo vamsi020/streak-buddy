@@ -166,10 +166,7 @@ void main() {
 
         // Permanent-loss disclosure is visible.
         expect(find.text('Only you can decrypt your writings'), findsOneWidget);
-        expect(
-          find.textContaining('cannot be recovered'),
-          findsOneWidget,
-        );
+        expect(find.textContaining('cannot be recovered'), findsOneWidget);
 
         // Save button starts disabled until checkbox is checked.
         final saveButtonFinder = find.widgetWithText(
@@ -179,6 +176,15 @@ void main() {
         expect(tester.widget<FilledButton>(saveButtonFinder).onPressed, isNull);
 
         // Copy button copies formatted 160-bit recovery code (32 symbols + 7 hyphens = 39 chars).
+        final codeWidget = tester.widget<SelectableText>(
+          find.byType(SelectableText),
+        );
+        final codeLines = codeWidget.data!.split('\n');
+        expect(codeLines, hasLength(2));
+        for (final line in codeLines) {
+          expect(line.split('-'), hasLength(4));
+        }
+
         await tester.tap(find.widgetWithText(OutlinedButton, 'Copy code'));
         await tester.pumpAndSettle();
         expect(lastClipboardText, isNotNull);
@@ -186,9 +192,8 @@ void main() {
         expect(find.text('Recovery code copied'), findsWidgets);
 
         // Dismiss the SnackBar so it doesn't obscure the bottom submit button.
-        ScaffoldMessenger.of(
-          tester.element(find.byType(PulseRecoveryScreen)),
-        ).hideCurrentSnackBar();
+        ScaffoldMessenger.of(tester.element(find.byType(PulseRecoveryScreen)))
+            .hideCurrentSnackBar();
         await tester.pumpAndSettle();
 
         // Check confirmation checkbox and submit.
@@ -319,41 +324,42 @@ void main() {
       },
     );
 
-    testWidgets('reencrypting state shows Resume re-encryption CTA and resumes', (
-      tester,
-    ) async {
-      // Create a writing under old DEK, then begin rotation without finishing.
-      final localRepo = PulseWritingRepository(
-        database: db,
-        keyStore: pulseKeyStore,
-        encryptionService: encryptionService,
-        clock: clock,
-      );
-      await localRepo.createWriting(
-        authorId: 'anon-local',
-        bodyText: 'Mid-migration note',
-        syncState: PulseSyncState.pending,
-      );
-      final newDek = encryptionService.generateDek();
-      await pulseKeyStore.beginDekRotation(newDekBytes: newDek);
-      await recoveryService.checkAccountKeyState();
-      expect(recoveryService.currentState, PulseVaultState.reencrypting);
+    testWidgets(
+      'reencrypting state shows Resume re-encryption CTA and resumes',
+      (tester) async {
+        // Create a writing under old DEK, then begin rotation without finishing.
+        final localRepo = PulseWritingRepository(
+          database: db,
+          keyStore: pulseKeyStore,
+          encryptionService: encryptionService,
+          clock: clock,
+        );
+        await localRepo.createWriting(
+          authorId: 'anon-local',
+          bodyText: 'Mid-migration note',
+          syncState: PulseSyncState.pending,
+        );
+        final newDek = encryptionService.generateDek();
+        await pulseKeyStore.beginDekRotation(newDekBytes: newDek);
+        await recoveryService.checkAccountKeyState();
+        expect(recoveryService.currentState, PulseVaultState.reencrypting);
 
-      await pumpWithProviders(tester, const PulseRecoveryScreen());
+        await pumpWithProviders(tester, const PulseRecoveryScreen());
 
-      expect(find.text('Re-encryption paused'), findsOneWidget);
-      final resumeButton = find.widgetWithText(
-        FilledButton,
-        'Resume re-encryption',
-      );
-      expect(resumeButton, findsOneWidget);
+        expect(find.text('Re-encryption paused'), findsOneWidget);
+        final resumeButton = find.widgetWithText(
+          FilledButton,
+          'Resume re-encryption',
+        );
+        expect(resumeButton, findsOneWidget);
 
-      await tester.tap(resumeButton);
-      await tester.pumpAndSettle();
+        await tester.tap(resumeButton);
+        await tester.pumpAndSettle();
 
-      expect(recoveryService.currentState, PulseVaultState.unlocked);
-      expect(find.text('Your writings are unlocked'), findsOneWidget);
-    });
+        expect(recoveryService.currentState, PulseVaultState.unlocked);
+        expect(find.text('Your writings are unlocked'), findsOneWidget);
+      },
+    );
 
     testWidgets(
       'SbCrisisSupportSheet renders helplines, copies contact/link, avoids red styling, and passes Light/Dark + 2.0x text scale',
@@ -414,19 +420,13 @@ void main() {
           expect(find.text('IN'), findsOneWidget);
 
           // Tap target height >= 48dp.
-          final callButtons = find.widgetWithText(
-            FilledButton,
-            'Call',
-          );
+          final callButtons = find.widgetWithText(FilledButton, 'Call');
           expect(callButtons, findsNWidgets(2));
           expect(
             tester.getSize(callButtons.first).height,
             greaterThanOrEqualTo(48),
           );
-          final copyButtons = find.widgetWithText(
-            OutlinedButton,
-            'Copy',
-          );
+          final copyButtons = find.widgetWithText(OutlinedButton, 'Copy');
           expect(copyButtons, findsNWidgets(2));
           expect(
             tester.getSize(copyButtons.first).height,
@@ -607,10 +607,7 @@ void main() {
 
         expect(envelopeGateway.upsertCount, 1);
         expect(find.text('Recovery is active'), findsOneWidget);
-        expect(
-          find.textContaining('safely backed up'),
-          findsOneWidget,
-        );
+        expect(find.textContaining('safely backed up'), findsOneWidget);
       },
     );
 
@@ -645,10 +642,7 @@ void main() {
 
         expect(envelopeGateway.upsertCount, 0);
         expect(find.text('Recovery saved locally'), findsOneWidget);
-        expect(
-          find.textContaining('Connect to back it up'),
-          findsOneWidget,
-        );
+        expect(find.textContaining('Connect to back it up'), findsOneWidget);
       },
     );
 
@@ -746,10 +740,7 @@ void main() {
         // Visit returns false -> falls back to clipboard copy.
         await tester.tap(find.widgetWithText(TextButton, 'Visit'));
         await tester.pumpAndSettle();
-        expect(
-          launchedUris,
-          contains(Uri.parse('https://988lifeline.org')),
-        );
+        expect(launchedUris, contains(Uri.parse('https://988lifeline.org')));
         expect(lastClipboardText, 'https://988lifeline.org');
       },
     );

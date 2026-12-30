@@ -85,7 +85,9 @@ class _PulseRecoveryScreenState extends ConsumerState<PulseRecoveryScreen> {
   }
 
   Future<void> _copyGeneratedCode() async {
-    await Clipboard.setData(ClipboardData(text: _ensureGeneratedRecoveryCode()));
+    await Clipboard.setData(
+      ClipboardData(text: _ensureGeneratedRecoveryCode()),
+    );
     if (!mounted) return;
     setState(() => _statusFeedback = 'Recovery code copied');
     final messenger = ScaffoldMessenger.maybeOf(context);
@@ -199,7 +201,9 @@ class _PulseRecoveryScreenState extends ConsumerState<PulseRecoveryScreen> {
     });
 
     try {
-      await ref.read(pulseRecoveryServiceProvider).unlockWithSecret(
+      await ref
+          .read(pulseRecoveryServiceProvider)
+          .unlockWithSecret(
             secret: rawSecret,
             isRecoveryCode: isRecoveryCode,
             onProgress: (completed, total) {
@@ -257,7 +261,9 @@ class _PulseRecoveryScreenState extends ConsumerState<PulseRecoveryScreen> {
     });
 
     try {
-      await ref.read(pulseRecoveryServiceProvider).resumeReencryptionIfNeeded(
+      await ref
+          .read(pulseRecoveryServiceProvider)
+          .resumeReencryptionIfNeeded(
             onProgress: (completed, total) {
               if (!mounted) return;
               setState(() {
@@ -311,11 +317,10 @@ class _PulseRecoveryScreenState extends ConsumerState<PulseRecoveryScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: Semantics(header: true, child: Text(appBarTitle)),
-      ),
+      appBar: AppBar(title: Semantics(header: true, child: Text(appBarTitle))),
       body: SafeArea(
-        child: Center(
+        child: Align(
+          alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
             child: SingleChildScrollView(
@@ -360,7 +365,9 @@ class _PulseRecoveryScreenState extends ConsumerState<PulseRecoveryScreen> {
                       context,
                       isKeyConflict: true,
                     ),
-                    PulseVaultState.reencrypting => _buildReencryptView(context),
+                    PulseVaultState.reencrypting => _buildReencryptView(
+                      context,
+                    ),
                   };
                 },
               ),
@@ -385,10 +392,7 @@ class _PulseRecoveryScreenState extends ConsumerState<PulseRecoveryScreen> {
         ),
         if (_statusFeedback != null) ...[
           SizedBox(height: spacing.sm),
-          Semantics(
-            liveRegion: true,
-            child: Text(_statusFeedback!),
-          ),
+          Semantics(liveRegion: true, child: Text(_statusFeedback!)),
         ],
         SizedBox(height: spacing.xl),
         FilledButton(
@@ -448,10 +452,7 @@ class _PulseRecoveryScreenState extends ConsumerState<PulseRecoveryScreen> {
         ),
         SizedBox(height: spacing.lg),
         if (_errorTitle != null && _errorMessage != null) ...[
-          SbErrorBanner(
-            title: _errorTitle!,
-            message: _errorMessage!,
-          ),
+          SbErrorBanner(title: _errorTitle!, message: _errorMessage!),
           SizedBox(height: spacing.lg),
         ],
         if (isCode) ...[
@@ -470,7 +471,7 @@ class _PulseRecoveryScreenState extends ConsumerState<PulseRecoveryScreen> {
                 ),
                 SizedBox(height: spacing.sm),
                 SelectableText(
-                  recoveryCode!,
+                  _formatRecoveryCodeForDisplay(recoveryCode!),
                   style: AppTheme.codeMono(
                     textTheme,
                     color: colors.textPrimary,
@@ -647,10 +648,7 @@ class _PulseRecoveryScreenState extends ConsumerState<PulseRecoveryScreen> {
         ),
         SizedBox(height: spacing.lg),
         if (_errorTitle != null && _errorMessage != null) ...[
-          SbErrorBanner(
-            title: _errorTitle!,
-            message: _errorMessage!,
-          ),
+          SbErrorBanner(title: _errorTitle!, message: _errorMessage!),
           SizedBox(height: spacing.lg),
         ],
         TextField(
@@ -771,10 +769,7 @@ class _PulseRecoveryScreenState extends ConsumerState<PulseRecoveryScreen> {
         ),
         if (_errorTitle != null && _errorMessage != null) ...[
           SizedBox(height: spacing.lg),
-          SbErrorBanner(
-            title: _errorTitle!,
-            message: _errorMessage!,
-          ),
+          SbErrorBanner(title: _errorTitle!, message: _errorMessage!),
         ],
         SizedBox(height: spacing.xl),
         FilledButton(
@@ -802,4 +797,14 @@ class _PulseRecoveryScreenState extends ConsumerState<PulseRecoveryScreen> {
       ],
     );
   }
+}
+
+/// Formats an 8-group recovery code into two 4-group lines so groups never
+/// split across wrapped lines on narrow mobile widths.
+String _formatRecoveryCodeForDisplay(String code) {
+  final groups = code.split('-');
+  if (groups.length <= 4) {
+    return code;
+  }
+  return '${groups.sublist(0, 4).join('-')}\n${groups.sublist(4).join('-')}';
 }

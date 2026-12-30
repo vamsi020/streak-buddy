@@ -3,8 +3,14 @@ id: cloud-sync
 title: Optional Cloud Sync, Auth Binding, Claim Account & Visibility
 status: active
 paths: [lib/core/config/, lib/domain/sync/, lib/features/sync/, lib/features/account/, lib/features/pulse/data/, supabase/]
-updated: 2026-12-30T01:05:44.752Z
+updated: 2026-12-30T09:11:33.933Z
 ---
+# Optional Cloud Sync, Auth Binding, Claim Account & Visibility
+id: cloud-sync
+status: active
+paths: [lib/core/config/, lib/domain/sync/, lib/features/sync/, lib/features/account/, lib/features/pulse/data/, supabase/]
+updated: 2026-12-30T01:05:44.752Z
+
 ## Purpose
 Owns Streak Buddy's optional Supabase cloud layer (ADR 004, 005, 007): pure-Dart sync wire codecs and deterministic merge rules, Drift v5 cloud state and outbox retry/dead-letter queue, lazy Supabase client/session adapters, single-flight opportunistic `SyncEngine`, cryptographic Ed25519 device binding, atomic idempotent email-OTP Claim Account merge, pseudonymous visibility tiers, and confirmed cloud deletion controls. Photo proof uploads / Supabase Storage are explicitly deferred out of Slice 2.
 
@@ -44,6 +50,7 @@ Owns Streak Buddy's optional Supabase cloud layer (ADR 004, 005, 007): pure-Dart
 - Photo proofs / Supabase Storage remain out of scope for Slice 2 (ADR 007).
 
 ## Pitfalls
+- Supabase local `authenticator` preloads `safeupdate`, which rejects an unbounded `DELETE`/`UPDATE` inside a `SECURITY DEFINER` RPC invoked via PostgREST (`21000: DELETE requires a WHERE clause`). Give table-wide refreshes an explicit matching predicate (e.g. `DELETE FROM public.pulse_aggregates WHERE topic_id IS NOT NULL;`, migration `20261230000004`).
 - Supabase local defaults grant `ALL` on newly created relations to `authenticated`; views that are auto-updatable can therefore bypass base-table write revokes and RLS (view owner permissions). Always `REVOKE ALL ... FROM PUBLIC, anon, authenticated` on `public_profiles` / `public_habits` before granting `SELECT` (see migration `20261228000005_revoke_view_write_privileges.sql`).
 - Always validate canonical round-trip in base64url decoding (`base64UrlNoPadEncode(out) === value`) so trailing-bit mutations cannot bypass `device_key_already_bound`.
 - Never compare remote `profile.visibility_tier` against `cloud_account.updated_at` (routine sync metadata updates bump it); guard local unsynced edits via pending/dead-letter `profile` outbox keys.
