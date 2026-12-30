@@ -247,6 +247,136 @@ void main() {
       },
     );
 
+    test(
+      'outbox insert failure rolls back the writing and activity date in the '
+      'same transaction',
+      () async {
+        await db.customStatement(
+          'CREATE TRIGGER e2e_fail_sync_outbox_insert '
+          'BEFORE INSERT ON sync_outbox '
+          "BEGIN SELECT RAISE(ABORT, 'sync_outbox insert blocked'); END;",
+        );
+        try {
+          await expectLater(
+            () => repo.createWriting(
+              authorId: 'anon-1',
+              bodyText: 'Rolled back with failed outbox insert',
+            ),
+            throwsA(anything),
+          );
+          expect(await db.select(db.pulseWritings).get(), isEmpty);
+          expect(await db.select(db.reflectionActivityDays).get(), isEmpty);
+          expect(await db.select(db.syncOutbox).get(), isEmpty);
+        } finally {
+          await db.customStatement('DROP TRIGGER e2e_fail_sync_outbox_insert');
+        }
+      },
+    );
+
+    test(
+      'outbox insert failure on extend rolls back the writing update and new '
+      'activity date',
+      () async {
+        final created = await repo.createWriting(
+          authorId: 'anon-1',
+          bodyText: 'Day one body',
+        );
+        expect(await activityDateStrings(), ['2026-12-30']);
+
+        clock.setToday(
+          LocalDate(2026, 12, 31),
+          nowUtc: DateTime.utc(2026, 12, 31, 10, 0),
+        );
+        await db.customStatement(
+          'CREATE TRIGGER e2e_fail_sync_outbox_insert_extend '
+          'BEFORE INSERT ON sync_outbox '
+          "BEGIN SELECT RAISE(ABORT, 'sync_outbox insert blocked'); END;",
+        );
+        try {
+          await expectLater(
+            () => repo.extendWriting(
+              writingId: created.metadata.id,
+              bodyText: 'Day two extension',
+            ),
+            throwsA(anything),
+          );
+          expect(await activityDateStrings(), ['2026-12-30']);
+          final row = await db.select(db.pulseWritings).getSingle();
+          expect(
+            DateTime.parse(row.updatedAt).toUtc(),
+            DateTime.utc(2026, 12, 30, 10, 0),
+          );
+          final decrypted = await repo.getDecryptedWriting(created.metadata.id);
+          expect(decrypted?.plaintext, 'Day one body');
+          expect(await db.select(db.syncOutbox).get(), hasLength(1));
+        } finally {
+          await db.customStatement(
+            'DROP TRIGGER e2e_fail_sync_outbox_insert_extend',
+          );
+        }
+      },
+    );
+
+    test('deleteWriting on a fresh clock date records no new activity date or '
+        'check-in', () async {
+      final habit = await createHabit(
+        title: 'Reflect',
+        kind: HabitKind.reflection,
+      );
+      final created = await repo.createWriting(
+        authorId: 'anon-1',
+        bodyText: 'Created on day one',
+      );
+      expect(await activityDateStrings(), ['2026-12-30']);
+      expect(await activeCheckInsFor(habit.id), hasLength(1));
+
+      clock.setToday(
+        LocalDate(2026, 12, 31),
+        nowUtc: DateTime.utc(2026, 12, 31, 10, 0),
+      );
+      await repo.deleteWriting(writingId: created.metadata.id);
+
+      expect(await activityDateStrings(), ['2026-12-30']);
+      final activeCheckIns = await activeCheckInsFor(habit.id);
+      expect(activeCheckIns, hasLength(1));
+      expect(activeCheckIns.single.localDate, '2026-12-30');
+      final allCheckIns = await db.select(db.checkIns).get();
+      expect(allCheckIns.every((row) => row.localDate == '2026-12-30'), isTrue);
+    });
+
+    test('later-day extension with an active reflection habit records the new '
+        'date and new-day check-in', () async {
+      final habit = await createHabit(
+        title: 'Reflect',
+        kind: HabitKind.reflection,
+      );
+      final created = await repo.createWriting(
+        authorId: 'anon-1',
+        bodyText: 'Day one reflection',
+      );
+      expect(await activityDateStrings(), ['2026-12-30']);
+      expect(
+        (await activeCheckInsFor(habit.id)).map((c) => c.localDate).toList(),
+        ['2026-12-30'],
+      );
+
+      clock.setToday(
+        LocalDate(2026, 12, 31),
+        nowUtc: DateTime.utc(2026, 12, 31, 10, 0),
+      );
+      await repo.extendWriting(
+        writingId: created.metadata.id,
+        bodyText: 'Day two reflection extension',
+      );
+
+      expect(await activityDateStrings(), ['2026-12-30', '2026-12-31']);
+      final checkIns = await activeCheckInsFor(habit.id);
+      expect(checkIns.map((c) => c.localDate).toList(), [
+        '2026-12-30',
+        '2026-12-31',
+      ]);
+    });
+
     test('no plaintext leaks into reflection activity, habits, check-ins, or '
         'outbox', () async {
       const secret = 'REFLECTION_PRIVATE_PLAINTEXT_9182';

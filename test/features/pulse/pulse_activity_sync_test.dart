@@ -67,6 +67,7 @@ void main() {
     IdentityService? service,
     LocalDateClock? localDateClock,
     Duration mutationDebounce = PulseSyncEngine.defaultMutationDebounce,
+    bool Function()? shouldHoldPushes,
   }) {
     return PulseSyncEngine(
       database: database ?? db,
@@ -77,7 +78,7 @@ void main() {
       identityService: service ?? identityService,
       clock: localDateClock ?? clock,
       cloudMode: cloudMode,
-      shouldHoldPushes: () => holdPushes,
+      shouldHoldPushes: shouldHoldPushes ?? () => holdPushes,
       onCrisisSupport: crisisEvents.add,
       random: Random(0),
       mutationDebounce: mutationDebounce,
@@ -675,6 +676,157 @@ void main() {
       )..where((t) => t.id.equals(second.metadata.id))).getSingle();
       expect(secondRow.syncState, PulseSyncState.synced.wireValue);
       expect(secondRow.revision, 1);
+      expect(await db.select(db.syncOutbox).get(), isEmpty);
+    },
+  );
+
+  test(
+    'a failed first cycle still starts the queued bounded follow-up cycle',
+    () async {
+      var activityCalls = 0;
+      gateway.onActivitySync = (deviceKey, dates) {
+        activityCalls++;
+        return const PulseActivitySyncResponse(dates: <LocalDate>[]);
+      };
+      var holdCalls = 0;
+      final engine = createEngine(
+        mutationDebounce: Duration.zero,
+        shouldHoldPushes: () {
+          holdCalls++;
+          if (holdCalls == 1) {
+            throw StateError('first cycle failed');
+          }
+          return false;
+        },
+      );
+      addTearDown(engine.dispose);
+
+      final first = engine.syncNow();
+      final queued = engine.syncNow();
+      await expectLater(first, throwsA(isA<StateError>()));
+      await expectLater(queued, throwsA(isA<StateError>()));
+
+      await _waitUntil(() async => activityCalls >= 2);
+      await _waitUntil(() async => !engine.isSyncing);
+      expect(holdCalls, 2);
+      expect(activityCalls, 2);
+    },
+  );
+
+  test(
+    'dispose during an in-flight cycle discards a queued follow-up',
+    () async {
+      final pullGate = Completer<PulsePullResponse>();
+      var activityCalls = 0;
+      var pullCalls = 0;
+      gateway.onActivitySync = (deviceKey, dates) {
+        activityCalls++;
+        return const PulseActivitySyncResponse(dates: <LocalDate>[]);
+      };
+      gateway.onPull = (deviceKey, sinceRev, limit) {
+        pullCalls++;
+        if (pullCalls == 1) {
+          return pullGate.future;
+        }
+        return PulsePullResponse(
+          writings: const <PulseWritingWire>[],
+          cursorRev: sinceRev,
+          hasMore: false,
+        );
+      };
+      final engine = createEngine(mutationDebounce: Duration.zero);
+
+      final first = engine.syncNow();
+      await _waitUntil(() async => pullCalls == 1);
+      final queued = engine.syncNow();
+      engine.dispose();
+      pullGate.complete(
+        const PulsePullResponse(
+          writings: <PulseWritingWire>[],
+          cursorRev: 0,
+          hasMore: false,
+        ),
+      );
+      await first;
+      await queued;
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+
+      expect(pullCalls, 1);
+      expect(activityCalls, 1);
+      expect(engine.isSyncing, isFalse);
+    },
+  );
+
+  test(
+    'a queued follow-up inherits ignoreBackoff and drains a backed-off outbox '
+    'row',
+    () async {
+      await writingRepo.createWriting(
+        authorId: 'anon-1',
+        bodyText: 'Backed-off outbox row',
+      );
+      final outboxRow = (await db.select(db.syncOutbox).get()).single;
+      final futureIso = clock
+          .nowUtc()
+          .toUtc()
+          .add(const Duration(hours: 1))
+          .toIso8601String();
+      await (db.update(db.syncOutbox)..where((t) => t.id.equals(outboxRow.id)))
+          .write(SyncOutboxCompanion(nextAttemptAt: Value(futureIso)));
+
+      final pullGate = Completer<PulsePullResponse>();
+      var pullCalls = 0;
+      var pushCalls = 0;
+      final pushedEventIds = <String>[];
+      gateway.onPush = (deviceKey, events) {
+        pushCalls++;
+        pushedEventIds.addAll([for (final event in events) event.eventId]);
+        return PulsePushResponse(
+          results: [
+            for (final event in events)
+              PulsePushEventResult(
+                eventId: event.eventId,
+                status: 'applied',
+                revision: 1,
+              ),
+          ],
+        );
+      };
+      gateway.onPull = (deviceKey, sinceRev, limit) {
+        pullCalls++;
+        if (pullCalls == 1) {
+          return pullGate.future;
+        }
+        return PulsePullResponse(
+          writings: const <PulseWritingWire>[],
+          cursorRev: sinceRev,
+          hasMore: false,
+        );
+      };
+      final engine = createEngine(mutationDebounce: Duration.zero);
+      addTearDown(engine.dispose);
+
+      final first = engine.syncNow();
+      await _waitUntil(() async => pullCalls == 1);
+      // First cycle respects the backoff window and sends nothing.
+      expect(pushCalls, 0);
+
+      final queued = engine.syncNow(ignoreBackoff: true);
+      pullGate.complete(
+        const PulsePullResponse(
+          writings: <PulseWritingWire>[],
+          cursorRev: 0,
+          hasMore: false,
+        ),
+      );
+      final firstResult = await first;
+      await queued;
+      expect(firstResult.pushed, 0);
+
+      await _waitUntil(() async => pushCalls >= 1);
+      await _waitUntil(() async => !engine.isSyncing);
+      expect(pushCalls, 1);
+      expect(pushedEventIds, [outboxRow.id]);
       expect(await db.select(db.syncOutbox).get(), isEmpty);
     },
   );

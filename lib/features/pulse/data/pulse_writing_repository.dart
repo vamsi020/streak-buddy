@@ -104,6 +104,11 @@ final class PulseWritingRepository {
   /// Optional best-effort notification after a writing create, extend, or
   /// delete transaction commits.
   ///
+  /// Synchronous callback only: it is invoked inline after commit and any
+  /// synchronous throw is swallowed. Async work must therefore be scheduled
+  /// without awaiting (for example `PulseSyncEngine.scheduleMutationSync()`);
+  /// the hook never fails or rolls back a local save.
+  ///
   /// Production wires this to `PulseSyncEngine.scheduleMutationSync()`;
   /// offline/local-only callers can omit it (or gate it before scheduling)
   /// without affecting local saves.

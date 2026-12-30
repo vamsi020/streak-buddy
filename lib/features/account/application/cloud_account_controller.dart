@@ -162,9 +162,10 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
   }
 
   Future<void> _checkPulseAccountKeyBestEffort() async {
-    final hook = ref.read(pulseAccountKeyCheckHookProvider);
-    if (hook == null) return;
+    if (!ref.mounted) return;
     try {
+      final hook = ref.read(pulseAccountKeyCheckHookProvider);
+      if (hook == null) return;
       await hook();
     } catch (_) {
       // Non-fatal: Pulse recovery check must never break account claim/sign-in.
