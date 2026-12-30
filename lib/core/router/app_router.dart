@@ -185,12 +185,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.pulseHeatmapTopic,
-        builder: (context, state) => PulseTopicDrilldownScreen(
-          topicId: state.pathParameters['topicId']!,
-          initialWindow: pulseHeatmapWindowFromQuery(
-            state.uri.queryParameters['window'],
-          ),
-        ),
+        builder: (context, state) {
+          final topicId = state.pathParameters['topicId']!;
+          final rawWindow = state.uri.queryParameters['window'];
+          return PulseTopicDrilldownScreen(
+            // Keyed by both route params so deep links/back-forward/hash
+            // changes between topics or windows recreate the screen state and
+            // issue a fresh query instead of reusing stale state.
+            key: ValueKey<String>('pulse-drilldown-$topicId-${rawWindow ?? ''}'),
+            topicId: topicId,
+            initialWindow: pulseHeatmapWindowFromQuery(rawWindow),
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.pulseMethodology,

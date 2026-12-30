@@ -1113,6 +1113,41 @@ void main() {
     );
 
     testWidgets(
+      'changing topic or window in place on the drill-down route reloads fresh data',
+      (tester) async {
+        final fake = FakePulseHeatmapRemoteDataSource()
+          ..onFetch = (call) {
+            if (call.window == PulseHeatmapWindow.sevenDays) {
+              return vectorResponse('heatmap_7d_base');
+            }
+            return vectorResponse('heatmap_30d_topic_drilldown');
+          };
+        final container = await pumpApp(tester, fake: fake);
+        final router = container.read(appRouterProvider);
+
+        router.go('/pulse/heatmap/climate?window=30d');
+        await tester.pumpAndSettle();
+        expect(fake.calls, hasLength(1));
+        expect(fake.calls.last.window, PulseHeatmapWindow.thirtyDays);
+        expect(find.text('London'), findsOneWidget);
+
+        // Hash/deep-link route change without leaving the drill-down route:
+        // the screen must be recreated for the new query and fetch again.
+        router.go('/pulse/heatmap/community?window=7d');
+        await tester.pumpAndSettle();
+        expect(fake.calls, hasLength(2));
+        expect(
+          fake.calls.last,
+          const PulseHeatmapCall(
+            window: PulseHeatmapWindow.sevenDays,
+            topicId: 'community',
+          ),
+        );
+        expect(find.text('Community'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
       'drill-down with top regions but an empty trend shows accurate trend-empty copy',
       (tester) async {
         final base = vectorResponse('heatmap_30d_topic_drilldown');
