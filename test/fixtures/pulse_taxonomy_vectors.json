@@ -1,0 +1,105 @@
+{
+  "description": "Shared parity vectors for versioned topic taxonomy alias resolution and cycle safety (ADR 010).",
+  "topics": [
+    {
+      "id": "work",
+      "label": "Work",
+      "description": "Career and daily work life",
+      "active": true,
+      "alias_of": null,
+      "version": 1,
+      "synced_at": "2026-12-29T00:00:00Z"
+    },
+    {
+      "id": "job_stress",
+      "label": "Job Stress",
+      "description": "Retired; merged into work",
+      "active": false,
+      "alias_of": "work",
+      "version": 2,
+      "synced_at": "2026-12-29T00:00:00Z"
+    },
+    {
+      "id": "office_burnout",
+      "label": "Office Burnout",
+      "description": "Retired; chained alias to job_stress -> work",
+      "active": false,
+      "alias_of": "job_stress",
+      "version": 3,
+      "synced_at": "2026-12-29T00:00:00Z"
+    },
+    {
+      "id": "cycle_a",
+      "label": "Cycle A",
+      "description": null,
+      "active": false,
+      "alias_of": "cycle_b",
+      "version": 1,
+      "synced_at": "2026-12-29T00:00:00Z"
+    },
+    {
+      "id": "cycle_b",
+      "label": "Cycle B",
+      "description": null,
+      "active": false,
+      "alias_of": "cycle_a",
+      "version": 1,
+      "synced_at": "2026-12-29T00:00:00Z"
+    },
+    {
+      "id": "self_loop",
+      "label": "Self Loop",
+      "description": null,
+      "active": false,
+      "alias_of": "self_loop",
+      "version": 1,
+      "synced_at": "2026-12-29T00:00:00Z"
+    },
+    {
+      "id": "dangling",
+      "label": "Dangling Alias",
+      "description": null,
+      "active": false,
+      "alias_of": "missing_parent",
+      "version": 1,
+      "synced_at": "2026-12-29T00:00:00Z"
+    }
+  ],
+  "cases": [
+    {
+      "name": "direct_canonical",
+      "topic_id": "work",
+      "expected_canonical_id": "work"
+    },
+    {
+      "name": "single_alias",
+      "topic_id": "job_stress",
+      "expected_canonical_id": "work"
+    },
+    {
+      "name": "chained_alias_a_to_b_to_c",
+      "topic_id": "office_burnout",
+      "expected_canonical_id": "work"
+    },
+    {
+      "name": "two_node_cycle_returns_null",
+      "topic_id": "cycle_a",
+      "expected_canonical_id": null
+    },
+    {
+      "name": "self_loop_returns_null",
+      "topic_id": "self_loop",
+      "expected_canonical_id": null
+    },
+    {
+      "name": "dangling_alias_returns_null",
+      "topic_id": "dangling",
+      "expected_canonical_id": null
+    },
+    {
+      "name": "unknown_topic_returns_null",
+      "topic_id": "does_not_exist",
+      "expected_canonical_id": null
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../domain/pulse/pulse_models.dart';
 import '../../../domain/sync/sync_contracts.dart';
 
 /// A single eligible `sync_outbox` row paired with its parsed wire event.
@@ -45,11 +46,14 @@ class OutboxStore {
     : _db = database,
       _uuid = uuid ?? const Uuid();
 
-  /// Selects the next FIFO batch of eligible outbox events.
+  /// Selects the next FIFO batch of eligible Slice 2 (`sync_push`) outbox
+  /// events.
   ///
   /// Eligibility matches the `idx_sync_outbox_drain` contract:
   /// `dead_at IS NULL AND (next_attempt_at IS NULL OR next_attempt_at <= nowUtc)`
-  /// ordered by `created_at ASC, id ASC`.
+  /// ordered by `created_at ASC, id ASC`, excluding Social Pulse entity types
+  /// ([PulseOutboxEntityType.all]) which drain exclusively via `pulse_push`
+  /// (ADR 013).
   ///
   /// Enforces both [maxEvents] and [maxBytes] (serialized JSON array size). If
   /// the very first event alone exceeds [maxBytes], it is still returned as a
@@ -64,11 +68,15 @@ class OutboxStore {
     final nowIso = nowUtc.toUtc().toIso8601String();
     final query = _db.select(_db.syncOutbox);
     if (ignoreBackoff) {
-      query.where((t) => t.deadAt.isNull());
+      query.where(
+        (t) =>
+            t.deadAt.isNull() & t.entityType.isNotIn(PulseOutboxEntityType.all),
+      );
     } else {
       query.where(
         (t) =>
             t.deadAt.isNull() &
+            t.entityType.isNotIn(PulseOutboxEntityType.all) &
             (t.nextAttemptAt.isNull() |
                 t.nextAttemptAt.isSmallerOrEqualValue(nowIso)),
       );
@@ -184,67 +192,92 @@ class OutboxStore {
     });
   }
 
-  /// Resets all dead-lettered outbox rows so they become eligible for draining
-  /// again. Returns the number of rows reset.
+  /// Resets all dead-lettered Slice 2 outbox rows so they become eligible for
+  /// draining again. Returns the number of rows reset.
+  ///
+  /// Leaves Social Pulse outbox rows ([PulseOutboxEntityType.all]) untouched.
   Future<int> retryDeadLetters() {
-    return (_db.update(
-      _db.syncOutbox,
-    )..where((t) => t.deadAt.isNotNull())).write(
-      const SyncOutboxCompanion(
-        deadAt: Value(null),
-        nextAttemptAt: Value(null),
-        attempts: Value(0),
-        lastError: Value(null),
-      ),
-    );
+    return (_db.update(_db.syncOutbox)..where(
+          (t) =>
+              t.deadAt.isNotNull() &
+              t.entityType.isNotIn(PulseOutboxEntityType.all),
+        ))
+        .write(
+          const SyncOutboxCompanion(
+            deadAt: Value(null),
+            nextAttemptAt: Value(null),
+            attempts: Value(0),
+            lastError: Value(null),
+          ),
+        );
   }
 
-  /// Counts active pending outbox events (`dead_at IS NULL`).
+  /// Counts active pending Slice 2 outbox events (`dead_at IS NULL`, excluding
+  /// [PulseOutboxEntityType.all]).
   Future<int> countPending() async {
     final countExp = _db.syncOutbox.id.count();
     final query = _db.selectOnly(_db.syncOutbox)
       ..addColumns([countExp])
-      ..where(_db.syncOutbox.deadAt.isNull());
+      ..where(
+        _db.syncOutbox.deadAt.isNull() &
+            _db.syncOutbox.entityType.isNotIn(PulseOutboxEntityType.all),
+      );
     final row = await query.getSingle();
     return row.read(countExp) ?? 0;
   }
 
-  /// Counts dead-lettered outbox events (`dead_at IS NOT NULL`).
+  /// Counts dead-lettered Slice 2 outbox events (`dead_at IS NOT NULL`,
+  /// excluding [PulseOutboxEntityType.all]).
   Future<int> countDeadLetter() async {
     final countExp = _db.syncOutbox.id.count();
     final query = _db.selectOnly(_db.syncOutbox)
       ..addColumns([countExp])
-      ..where(_db.syncOutbox.deadAt.isNotNull());
+      ..where(
+        _db.syncOutbox.deadAt.isNotNull() &
+            _db.syncOutbox.entityType.isNotIn(PulseOutboxEntityType.all),
+      );
     final row = await query.getSingle();
     return row.read(countExp) ?? 0;
   }
 
-  /// Reactively watches the number of pending outbox events (`dead_at IS NULL`).
+  /// Reactively watches the number of pending Slice 2 outbox events
+  /// (`dead_at IS NULL`, excluding [PulseOutboxEntityType.all]).
   Stream<int> watchPendingCount() {
     final countExp = _db.syncOutbox.id.count();
     final query = _db.selectOnly(_db.syncOutbox)
       ..addColumns([countExp])
-      ..where(_db.syncOutbox.deadAt.isNull());
+      ..where(
+        _db.syncOutbox.deadAt.isNull() &
+            _db.syncOutbox.entityType.isNotIn(PulseOutboxEntityType.all),
+      );
     return query.watchSingle().map((row) => row.read(countExp) ?? 0);
   }
 
-  /// Reactively watches the number of dead-lettered outbox events
-  /// (`dead_at IS NOT NULL`).
+  /// Reactively watches the number of dead-lettered Slice 2 outbox events
+  /// (`dead_at IS NOT NULL`, excluding [PulseOutboxEntityType.all]).
   Stream<int> watchDeadLetterCount() {
     final countExp = _db.syncOutbox.id.count();
     final query = _db.selectOnly(_db.syncOutbox)
       ..addColumns([countExp])
-      ..where(_db.syncOutbox.deadAt.isNotNull());
+      ..where(
+        _db.syncOutbox.deadAt.isNotNull() &
+            _db.syncOutbox.entityType.isNotIn(PulseOutboxEntityType.all),
+      );
     return query.watchSingle().map((row) => row.read(countExp) ?? 0);
   }
 
   /// Returns the set of `(entityType, entityId)` pairs with at least one
-  /// dead-lettered outbox row.
+  /// dead-lettered Slice 2 outbox row.
   Future<Set<(String, String)>> deadLetterEntityKeys() async {
     final rows =
         await (_db.selectOnly(_db.syncOutbox, distinct: true)
               ..addColumns([_db.syncOutbox.entityType, _db.syncOutbox.entityId])
-              ..where(_db.syncOutbox.deadAt.isNotNull()))
+              ..where(
+                _db.syncOutbox.deadAt.isNotNull() &
+                    _db.syncOutbox.entityType.isNotIn(
+                      PulseOutboxEntityType.all,
+                    ),
+              ))
             .get();
     return <(String, String)>{
       for (final row in rows)
@@ -256,12 +289,17 @@ class OutboxStore {
   }
 
   /// Returns the set of `(entityType, entityId)` pairs with at least one
-  /// pending (non-dead-lettered) outbox row.
+  /// pending (non-dead-lettered) Slice 2 outbox row.
   Future<Set<(String, String)>> pendingEntityKeys() async {
     final rows =
         await (_db.selectOnly(_db.syncOutbox, distinct: true)
               ..addColumns([_db.syncOutbox.entityType, _db.syncOutbox.entityId])
-              ..where(_db.syncOutbox.deadAt.isNull()))
+              ..where(
+                _db.syncOutbox.deadAt.isNull() &
+                    _db.syncOutbox.entityType.isNotIn(
+                      PulseOutboxEntityType.all,
+                    ),
+              ))
             .get();
     return <(String, String)>{
       for (final row in rows)

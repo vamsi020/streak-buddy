@@ -41,6 +41,23 @@ export interface DeviceIdentityRow {
   server_rev: number;
 }
 
+export interface PulseWritingAuthRow {
+  id: string;
+  author_id: string;
+  revision: number;
+  question_id: string | null;
+  deleted_at: string | null;
+}
+
+export interface PulseTopicCatalogRow {
+  id: string;
+  label: string;
+  description: string | null;
+  active: boolean;
+  alias_of: string | null;
+  version: number;
+}
+
 /** Extracts a non-empty Bearer token from the Authorization header. */
 export function extractBearerToken(req: Request): string | null {
   const header = req.headers.get("authorization");
@@ -330,6 +347,23 @@ export function createSupabaseServiceClient(config: SupabaseEnvConfig) {
       }
     },
 
+    async deleteUserPulseRows(userId: string): Promise<void> {
+      // pulse_writings uses author_id and cascades pulse_classifications via FK.
+      const deletions: Array<{ table: string; filterKey: string }> = [
+        { table: "pulse_events", filterKey: "user_id" },
+        { table: "pulse_writings", filterKey: "author_id" },
+        { table: "pulse_key_envelopes", filterKey: "user_id" },
+        { table: "pulse_rate_limits", filterKey: "user_id" },
+      ];
+      for (const { table, filterKey } of deletions) {
+        const qs = new URLSearchParams({ [filterKey]: `eq.${userId}` });
+        await requestJson<void>(`/rest/v1/${table}?${qs}`, {
+          method: "DELETE",
+          headers: headers({ prefer: "return=minimal" }),
+        });
+      }
+    },
+
     async revokeUserDeviceIdentities(
       userId: string,
       nowIso: string,
@@ -376,6 +410,120 @@ export function createSupabaseServiceClient(config: SupabaseEnvConfig) {
         throw new RestError(res.status, "internal_error", "Auth delete failed.");
       }
       await res.text().catch(() => {});
+    },
+
+    async getPulseWriting(
+      writingId: string,
+    ): Promise<PulseWritingAuthRow | null> {
+      const qs = new URLSearchParams({
+        id: `eq.${writingId}`,
+        select: "id,author_id,revision,question_id,deleted_at",
+        limit: "1",
+      });
+      const rows = await requestJson<PulseWritingAuthRow[]>(
+        `/rest/v1/pulse_writings?${qs}`,
+        { method: "GET", headers: headers() },
+      );
+      return rows[0] ?? null;
+    },
+
+    async listPulseTopics(): Promise<PulseTopicCatalogRow[]> {
+      const qs = new URLSearchParams({
+        select: "id,label,description,active,alias_of,version",
+        order: "id.asc",
+      });
+      return await requestJson<PulseTopicCatalogRow[]>(
+        `/rest/v1/pulse_topics?${qs}`,
+        { method: "GET", headers: headers() },
+      );
+    },
+
+    async upsertPulseClassification(input: {
+      writing_id: string;
+      revision: number;
+      topic_ids: string[];
+      region_code: string;
+      classified_at: string;
+      deleted_flag: boolean;
+    }): Promise<void> {
+      const qs = new URLSearchParams({
+        on_conflict: "writing_id,revision",
+      });
+      await requestJson<void>(
+        `/rest/v1/pulse_classifications?${qs}`,
+        {
+          method: "POST",
+          headers: headers({
+            prefer: "resolution=merge-duplicates,return=minimal",
+          }),
+          body: JSON.stringify(input),
+        },
+      );
+    },
+
+    async incrementPulseRateLimit(
+      userId: string,
+      windowStartIso: string,
+    ): Promise<number> {
+      // Optimistic compare-and-swap loop over public.pulse_rate_limits
+      // (user_id, window_start, request_count) without needing an extra RPC.
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const selectQs = new URLSearchParams({
+          user_id: `eq.${userId}`,
+          window_start: `eq.${windowStartIso}`,
+          select: "request_count",
+          limit: "1",
+        });
+        const existing = await requestJson<Array<{ request_count: number }>>(
+          `/rest/v1/pulse_rate_limits?${selectQs}`,
+          { method: "GET", headers: headers() },
+        );
+
+        if (existing.length === 0) {
+          try {
+            await requestJson<void>("/rest/v1/pulse_rate_limits", {
+              method: "POST",
+              headers: headers({ prefer: "return=minimal" }),
+              body: JSON.stringify({
+                user_id: userId,
+                window_start: windowStartIso,
+                request_count: 1,
+              }),
+            });
+            return 1;
+          } catch (err) {
+            // Concurrent insert won the PK race — retry read/increment.
+            if (err instanceof RestError && err.status === 409) {
+              continue;
+            }
+            throw err;
+          }
+        }
+
+        const current = existing[0].request_count;
+        const next = current + 1;
+        const patchQs = new URLSearchParams({
+          user_id: `eq.${userId}`,
+          window_start: `eq.${windowStartIso}`,
+          request_count: `eq.${current}`,
+        });
+        const updated = await requestJson<Array<{ request_count: number }>>(
+          `/rest/v1/pulse_rate_limits?${patchQs}`,
+          {
+            method: "PATCH",
+            headers: headers({ prefer: "return=representation" }),
+            body: JSON.stringify({ request_count: next }),
+          },
+        );
+        if (updated.length > 0) {
+          return updated[0].request_count;
+        }
+      }
+      throw new RestError(
+        409,
+        "rate_limit_conflict",
+        "Unable to update rate limit counter.",
+      );
     },
   };
 }

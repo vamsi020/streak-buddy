@@ -6,6 +6,7 @@
  */
 
 import {
+  createSupabaseServiceClient,
   type DeviceIdentityRow,
   type ProfileRow,
   RestError,
@@ -758,6 +759,9 @@ Deno.test("delete-cloud-account: confirmation and scope validation", async () =>
     deleteUserSyncRows: async () => {
       throw new Error("must not mutate");
     },
+    deleteUserPulseRows: async () => {
+      throw new Error("must not mutate");
+    },
     revokeUserDeviceIdentities: async () => {
       throw new Error("must not mutate");
     },
@@ -812,6 +816,9 @@ Deno.test("delete-cloud-account: anonymous vs claimed cloud_copy and account sco
         deleteUserSyncRows: async (uid) => {
           calls.push(`deleteRows:${uid}`);
         },
+        deleteUserPulseRows: async (uid) => {
+          calls.push(`deletePulseRows:${uid}`);
+        },
         revokeUserDeviceIdentities: async (uid) => {
           calls.push(`revoke:${uid}`);
         },
@@ -833,9 +840,19 @@ Deno.test("delete-cloud-account: anonymous vs claimed cloud_copy and account sco
   };
 
   const anonCloudCopy = await runCase(true, "cloud_copy");
+  assertEq(
+    anonCloudCopy.includes(`deletePulseRows:${userId}`),
+    true,
+    "anon cloud_copy deletes pulse rows",
+  );
   assertEq(anonCloudCopy.includes(`deleteAuth:${userId}`), true, "anon deletes auth");
 
   const claimedCloudCopy = await runCase(false, "cloud_copy");
+  assertEq(
+    claimedCloudCopy.includes(`deletePulseRows:${userId}`),
+    true,
+    "claimed cloud_copy deletes pulse rows",
+  );
   assertEq(
     claimedCloudCopy.includes(`deleteAuth:${userId}`),
     false,
@@ -844,8 +861,67 @@ Deno.test("delete-cloud-account: anonymous vs claimed cloud_copy and account sco
 
   const claimedAccount = await runCase(false, "account");
   assertEq(
+    claimedAccount.includes(`deletePulseRows:${userId}`),
+    true,
+    "claimed account deletes pulse rows",
+  );
+  assertEq(
     claimedAccount.includes(`deleteAuth:${userId}`),
     true,
     "claimed account deletes auth",
+  );
+});
+
+Deno.test("createSupabaseServiceClient.deleteUserPulseRows deletes all pulse tables cleanly", async () => {
+  const userId = "11111111-1111-4111-8111-111111111111";
+  const requests: Array<{ method: string; url: string }> = [];
+  const originalFetch = globalThis.fetch;
+
+  globalThis.fetch = async (input, init) => {
+    requests.push({
+      method: init?.method ?? "GET",
+      url: String(input),
+    });
+    return new Response(null, { status: 204 });
+  };
+
+  try {
+    const client = createSupabaseServiceClient({
+      supabaseUrl: "https://example.supabase.co",
+      serviceRoleKey: "service-role-key",
+    });
+    await client.deleteUserPulseRows(userId);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  assertEq(requests.length, 4, "delete count");
+  assertEq(
+    requests[0].method === "DELETE" &&
+      requests[0].url ===
+        `https://example.supabase.co/rest/v1/pulse_events?user_id=eq.${userId}`,
+    true,
+    "pulse_events delete",
+  );
+  assertEq(
+    requests[1].method === "DELETE" &&
+      requests[1].url ===
+        `https://example.supabase.co/rest/v1/pulse_writings?author_id=eq.${userId}`,
+    true,
+    "pulse_writings delete by author_id (cascades pulse_classifications)",
+  );
+  assertEq(
+    requests[2].method === "DELETE" &&
+      requests[2].url ===
+        `https://example.supabase.co/rest/v1/pulse_key_envelopes?user_id=eq.${userId}`,
+    true,
+    "pulse_key_envelopes delete",
+  );
+  assertEq(
+    requests[3].method === "DELETE" &&
+      requests[3].url ===
+        `https://example.supabase.co/rest/v1/pulse_rate_limits?user_id=eq.${userId}`,
+    true,
+    "pulse_rate_limits delete",
   );
 });

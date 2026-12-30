@@ -80,6 +80,16 @@ final class CloudAccountControllerState {
 
 const Object _sentinel = Object();
 
+/// Optional non-fatal hook invoked after Claim Account or existing-account
+/// sign-in to check Social Pulse recovery key envelopes (ADR 012).
+///
+/// Defaults to `null` so Slice 2 tests that do not mock Pulse remain isolated.
+final pulseAccountKeyCheckHookProvider = Provider<Future<void> Function()?>((
+  ref,
+) {
+  return null;
+});
+
 /// Riverpod controller orchestrating Slice 2's account lifecycle, device
 /// binding, Claim Account merge, new-device recovery, visibility tier updates,
 /// and confirmation-gated cloud deletions.
@@ -150,6 +160,16 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
     }
   }
 
+  Future<void> _checkPulseAccountKeyBestEffort() async {
+    final hook = ref.read(pulseAccountKeyCheckHookProvider);
+    if (hook == null) return;
+    try {
+      await hook();
+    } catch (_) {
+      // Non-fatal: Pulse recovery check must never break account claim/sign-in.
+    }
+  }
+
   /// Enables device-bound anonymous cloud backup (`local_only` →
   /// `anonymous_cloud`).
   ///
@@ -198,6 +218,8 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
         nowUtc: now,
         clearLastSyncError: true,
         lastPulledRev: switchingUser ? 0 : null,
+        lastPulseRev: switchingUser ? 0 : null,
+        clearPulseEnvelopeMeta: switchingUser,
         clearLastSyncedAt: switchingUser,
       );
 
@@ -358,6 +380,8 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
         clearClaimIdempotencyKey: true,
         clearLastSyncError: true,
         lastPulledRev: switchingUser ? 0 : null,
+        lastPulseRev: switchingUser ? 0 : null,
+        clearPulseEnvelopeMeta: switchingUser,
         clearLastSyncedAt: switchingUser,
       );
     } catch (error) {
@@ -382,6 +406,7 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
       );
     }
 
+    await _checkPulseAccountKeyBestEffort();
     await syncNow();
     return claimResponse;
   }
@@ -437,6 +462,8 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
         clearClaimIdempotencyKey: true,
         clearLastSyncError: true,
         lastPulledRev: switchingUser ? 0 : null,
+        lastPulseRev: switchingUser ? 0 : null,
+        clearPulseEnvelopeMeta: switchingUser,
         clearLastSyncedAt: switchingUser,
       );
     } catch (error) {
@@ -455,6 +482,7 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
       );
     }
 
+    await _checkPulseAccountKeyBestEffort();
     await syncNow();
     return bindResponse;
   }
@@ -508,6 +536,8 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
       clearClaimIdempotencyKey: true,
       clearLastSyncError: true,
       lastPulledRev: 0,
+      lastPulseRev: 0,
+      clearPulseEnvelopeMeta: true,
       clearLastSyncedAt: true,
     );
 
@@ -528,6 +558,8 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
       clearClaimIdempotencyKey: true,
       clearLastSyncError: true,
       lastPulledRev: 0,
+      lastPulseRev: 0,
+      clearPulseEnvelopeMeta: true,
       clearLastSyncedAt: true,
     );
 
@@ -583,6 +615,8 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
       clearClaimIdempotencyKey: true,
       clearLastSyncError: true,
       lastPulledRev: 0,
+      lastPulseRev: 0,
+      clearPulseEnvelopeMeta: true,
       clearLastSyncedAt: true,
     );
 

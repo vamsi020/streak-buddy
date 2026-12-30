@@ -60,3 +60,27 @@ Postgres RPC SQL parity tests (`sync_push` / `claim_account_merge`).
 - **SQL parity (S2-4 / S2-5):** assert `sync_push` and `claim_account_merge`
   converge to the exact `expected` rows / error codes (including permuted
   arrival order where `check_permuted` is `true`).
+
+## `pulse_quota_vectors.json`
+
+Shared parity vectors for Social Pulse weekly quota rules (D4): Monday–Sunday
+`week_key` computation (including leap days, year rollover, and Mon `00:15`
+local timezone-shift invariance), `[-14h, +14h]` server plausibility bounds,
+`0..4` active writing quota counts (overflow clamped to `0`), delete refill,
+and extension exemption.
+
+## `pulse_taxonomy_vectors.json`
+
+Shared parity vectors for versioned `pulse_topics` alias resolution (ADR 010):
+direct canonical ID, single alias, chained alias (`office_burnout -> job_stress -> work`),
+two-node cycle, self-loop, dangling alias, and unknown topic ID.
+
+## `pulse_aad_vectors.json`
+
+Frozen canonical AES-256-GCM associated data (AAD) vectors for
+`pulse_writings` ciphertext (ADR 012). Encodes UTF-8
+`"<writing_id>|<cipher_version>"` (strictly excluding `author_id`) with
+expected unpadded base64url and lowercase hex bytes.
+
+### Verification (Social Pulse)
+- **Dart (S1):** `test/domain/pulse/pulse_domain_test.dart`

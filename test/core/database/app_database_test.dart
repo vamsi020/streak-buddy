@@ -124,7 +124,7 @@ void main() {
         (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
           'user_version',
         ),
-        5,
+        6,
       );
       final columns = await db
           .customSelect("PRAGMA table_info('habit_pause_periods')")
@@ -179,7 +179,7 @@ void main() {
           (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
             'user_version',
           ),
-          5,
+          6,
         );
         final outbox = await db.select(db.syncOutbox).getSingle();
         expect(outbox.id, 'outbox-v2');
@@ -217,7 +217,7 @@ void main() {
           (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
             'user_version',
           ),
-          5,
+          6,
         );
         expect(await db.select(db.habits).get(), hasLength(1));
         expect(await db.select(db.habitPausePeriods).get(), hasLength(1));
@@ -286,8 +286,16 @@ void main() {
 
         final legacy = NativeDatabase(File(path), enableMigrations: false);
         await legacy.ensureOpen(_LegacyDatabase(legacy));
+        await legacy.runCustom('DROP TABLE pulse_questions');
+        await legacy.runCustom('DROP TABLE pulse_topics');
+        await legacy.runCustom('DROP TABLE pulse_writings');
+        await legacy.runCustom('DROP TABLE pulse_drafts');
+        await legacy.runCustom('DROP TABLE pulse_key_envelope_meta');
         await legacy.runCustom(
           'ALTER TABLE cloud_account DROP COLUMN primary_handle',
+        );
+        await legacy.runCustom(
+          'ALTER TABLE cloud_account DROP COLUMN last_pulse_rev',
         );
         await legacy.runCustom('PRAGMA user_version = 4');
         await legacy.close();
@@ -297,14 +305,134 @@ void main() {
           (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
             'user_version',
           ),
-          5,
+          6,
         );
         final account = await db.select(db.cloudAccount).getSingle();
         expect(account.accountState, 'anonymous_cloud');
         expect(account.userId, '11111111-1111-1111-1111-111111111111');
         expect(account.visibilityTier, 'public');
         expect(account.lastPulledRev, 42);
+        expect(account.lastPulseRev, 0);
         expect(account.primaryHandle, isNull);
+      },
+    );
+
+    test(
+      'migrates populated v5 database to v6 preserving Slice 2 data and creating Pulse tables & index',
+      () async {
+        await db.close();
+        final dir = await Directory.systemTemp.createTemp('streak-v5-');
+        addTearDown(() => dir.delete(recursive: true));
+        final path = '${dir.path}/streak.sqlite';
+
+        final seedDb = AppDatabase.forTesting(NativeDatabase(File(path)));
+        await seedDb
+            .into(seedDb.cloudAccount)
+            .insert(
+              CloudAccountCompanion.insert(
+                accountState: const Value('claimed'),
+                userId: const Value('22222222-2222-4222-8222-222222222222'),
+                primaryHandle: const Value('Steady-Fox-ABCD'),
+                visibilityTier: const Value('public'),
+                lastPulledRev: const Value(99),
+                createdAt: '2026-12-27T00:00:00.000Z',
+                updatedAt: '2026-12-28T00:00:00.000Z',
+              ),
+            );
+        await seedDb
+            .into(seedDb.habits)
+            .insert(
+              HabitsCompanion.insert(
+                id: 'habit-v5',
+                title: 'Read',
+                iconKey: 'book',
+                colorKey: 'moss',
+                frequencyType: 'daily',
+                targetDaysPerWeek: 7,
+                restDaysPerWeek: 0,
+                createdAt: '2026-12-27T00:00:00.000Z',
+                updatedAt: '2026-12-27T00:00:00.000Z',
+              ),
+            );
+        await seedDb
+            .into(seedDb.syncOutbox)
+            .insert(
+              SyncOutboxCompanion.insert(
+                id: 'outbox-v5',
+                entityType: 'habit',
+                entityId: 'habit-v5',
+                operation: 'upsert',
+                payloadJson: '{"id":"habit-v5"}',
+                createdAt: '2026-12-27T00:00:00.000Z',
+              ),
+            );
+        await seedDb.close();
+
+        // Downgrade file back to exact v5 shape before reopening at v6.
+        final legacy = NativeDatabase(File(path), enableMigrations: false);
+        await legacy.ensureOpen(_LegacyDatabase(legacy));
+        await legacy.runCustom('DROP TABLE pulse_questions');
+        await legacy.runCustom('DROP TABLE pulse_topics');
+        await legacy.runCustom('DROP TABLE pulse_writings');
+        await legacy.runCustom('DROP TABLE pulse_drafts');
+        await legacy.runCustom('DROP TABLE pulse_key_envelope_meta');
+        await legacy.runCustom(
+          'ALTER TABLE cloud_account DROP COLUMN last_pulse_rev',
+        );
+        await legacy.runCustom('PRAGMA user_version = 5');
+        await legacy.close();
+
+        db = AppDatabase.forTesting(NativeDatabase(File(path)));
+        expect(
+          (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
+            'user_version',
+          ),
+          6,
+        );
+        final account = await db.select(db.cloudAccount).getSingle();
+        expect(account.accountState, 'claimed');
+        expect(account.primaryHandle, 'Steady-Fox-ABCD');
+        expect(account.lastPulledRev, 99);
+        expect(account.lastPulseRev, 0);
+        expect(await db.select(db.habits).get(), hasLength(1));
+        expect(await db.select(db.syncOutbox).get(), hasLength(1));
+
+        final tables = (await db
+                .customSelect(
+                  "SELECT name FROM sqlite_master WHERE type = 'table' "
+                  "AND name NOT LIKE 'sqlite_%'",
+                )
+                .get())
+            .map((r) => r.read<String>('name'))
+            .toSet();
+        expect(
+          tables,
+          containsAll(<String>{
+            'pulse_questions',
+            'pulse_topics',
+            'pulse_writings',
+            'pulse_drafts',
+            'pulse_key_envelope_meta',
+          }),
+        );
+
+        final indexRows = await db
+            .customSelect(
+              "SELECT name FROM sqlite_master WHERE type = 'index' "
+              "AND name = 'idx_pulse_writings_week_active'",
+            )
+            .get();
+        expect(indexRows, hasLength(1));
+
+        // Repeat-open safety check.
+        await db.close();
+        db = AppDatabase.forTesting(NativeDatabase(File(path)));
+        expect(
+          (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
+            'user_version',
+          ),
+          6,
+        );
       },
     );
     for (final version in [1, 2]) {

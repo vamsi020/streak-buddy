@@ -29,6 +29,10 @@ class CloudAccount extends Table {
   IntColumn get lastPulledRev =>
       integer().named('last_pulled_rev').withDefault(const Constant(0))();
 
+  /// Incremental cursor for `pulse_pull` (reset on disconnect or user switch).
+  IntColumn get lastPulseRev =>
+      integer().named('last_pulse_rev').withDefault(const Constant(0))();
+
   TextColumn get lastSyncedAt => text().named('last_synced_at').nullable()();
 
   TextColumn get lastSyncError => text().named('last_sync_error').nullable()();

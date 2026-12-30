@@ -13,9 +13,13 @@ import '../../features/habits/presentation/today_dashboard_screen.dart';
 import '../../features/onboarding/application/identity_providers.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
+import '../../features/pulse/presentation/pulse_my_writings_screen.dart';
+import '../../features/pulse/presentation/pulse_questions_screen.dart';
+import '../../features/pulse/presentation/pulse_recovery_screen.dart';
+import '../../features/pulse/presentation/pulse_writing_editor_screen.dart';
 import '../crypto/identity_service.dart';
 
-/// Canonical Slice 1 & Slice 2 route paths.
+/// Canonical Slice 1, Slice 2 & Slice 3 route paths.
 abstract final class AppRoutes {
   static const String onboarding = '/onboarding';
   static const String today = '/';
@@ -28,6 +32,12 @@ abstract final class AppRoutes {
   static const String accountClaim = '/account/claim';
   static const String accountSignIn = '/account/sign-in';
   static const String accountDevices = '/account/devices';
+  static const String pulse = '/pulse';
+  static const String pulseQuestions = '/pulse/questions';
+  static const String pulseWrite = '/pulse/write';
+  static const String pulseWritings = '/pulse/writings';
+  static const String pulseWritingDetail = '/pulse/writings/:id';
+  static const String pulseRecovery = '/pulse/recovery';
 }
 
 /// Provides the application [GoRouter] configured with the mandatory
@@ -111,6 +121,34 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.accountDevices,
         builder: (context, state) => const AccountDevicesScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.pulse,
+        builder: (context, state) => const PulseQuestionsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.pulseQuestions,
+        builder: (context, state) => const PulseQuestionsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.pulseWrite,
+        builder: (context, state) => PulseWritingEditorScreen(
+          questionId: state.uri.queryParameters['questionId'],
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.pulseWritings,
+        builder: (context, state) => const PulseMyWritingsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.pulseWritingDetail,
+        builder: (context, state) => PulseWritingEditorScreen(
+          writingId: state.pathParameters['id'],
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.pulseRecovery,
+        builder: (context, state) => const PulseRecoveryScreen(),
       ),
     ],
   );

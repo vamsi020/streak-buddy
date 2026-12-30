@@ -3,9 +3,8 @@ id: design-system
 title: Design System & Flutter UI Conventions
 status: active
 paths: [lib/core/theme/, lib/features/]
-updated: 2026-12-27T12:30:00.000Z
+updated: 2026-12-30T01:05:44.755Z
 ---
-
 ## Purpose
 Governs Streak Buddy's cross-platform Flutter visual language (**"Slate Kinetic"** — refined Light & Dark themes), semantic color/spacing/radii tokens, responsive breakpoints, Penpot-first design refinement gate, and accessibility invariants across iOS & Android.
 
@@ -37,7 +36,7 @@ Governs Streak Buddy's cross-platform Flutter visual language (**"Slate Kinetic"
   - `broken`: Light `#525A69` on `#EFF1F5` · Dark `#A1A8B5` on `#262B37` + `restart_alt_rounded` + `"Start fresh"`
 - **Iconography (`icon_key`):** Rounded Material icons mapped 1:1 to `flame`, `run`, `book`, `water`, `meditate`, `gym`, `code`, `sleep`, `bike`, `walk`, `music`, `journal`.
 - **Responsive Breakpoints:** Compact `< 600dp` (single column), Medium `600..839dp` (constrained column / 2-col grid), Wide `>= 840dp` (max-width `960–1040dp` 2-col / master-detail).
-- **Navigation:** GoRouter declarative stack with disclosure redirect guard (`/` root, push routes `/habits/new`, `/habits/:id`, `/habits/:id/edit`, `/badges`, `/profile`, `/account`, `/account/claim`, `/account/sign-in`, `/account/devices`). Cloud authentication state never bypasses `/onboarding`.
+- **Navigation:** GoRouter declarative stack with disclosure redirect guard (`/` root, push routes `/habits/new`, `/habits/:id`, `/habits/:id/edit`, `/badges`, `/profile`, `/account`, `/account/claim`, `/account/sign-in`, `/account/devices`, `/pulse`, `/pulse/questions`, `/pulse/write`, `/pulse/writings`, `/pulse/writings/:id`, `/pulse/recovery`). Cloud authentication state never bypasses `/onboarding`.
 
 ## Invariants
 - Never modify Flutter UI code for a redesign or new screen without an approved Penpot design & exported token update.
@@ -54,3 +53,7 @@ Governs Streak Buddy's cross-platform Flutter visual language (**"Slate Kinetic"
 - Avoid overlapping the habit card tap target with the trailing one-tap check-in button without `>= 12dp` separation.
 - Never render interactive-looking dead buttons for Slice 2 upcoming features.
 - In Flutter 3.50+, prefer `package:material_ui/material_ui.dart` over deprecated `package:flutter/material.dart` to keep `flutter analyze` warning-free.
+
+## Slice 3 Social Pulse Core Extension (Spec 003 / Issue #14)
+- **Approved Penpot Source:** File `6dc54a08-32ae-8112-8009-288afd111cfa`, page `Refined - Slate Kinetic (Slice 3 — Social Pulse Core)` (`f4457407-fc3d-80df-8009-2c54fce012ae`), 4 Light/Dark boards exported to `.open-factory/design/003-social-pulse-anonymous-reflections-global-heatmap-habit-grou/prototype/exports/` and approved by user.
+- **Implemented Screens & Components:** `PulseQuestionsScreen`, `PulseWritingEditorScreen`, `PulseMyWritingsScreen`, `PulseRecoveryScreen`, `SbPulseQuotaCard`, `SbPrivacyBadge`, `SbPulseWritingCard`, `showPulseDeleteConfirmationSheet`, and calm `SbCrisisSupportSheet` (`statusProtected` accents, ZERO alarmist red banners, explicit *"No one else has read what you wrote."*, `Call`/`Copy`/`Visit` with graceful copy fallback, online-only crisis detection in this slice). Entry card `_PulseReflectionsCard` on `/profile`.

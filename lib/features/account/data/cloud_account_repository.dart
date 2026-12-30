@@ -259,6 +259,8 @@ class CloudAccountRepository {
     String? lastSyncError,
     bool clearLastSyncError = false,
     int? lastPulledRev,
+    int? lastPulseRev,
+    bool clearPulseEnvelopeMeta = false,
     DateTime? lastSyncedAt,
     bool clearLastSyncedAt = false,
   }) async {
@@ -289,6 +291,9 @@ class CloudAccountRepository {
           lastPulledRev: lastPulledRev != null
               ? Value(lastPulledRev)
               : const Value.absent(),
+          lastPulseRev: lastPulseRev != null
+              ? Value(lastPulseRev)
+              : const Value.absent(),
           lastSyncedAt: clearLastSyncedAt
               ? const Value(null)
               : (lastSyncedAt != null
@@ -297,6 +302,12 @@ class CloudAccountRepository {
           updatedAt: Value(nowIso),
         ),
       );
+
+      if (clearPulseEnvelopeMeta) {
+        await (_db.delete(
+          _db.pulseKeyEnvelopeMeta,
+        )..where((t) => t.id.equals(localRowId))).go();
+      }
     });
   }
 

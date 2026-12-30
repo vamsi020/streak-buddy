@@ -2,10 +2,9 @@
 id: cloud-sync
 title: Optional Cloud Sync, Auth Binding, Claim Account & Visibility
 status: active
-paths: [lib/core/config/, lib/domain/sync/, lib/features/sync/, lib/features/account/, supabase/]
-updated: 2026-12-28T20:28:48.273Z
+paths: [lib/core/config/, lib/domain/sync/, lib/features/sync/, lib/features/account/, lib/features/pulse/data/, supabase/]
+updated: 2026-12-30T01:05:44.752Z
 ---
-
 ## Purpose
 Owns Streak Buddy's optional Supabase cloud layer (ADR 004, 005, 007): pure-Dart sync wire codecs and deterministic merge rules, Drift v5 cloud state and outbox retry/dead-letter queue, lazy Supabase client/session adapters, single-flight opportunistic `SyncEngine`, cryptographic Ed25519 device binding, atomic idempotent email-OTP Claim Account merge, pseudonymous visibility tiers, and confirmed cloud deletion controls. Photo proof uploads / Supabase Storage are explicitly deferred out of Slice 2.
 
@@ -54,3 +53,8 @@ Owns Streak Buddy's optional Supabase cloud layer (ADR 004, 005, 007): pure-Dart
 - Device revocation RPC/listing endpoint is not yet wired in the client gateway; `AccountDevicesScreen` truthfully shows `removalAvailable: false`.
 - In `AccountClaimScreen` / `AccountSignInScreen`, declare progress `Timer?` handles before `try` and cancel them in `finally` before calling `stepLabel.dispose()`; error paths otherwise throw `ValueNotifier used after dispose` (regression tests pump 1s past invalid OTP / device_key_already_bound / account_merged failures).
 - Keep the self-referential `profiles.merged_into_user_id` foreign key as `ON DELETE SET NULL` (migration `20261228000004_fix_merged_profile_fk.sql`); default `NO ACTION` makes `delete-cloud-account` (`scope: "account"`) fail with SQLSTATE `23503` once any source profile has merged into the target.
+
+## Social Pulse Core Cloud Contracts (Spec 003 / Issue #14)
+- **Migrations:** `20261230000001_pulse_schema_rls_catalog.sql` (7 RLS deny-by-default tables, `pulse_topics` cycle guard, `pulse_catalog` RPC, 12-topic/12-question `en` seed), `20261230000002_pulse_push_pull_and_lifecycle.sql` (`pulse_events` ledger, `pulse_push` / `pulse_pull` RPCs with advisory-lock quota enforcement & tombstone-wins-tie, `claim_account_merge` pulse transfer even > 3/week and envelope move only when target has none), `20261230000003_pulse_aggregates_and_heatmap.sql` (`pulse_resolve_canonical_topic`, `refresh_pulse_aggregates()` with differencing-safe residual country rollup, `public_pulse_heatmap` `security_barrier` view with `REVOKE ALL` before `GRANT SELECT TO authenticated`, `k >= 20`, nearest-5 rounding, and guarded hourly `pg_cron`).
+- **Edge Functions:** `classify-pulse-writing` (`verify_jwt = true`, zero external deps): Bearer JWT + Ed25519 `SignedPayload` (`purpose: "pulse_classify"`) with `device_identities` binding check (`403 device_key_not_bound`), strict UTC ISO & `week_key` plausibility, 20 req / 10 min rate limit (`rate_limit_conflict` → `429`), transient safety screen (`200 crisis_support` with region helplines, `422 submission_rejected`), weighted deterministic classifier, coarse geo header region (`ZZ` fallback, raw IP never read/logged), idempotent `pulse_classifications` upsert, zero plaintext logging. `delete-cloud-account` deletes all Pulse tables in both `cloud_copy` and `account` scopes.
+- **Client Sync & Recovery:** `OutboxStore` skips `pulse_writing_upsert`/`pulse_writing_delete`. `PulseSyncEngine` drains in `created_at` order, honors `shouldHoldPushes()`, marks `weekly_quota_exceeded` rows `local_only`, protects pending & dead-letter/`error` rows on `pulse_pull`, atomically dead-letters invalid payloads, classifies synced writings in-memory with `classified_revision` loop prevention, and breaks on `429`/offline. `PulseRecoveryService` manages `unlocked` / `lockedNewDevice` / `keyConflictHold` / `reencrypting`, propagates `PulseKeyStorageException` on unlock, blocks third-key rotation while `pending_dek_v1` is set, and marks re-encrypted rows `pending`. `CloudAccountController` resets `last_pulse_rev = 0` and clears `pulse_key_envelope_meta` inside the same transaction on disconnect/sign-out/cloud-delete/user-switch; `lib/main.dart` overrides `pulseAccountKeyCheckHookProvider`.

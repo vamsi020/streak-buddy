@@ -3,9 +3,11 @@
  *
  * Confirmed destructive cloud deletion control for the authenticated caller:
  *   - `scope: "cloud_copy"`: deletes caller's remote sync rows across all five
- *     tables, revokes caller's device_identities, resets profile primary fields
- *     and visibility_tier to `'anonymous'`. If the caller is an anonymous
- *     Supabase user (`is_anonymous === true`), also deletes the Auth user.
+ *     tables and all pulse tables (`pulse_events`, `pulse_writings` cascading
+ *     `pulse_classifications`, `pulse_key_envelopes`, `pulse_rate_limits`),
+ *     revokes caller's device_identities, resets profile primary fields and
+ *     visibility_tier to `'anonymous'`. If the caller is an anonymous Supabase
+ *     user (`is_anonymous === true`), also deletes the Auth user.
  *   - `scope: "account"`: performs the same remote deletion and deletes the
  *     Supabase Auth user via admin API (cascading profile).
  *
@@ -31,6 +33,7 @@ import {
 export interface DeleteCloudAccountDeps {
   verifyToken: TokenVerifier;
   deleteUserSyncRows: (userId: string) => Promise<void>;
+  deleteUserPulseRows: (userId: string) => Promise<void>;
   revokeUserDeviceIdentities: (userId: string, nowIso: string) => Promise<void>;
   updateProfilePrimary: (
     userId: string,
@@ -99,6 +102,7 @@ export async function handleDeleteCloudAccount(
     const userId = auth.user.id;
 
     await deps.deleteUserSyncRows(userId);
+    await deps.deleteUserPulseRows(userId);
     await deps.revokeUserDeviceIdentities(userId, nowIso);
     await deps.updateProfilePrimary(userId, {
       primary_device_key: null,
@@ -138,6 +142,7 @@ if (import.meta.main) {
     handleDeleteCloudAccount(req, {
       verifyToken,
       deleteUserSyncRows: client.deleteUserSyncRows,
+      deleteUserPulseRows: client.deleteUserPulseRows,
       revokeUserDeviceIdentities: client.revokeUserDeviceIdentities,
       updateProfilePrimary: client.updateProfilePrimary,
       deleteAuthUser: client.deleteAuthUser,

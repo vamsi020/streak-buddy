@@ -1,0 +1,248 @@
+{
+  "questions_version": 1,
+  "topics_version": 1,
+  "topics": [
+    {
+      "id": "climate",
+      "label": "Climate & Environment",
+      "description": "Weather, sustainability, and ecological shifts",
+      "active": true,
+      "alias_of": null,
+      "version": 1,
+      "synced_at": "2026-12-30T00:00:00.000Z"
+    },
+    {
+      "id": "community",
+      "label": "Community",
+      "description": "Belonging, neighborhood ties, and civic participation",
+      "active": true,
+      "alias_of": null,
+      "version": 1,
+      "synced_at": "2026-12-30T00:00:00.000Z"
+    },
+    {
+      "id": "economy",
+      "label": "Economy",
+      "description": "Cost of living, financial security, and opportunity",
+      "active": true,
+      "alias_of": null,
+      "version": 1,
+      "synced_at": "2026-12-30T00:00:00.000Z"
+    },
+    {
+      "id": "habits-growth",
+      "label": "Habits & Growth",
+      "description": "Routines, discipline, learning, and personal momentum",
+      "active": true,
+      "alias_of": null,
+      "version": 1,
+      "synced_at": "2026-12-30T00:00:00.000Z"
+    },
+    {
+      "id": "health",
+      "label": "Physical Health",
+      "description": "Energy, movement, nutrition, and caring for the body",
+      "active": true,
+      "alias_of": null,
+      "version": 1,
+      "synced_at": "2026-12-30T00:00:00.000Z"
+    },
+    {
+      "id": "identity",
+      "label": "Identity",
+      "description": "Values, self-understanding, culture, and life transitions",
+      "active": true,
+      "alias_of": null,
+      "version": 1,
+      "synced_at": "2026-12-30T00:00:00.000Z"
+    },
+    {
+      "id": "mental-health",
+      "label": "Mental Health",
+      "description": "Emotional wellbeing, stress, anxiety, and resilience",
+      "active": true,
+      "alias_of": null,
+      "version": 1,
+      "synced_at": "2026-12-30T00:00:00.000Z"
+    },
+    {
+      "id": "relationships",
+      "label": "Relationships",
+      "description": "Family, friendships, intimacy, and connection",
+      "active": true,
+      "alias_of": null,
+      "version": 1,
+      "synced_at": "2026-12-30T00:00:00.000Z"
+    },
+    {
+      "id": "rest-balance",
+      "label": "Rest & Balance",
+      "description": "Sleep, recovery, boundaries, and slowing down",
+      "active": true,
+      "alias_of": null,
+      "version": 1,
+      "synced_at": "2026-12-30T00:00:00.000Z"
+    },
+    {
+      "id": "society-culture",
+      "label": "Society & Culture",
+      "description": "Shared norms, public conversation, and generational change",
+      "active": true,
+      "alias_of": null,
+      "version": 1,
+      "synced_at": "2026-12-30T00:00:00.000Z"
+    },
+    {
+      "id": "technology",
+      "label": "Technology",
+      "description": "Digital habits, AI, social media, and attention",
+      "active": true,
+      "alias_of": null,
+      "version": 1,
+      "synced_at": "2026-12-30T00:00:00.000Z"
+    },
+    {
+      "id": "work-purpose",
+      "label": "Work & Purpose",
+      "description": "Career, meaning, ambition, and daily work life",
+      "active": true,
+      "alias_of": null,
+      "version": 1,
+      "synced_at": "2026-12-30T00:00:00.000Z"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-sr-01",
+      "prompt": "What small routine anchored your week, even on the hard days?",
+      "family": "self_reflection",
+      "default_topic_id": "habits-growth",
+      "locale": "en",
+      "active": true,
+      "sort_order": 1,
+      "version": 1,
+      "synced_at": "2026-12-30T00:00:00.000Z"
+    },
+    {
+      "id": "q-sr-02",
+      "prompt": "Where do you feel most drained right now, and what kind of rest would actually help?",
+      "family": "self_reflection",
+      "default_topic_id": "rest-balance",
+      "locale": "en",
+      "active": true,
+      "sort_order": 2,
+      "version": 1,
+      "synced_at": "2026-12-30T00:00:00.000Z"
+    },
+    {
+      "id": "q-sr-03",
+      "prompt": "What thought kept returning to you this week, and what might it be trying to tell you?",
+      "family": "self_reflection",
+      "default_topic_id": "mental-health",
+      "locale": "en",
+      "active": true,
+      "sort_order": 3,
+      "version": 1,
+      "synced_at": "2026-12-30T00:00:00.000Z"
+    },
+    {
+      "id": "q-sr-04",
+      "prompt": "Who made you feel understood recently, or where are you longing for deeper connection?",
+      "family": "self_reflection",
+      "default_topic_id": "relationships",
+      "locale": "en",
+      "active": true,
+      "sort_order": 4,
+      "version": 1,
+      "synced_at": "2026-12-30T00:00:00.000Z"
+    },
+    {
+      "id": "q-sr-05",
+      "prompt": "When did your effort feel genuinely meaningful this week?",
+      "family": "self_reflection",
+      "default_topic_id": "work-purpose",
+      "locale": "en",
+      "active": true,
+      "sort_order": 5,
+      "version": 1,
+      "synced_at": "2026-12-30T00:00:00.000Z"
+    },
+    {
+      "id": "q-sr-06",
+      "prompt": "What value are you trying to live closer to right now?",
+      "family": "self_reflection",
+      "default_topic_id": "identity",
+      "locale": "en",
+      "active": true,
+      "sort_order": 6,
+      "version": 1,
+      "synced_at": "2026-12-30T00:00:00.000Z"
+    },
+    {
+      "id": "q-soc-01",
+      "prompt": "How is technology or constant connectivity changing the way you pay attention to life?",
+      "family": "societal",
+      "default_topic_id": "technology",
+      "locale": "en",
+      "active": true,
+      "sort_order": 7,
+      "version": 1,
+      "synced_at": "2026-12-30T00:00:00.000Z"
+    },
+    {
+      "id": "q-soc-02",
+      "prompt": "What makes a neighborhood or community feel trustworthy and supportive to you?",
+      "family": "societal",
+      "default_topic_id": "community",
+      "locale": "en",
+      "active": true,
+      "sort_order": 8,
+      "version": 1,
+      "synced_at": "2026-12-30T00:00:00.000Z"
+    },
+    {
+      "id": "q-soc-03",
+      "prompt": "How are everyday economic pressures shaping the choices you and the people around you make?",
+      "family": "societal",
+      "default_topic_id": "economy",
+      "locale": "en",
+      "active": true,
+      "sort_order": 9,
+      "version": 1,
+      "synced_at": "2026-12-30T00:00:00.000Z"
+    },
+    {
+      "id": "q-soc-04",
+      "prompt": "Where are you noticing environmental or climate changes in your daily surroundings?",
+      "family": "societal",
+      "default_topic_id": "climate",
+      "locale": "en",
+      "active": true,
+      "sort_order": 10,
+      "version": 1,
+      "synced_at": "2026-12-30T00:00:00.000Z"
+    },
+    {
+      "id": "q-soc-05",
+      "prompt": "What makes it easier—or harder—to stay physically well in the world you live in?",
+      "family": "societal",
+      "default_topic_id": "health",
+      "locale": "en",
+      "active": true,
+      "sort_order": 11,
+      "version": 1,
+      "synced_at": "2026-12-30T00:00:00.000Z"
+    },
+    {
+      "id": "q-soc-06",
+      "prompt": "What unspoken expectation in your culture or generation feels ready to evolve?",
+      "family": "societal",
+      "default_topic_id": "society-culture",
+      "locale": "en",
+      "active": true,
+      "sort_order": 12,
+      "version": 1,
+      "synced_at": "2026-12-30T00:00:00.000Z"
+    }
+  ]
+}
