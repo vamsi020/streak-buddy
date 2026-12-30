@@ -1,10 +1,11 @@
 ---
 id: 004-social-pulse-global-heatmap-topic-trends-wellbeing-index
 title: Social Pulse — Global Heatmap, Topic Trends & Wellbeing Index
-status: in_progress
+status: done
 created: 2026-12-29T23:47:11.243Z
-updated: 2026-12-30T10:19:57.594Z
+updated: 2026-12-30T12:20:00.000Z
 issue: 15
+promotion: [context.md, domains/cloud-sync.md, domains/design-system.md, domains/offline-core.md]
 ---
 
 # Social Pulse — Global Heatmap, Topic Trends & Wellbeing Index
