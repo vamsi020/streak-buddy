@@ -2,7 +2,8 @@
  * Edge Function: `POST /functions/v1/delete-cloud-account`
  *
  * Confirmed destructive cloud deletion control for the authenticated caller:
- *   - `scope: "cloud_copy"`: deletes caller's remote sync rows across all five
+ *   - `scope: "cloud_copy"`: leaves every habit group (transferring or deleting
+ *     ownership as needed), deletes caller's remote sync rows across all five
  *     tables and all pulse tables (`pulse_events`, `pulse_writings` cascading
  *     `pulse_classifications`, `pulse_key_envelopes`, `pulse_rate_limits`,
  *     `pulse_activity_days` date-only reflection activity log),
@@ -34,6 +35,7 @@ import {
 export interface DeleteCloudAccountDeps {
   verifyToken: TokenVerifier;
   deleteUserSyncRows: (userId: string) => Promise<void>;
+  deleteUserGroupRows: (userId: string) => Promise<void>;
   deleteUserPulseRows: (userId: string) => Promise<void>;
   revokeUserDeviceIdentities: (userId: string, nowIso: string) => Promise<void>;
   updateProfilePrimary: (
@@ -102,6 +104,7 @@ export async function handleDeleteCloudAccount(
     const nowIso = (deps.now ?? (() => new Date()))().toISOString();
     const userId = auth.user.id;
 
+    await deps.deleteUserGroupRows(userId);
     await deps.deleteUserSyncRows(userId);
     await deps.deleteUserPulseRows(userId);
     await deps.revokeUserDeviceIdentities(userId, nowIso);
@@ -143,6 +146,7 @@ if (import.meta.main) {
     handleDeleteCloudAccount(req, {
       verifyToken,
       deleteUserSyncRows: client.deleteUserSyncRows,
+      deleteUserGroupRows: client.deleteUserGroupRows,
       deleteUserPulseRows: client.deleteUserPulseRows,
       revokeUserDeviceIdentities: client.revokeUserDeviceIdentities,
       updateProfilePrimary: client.updateProfilePrimary,

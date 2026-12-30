@@ -117,8 +117,8 @@
       "today_local_date": "2026-12-30",
       "now_utc": "2026-12-30T13:00:00Z",
       "members": [
-        {"id": "alice", "joined_date": "2026-12-14", "left_date": null},
-        {"id": "bob", "joined_date": "2026-12-14", "left_date": null}
+        {"id": "alice", "joined_date": "2026-12-13", "left_date": null},
+        {"id": "bob", "joined_date": "2026-12-13", "left_date": null}
       ],
       "check_ins": [
         {"user_id": "alice", "dates": ["2026-12-14", "2026-12-16", "2026-12-18", "2026-12-21", "2026-12-23", "2026-12-25", "2026-12-28", "2026-12-29"]},

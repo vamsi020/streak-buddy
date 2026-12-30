@@ -40,7 +40,7 @@ This two-layer UX/UI design handoff covers **G5 — Penpot design handoff: group
 - **Boards (all Light + Dark, 4 phone frames per board, 390×900 frames, exported board-scoped — never page-scoped):**
   1. **Board 1 — `Slate Kinetic Slice 6 — Groups Home & Empty (Dark & Light)`** — ID `f4457407-fc3d-80df-8009-2d46344a3b1b`
      - Frames: `1A Groups — Populated (Dark)` (`f4457407-fc3d-80df-8009-2d46345bfcde`), `1B Groups — Populated (Light)` (`f4457407-fc3d-80df-8009-2d463701dbcc`), `1C Groups — Empty (Dark)` (`f4457407-fc3d-80df-8009-2d4638f65082`), `1D Groups — Empty (Light)` (`f4457407-fc3d-80df-8009-2d463a145440`)
-     - Export: [prototype/exports/board-1-groups-home-and-empty.png](prototype/exports/board-1-groups-home-and-empty.png)
+     - Export: `prototype/exports/board-1-groups-home-and-empty.png` (pending Penpot export)
   2. **Board 2 — `Slate Kinetic Slice 6 — Cloud Sync Off & Offline Cached (Dark & Light)`** — ID pending creation
      - Frames: `2A Cloud Sync Off (Dark)`, `2B Cloud Sync Off (Light)`, `2C Offline Cached · Last Updated (Dark)`, `2D Offline Cached · Last Updated (Light)`
      - Export: `prototype/exports/board-2-cloud-off-and-offline-cached.png`

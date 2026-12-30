@@ -654,6 +654,17 @@ class $CloudAccountTable extends CloudAccount
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _lastGroupsPulledAtMeta =
+      const VerificationMeta('lastGroupsPulledAt');
+  @override
+  late final GeneratedColumn<String> lastGroupsPulledAt =
+      GeneratedColumn<String>(
+        'last_groups_pulled_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
   static const VerificationMeta _lastSyncErrorMeta = const VerificationMeta(
     'lastSyncError',
   );
@@ -708,6 +719,7 @@ class $CloudAccountTable extends CloudAccount
     lastPulledRev,
     lastPulseRev,
     lastSyncedAt,
+    lastGroupsPulledAt,
     lastSyncError,
     claimIdempotencyKey,
     createdAt,
@@ -788,6 +800,15 @@ class $CloudAccountTable extends CloudAccount
         ),
       );
     }
+    if (data.containsKey('last_groups_pulled_at')) {
+      context.handle(
+        _lastGroupsPulledAtMeta,
+        lastGroupsPulledAt.isAcceptableOrUnknown(
+          data['last_groups_pulled_at']!,
+          _lastGroupsPulledAtMeta,
+        ),
+      );
+    }
     if (data.containsKey('last_sync_error')) {
       context.handle(
         _lastSyncErrorMeta,
@@ -863,6 +884,10 @@ class $CloudAccountTable extends CloudAccount
         DriftSqlType.string,
         data['${effectivePrefix}last_synced_at'],
       ),
+      lastGroupsPulledAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_groups_pulled_at'],
+      ),
       lastSyncError: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}last_sync_error'],
@@ -902,6 +927,10 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
   /// Incremental cursor for `pulse_pull` (reset on disconnect or user switch).
   final int lastPulseRev;
   final String? lastSyncedAt;
+
+  /// Timestamp of the last committed Habit Groups snapshot (independent of
+  /// Slice 2 incremental sync freshness).
+  final String? lastGroupsPulledAt;
   final String? lastSyncError;
   final String? claimIdempotencyKey;
   final String createdAt;
@@ -915,6 +944,7 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
     required this.lastPulledRev,
     required this.lastPulseRev,
     this.lastSyncedAt,
+    this.lastGroupsPulledAt,
     this.lastSyncError,
     this.claimIdempotencyKey,
     required this.createdAt,
@@ -936,6 +966,9 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
     map['last_pulse_rev'] = Variable<int>(lastPulseRev);
     if (!nullToAbsent || lastSyncedAt != null) {
       map['last_synced_at'] = Variable<String>(lastSyncedAt);
+    }
+    if (!nullToAbsent || lastGroupsPulledAt != null) {
+      map['last_groups_pulled_at'] = Variable<String>(lastGroupsPulledAt);
     }
     if (!nullToAbsent || lastSyncError != null) {
       map['last_sync_error'] = Variable<String>(lastSyncError);
@@ -964,6 +997,9 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
       lastSyncedAt: lastSyncedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(lastSyncedAt),
+      lastGroupsPulledAt: lastGroupsPulledAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastGroupsPulledAt),
       lastSyncError: lastSyncError == null && nullToAbsent
           ? const Value.absent()
           : Value(lastSyncError),
@@ -989,6 +1025,9 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
       lastPulledRev: serializer.fromJson<int>(json['lastPulledRev']),
       lastPulseRev: serializer.fromJson<int>(json['lastPulseRev']),
       lastSyncedAt: serializer.fromJson<String?>(json['lastSyncedAt']),
+      lastGroupsPulledAt: serializer.fromJson<String?>(
+        json['lastGroupsPulledAt'],
+      ),
       lastSyncError: serializer.fromJson<String?>(json['lastSyncError']),
       claimIdempotencyKey: serializer.fromJson<String?>(
         json['claimIdempotencyKey'],
@@ -1009,6 +1048,7 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
       'lastPulledRev': serializer.toJson<int>(lastPulledRev),
       'lastPulseRev': serializer.toJson<int>(lastPulseRev),
       'lastSyncedAt': serializer.toJson<String?>(lastSyncedAt),
+      'lastGroupsPulledAt': serializer.toJson<String?>(lastGroupsPulledAt),
       'lastSyncError': serializer.toJson<String?>(lastSyncError),
       'claimIdempotencyKey': serializer.toJson<String?>(claimIdempotencyKey),
       'createdAt': serializer.toJson<String>(createdAt),
@@ -1025,6 +1065,7 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
     int? lastPulledRev,
     int? lastPulseRev,
     Value<String?> lastSyncedAt = const Value.absent(),
+    Value<String?> lastGroupsPulledAt = const Value.absent(),
     Value<String?> lastSyncError = const Value.absent(),
     Value<String?> claimIdempotencyKey = const Value.absent(),
     String? createdAt,
@@ -1040,6 +1081,9 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
     lastPulledRev: lastPulledRev ?? this.lastPulledRev,
     lastPulseRev: lastPulseRev ?? this.lastPulseRev,
     lastSyncedAt: lastSyncedAt.present ? lastSyncedAt.value : this.lastSyncedAt,
+    lastGroupsPulledAt: lastGroupsPulledAt.present
+        ? lastGroupsPulledAt.value
+        : this.lastGroupsPulledAt,
     lastSyncError: lastSyncError.present
         ? lastSyncError.value
         : this.lastSyncError,
@@ -1071,6 +1115,9 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
       lastSyncedAt: data.lastSyncedAt.present
           ? data.lastSyncedAt.value
           : this.lastSyncedAt,
+      lastGroupsPulledAt: data.lastGroupsPulledAt.present
+          ? data.lastGroupsPulledAt.value
+          : this.lastGroupsPulledAt,
       lastSyncError: data.lastSyncError.present
           ? data.lastSyncError.value
           : this.lastSyncError,
@@ -1093,6 +1140,7 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
           ..write('lastPulledRev: $lastPulledRev, ')
           ..write('lastPulseRev: $lastPulseRev, ')
           ..write('lastSyncedAt: $lastSyncedAt, ')
+          ..write('lastGroupsPulledAt: $lastGroupsPulledAt, ')
           ..write('lastSyncError: $lastSyncError, ')
           ..write('claimIdempotencyKey: $claimIdempotencyKey, ')
           ..write('createdAt: $createdAt, ')
@@ -1111,6 +1159,7 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
     lastPulledRev,
     lastPulseRev,
     lastSyncedAt,
+    lastGroupsPulledAt,
     lastSyncError,
     claimIdempotencyKey,
     createdAt,
@@ -1128,6 +1177,7 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
           other.lastPulledRev == this.lastPulledRev &&
           other.lastPulseRev == this.lastPulseRev &&
           other.lastSyncedAt == this.lastSyncedAt &&
+          other.lastGroupsPulledAt == this.lastGroupsPulledAt &&
           other.lastSyncError == this.lastSyncError &&
           other.claimIdempotencyKey == this.claimIdempotencyKey &&
           other.createdAt == this.createdAt &&
@@ -1143,6 +1193,7 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
   final Value<int> lastPulledRev;
   final Value<int> lastPulseRev;
   final Value<String?> lastSyncedAt;
+  final Value<String?> lastGroupsPulledAt;
   final Value<String?> lastSyncError;
   final Value<String?> claimIdempotencyKey;
   final Value<String> createdAt;
@@ -1157,6 +1208,7 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
     this.lastPulledRev = const Value.absent(),
     this.lastPulseRev = const Value.absent(),
     this.lastSyncedAt = const Value.absent(),
+    this.lastGroupsPulledAt = const Value.absent(),
     this.lastSyncError = const Value.absent(),
     this.claimIdempotencyKey = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -1172,6 +1224,7 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
     this.lastPulledRev = const Value.absent(),
     this.lastPulseRev = const Value.absent(),
     this.lastSyncedAt = const Value.absent(),
+    this.lastGroupsPulledAt = const Value.absent(),
     this.lastSyncError = const Value.absent(),
     this.claimIdempotencyKey = const Value.absent(),
     required String createdAt,
@@ -1188,6 +1241,7 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
     Expression<int>? lastPulledRev,
     Expression<int>? lastPulseRev,
     Expression<String>? lastSyncedAt,
+    Expression<String>? lastGroupsPulledAt,
     Expression<String>? lastSyncError,
     Expression<String>? claimIdempotencyKey,
     Expression<String>? createdAt,
@@ -1203,6 +1257,8 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
       if (lastPulledRev != null) 'last_pulled_rev': lastPulledRev,
       if (lastPulseRev != null) 'last_pulse_rev': lastPulseRev,
       if (lastSyncedAt != null) 'last_synced_at': lastSyncedAt,
+      if (lastGroupsPulledAt != null)
+        'last_groups_pulled_at': lastGroupsPulledAt,
       if (lastSyncError != null) 'last_sync_error': lastSyncError,
       if (claimIdempotencyKey != null)
         'claim_idempotency_key': claimIdempotencyKey,
@@ -1221,6 +1277,7 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
     Value<int>? lastPulledRev,
     Value<int>? lastPulseRev,
     Value<String?>? lastSyncedAt,
+    Value<String?>? lastGroupsPulledAt,
     Value<String?>? lastSyncError,
     Value<String?>? claimIdempotencyKey,
     Value<String>? createdAt,
@@ -1236,6 +1293,7 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
       lastPulledRev: lastPulledRev ?? this.lastPulledRev,
       lastPulseRev: lastPulseRev ?? this.lastPulseRev,
       lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
+      lastGroupsPulledAt: lastGroupsPulledAt ?? this.lastGroupsPulledAt,
       lastSyncError: lastSyncError ?? this.lastSyncError,
       claimIdempotencyKey: claimIdempotencyKey ?? this.claimIdempotencyKey,
       createdAt: createdAt ?? this.createdAt,
@@ -1271,6 +1329,9 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
     if (lastSyncedAt.present) {
       map['last_synced_at'] = Variable<String>(lastSyncedAt.value);
     }
+    if (lastGroupsPulledAt.present) {
+      map['last_groups_pulled_at'] = Variable<String>(lastGroupsPulledAt.value);
+    }
     if (lastSyncError.present) {
       map['last_sync_error'] = Variable<String>(lastSyncError.value);
     }
@@ -1302,6 +1363,7 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
           ..write('lastPulledRev: $lastPulledRev, ')
           ..write('lastPulseRev: $lastPulseRev, ')
           ..write('lastSyncedAt: $lastSyncedAt, ')
+          ..write('lastGroupsPulledAt: $lastGroupsPulledAt, ')
           ..write('lastSyncError: $lastSyncError, ')
           ..write('claimIdempotencyKey: $claimIdempotencyKey, ')
           ..write('createdAt: $createdAt, ')
@@ -9915,6 +9977,7 @@ typedef $$CloudAccountTableCreateCompanionBuilder =
       Value<int> lastPulledRev,
       Value<int> lastPulseRev,
       Value<String?> lastSyncedAt,
+      Value<String?> lastGroupsPulledAt,
       Value<String?> lastSyncError,
       Value<String?> claimIdempotencyKey,
       required String createdAt,
@@ -9931,6 +9994,7 @@ typedef $$CloudAccountTableUpdateCompanionBuilder =
       Value<int> lastPulledRev,
       Value<int> lastPulseRev,
       Value<String?> lastSyncedAt,
+      Value<String?> lastGroupsPulledAt,
       Value<String?> lastSyncError,
       Value<String?> claimIdempotencyKey,
       Value<String> createdAt,
@@ -9984,6 +10048,11 @@ class $$CloudAccountTableFilterComposer
 
   ColumnFilters<String> get lastSyncedAt => $composableBuilder(
     column: $table.lastSyncedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastGroupsPulledAt => $composableBuilder(
+    column: $table.lastGroupsPulledAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -10057,6 +10126,11 @@ class $$CloudAccountTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get lastGroupsPulledAt => $composableBuilder(
+    column: $table.lastGroupsPulledAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get lastSyncError => $composableBuilder(
     column: $table.lastSyncError,
     builder: (column) => ColumnOrderings(column),
@@ -10123,6 +10197,11 @@ class $$CloudAccountTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get lastGroupsPulledAt => $composableBuilder(
+    column: $table.lastGroupsPulledAt,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get lastSyncError => $composableBuilder(
     column: $table.lastSyncError,
     builder: (column) => column,
@@ -10179,6 +10258,7 @@ class $$CloudAccountTableTableManager
                 Value<int> lastPulledRev = const Value.absent(),
                 Value<int> lastPulseRev = const Value.absent(),
                 Value<String?> lastSyncedAt = const Value.absent(),
+                Value<String?> lastGroupsPulledAt = const Value.absent(),
                 Value<String?> lastSyncError = const Value.absent(),
                 Value<String?> claimIdempotencyKey = const Value.absent(),
                 Value<String> createdAt = const Value.absent(),
@@ -10193,6 +10273,7 @@ class $$CloudAccountTableTableManager
                 lastPulledRev: lastPulledRev,
                 lastPulseRev: lastPulseRev,
                 lastSyncedAt: lastSyncedAt,
+                lastGroupsPulledAt: lastGroupsPulledAt,
                 lastSyncError: lastSyncError,
                 claimIdempotencyKey: claimIdempotencyKey,
                 createdAt: createdAt,
@@ -10209,6 +10290,7 @@ class $$CloudAccountTableTableManager
                 Value<int> lastPulledRev = const Value.absent(),
                 Value<int> lastPulseRev = const Value.absent(),
                 Value<String?> lastSyncedAt = const Value.absent(),
+                Value<String?> lastGroupsPulledAt = const Value.absent(),
                 Value<String?> lastSyncError = const Value.absent(),
                 Value<String?> claimIdempotencyKey = const Value.absent(),
                 required String createdAt,
@@ -10223,6 +10305,7 @@ class $$CloudAccountTableTableManager
                 lastPulledRev: lastPulledRev,
                 lastPulseRev: lastPulseRev,
                 lastSyncedAt: lastSyncedAt,
+                lastGroupsPulledAt: lastGroupsPulledAt,
                 lastSyncError: lastSyncError,
                 claimIdempotencyKey: claimIdempotencyKey,
                 createdAt: createdAt,

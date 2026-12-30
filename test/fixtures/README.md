@@ -253,3 +253,8 @@ Canonical shield rule: a missed period consumes one shield **only when the
 current streak > 0 and a shield is available**, keeping the streak unchanged
 (never incrementing it); with no shield or a streak of 0 it is `missed_reset`
 and consumes no shield. Either kind of miss restarts `earning_run_periods` at 0.
+
+### Verification (Spec 005 G2)
+- **Dart:** `test/domain/groups/group_streak_engine_test.dart` (all shared
+  vectors plus judgment-gate, membership/rejoin, shield cap/consumption, weekly
+  target, duplicate/tombstone/future-date, and empty-member edge cases).

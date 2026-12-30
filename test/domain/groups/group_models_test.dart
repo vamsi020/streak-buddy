@@ -511,7 +511,7 @@ void main() {
       }
     });
 
-    test('G1 freezes the GroupStreakEngine.evaluate signature for G2', () {
+    test('GroupStreakEngine.evaluate signature stays frozen from G1', () {
       final group = HabitGroup(
         id: 'group-1',
         name: 'Crew',
@@ -528,14 +528,11 @@ void main() {
         todayLocalDate: LocalDate.parse('2026-12-30'),
         nowUtc: DateTime.utc(2026, 12, 30, 13),
       );
-      expect(
-        () => GroupStreakEngine.evaluate(input),
-        throwsA(isA<UnimplementedError>().having(
-          (e) => e.toString(),
-          'message',
-          contains('G2'),
-        )),
-      );
+      final snapshot = GroupStreakEngine.evaluate(input);
+      expect(snapshot.currentStreakPeriods, 0);
+      expect(snapshot.shieldsRemaining, GroupLimits.startShields);
+      expect(snapshot.earningRunPeriods, 0);
+      expect(snapshot.periods, isEmpty);
     });
   });
 }

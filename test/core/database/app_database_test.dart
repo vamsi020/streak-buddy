@@ -154,7 +154,7 @@ void main() {
         (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
           'user_version',
         ),
-        8,
+        9,
       );
       final columns = await db
           .customSelect("PRAGMA table_info('habit_pause_periods')")
@@ -209,7 +209,7 @@ void main() {
           (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
             'user_version',
           ),
-          8,
+          9,
         );
         final outbox = await db.select(db.syncOutbox).getSingle();
         expect(outbox.id, 'outbox-v2');
@@ -247,7 +247,7 @@ void main() {
           (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
             'user_version',
           ),
-          8,
+          9,
         );
         expect(await db.select(db.habits).get(), hasLength(1));
         expect(await db.select(db.habitPausePeriods).get(), hasLength(1));
@@ -336,7 +336,7 @@ void main() {
           (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
             'user_version',
           ),
-          8,
+          9,
         );
         final account = await db.select(db.cloudAccount).getSingle();
         expect(account.accountState, 'anonymous_cloud');
@@ -419,7 +419,7 @@ void main() {
           (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
             'user_version',
           ),
-          8,
+          9,
         );
         final account = await db.select(db.cloudAccount).getSingle();
         expect(account.accountState, 'claimed');
@@ -466,7 +466,7 @@ void main() {
           (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
             'user_version',
           ),
-          8,
+          9,
         );
       },
     );
@@ -626,7 +626,7 @@ void main() {
         (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
           'user_version',
         ),
-        8,
+        9,
       );
 
       final habit = await db.select(db.habits).getSingle();
@@ -746,7 +746,7 @@ void main() {
         (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
           'user_version',
         ),
-        8,
+        9,
       );
     });
 

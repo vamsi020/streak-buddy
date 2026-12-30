@@ -101,7 +101,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   Future<void> _validateHabitAuditTimestamps() async {
     final rows = await customSelect(
@@ -299,6 +299,28 @@ class AppDatabase extends _$AppDatabase {
           await m.createTable(habitGroupCheckins);
           await m.createTable(habitGroupInvites);
           await _createHabitGroupIndexes();
+        }
+
+        if (from < 9) {
+          // Group freshness is deliberately independent from Slice 2
+          // `last_synced_at`; existing installations start with no group pull.
+          // Pre-v4 upgrades create the current cloud_account definition above,
+          // so only add the column when it is not already present.
+          final tables = await customSelect(
+            "SELECT name FROM sqlite_master WHERE type = 'table' "
+            "AND name = 'cloud_account'",
+          ).get();
+          if (tables.isNotEmpty) {
+            final columns = await customSelect(
+              'PRAGMA table_info(cloud_account)',
+            ).get();
+            final hasGroupFreshness = columns.any(
+              (row) => row.read<String>('name') == 'last_groups_pulled_at',
+            );
+            if (!hasGroupFreshness) {
+              await m.addColumn(cloudAccount, cloudAccount.lastGroupsPulledAt);
+            }
+          }
         }
       });
     },
