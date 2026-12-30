@@ -122,15 +122,15 @@ Combines Phase 3 (Heatmap) and Phase 5 (Collective Wellbeing Index) because both
 
 ## Acceptance scenarios
 
-- [ ] A sub-national cell with 19 distinct contributors (even with 50 writings) is suppressed and joins the country remainder; the remainder is emitted only at `>= 20`, rounded to nearest 5.
-- [ ] Topic drill-down enforces the exact same `k >= 20` + rollup + rounding rules (no threshold bypass).
-- [ ] `get-pulse-heatmap` response and logs contain no raw IP addresses or unrounded counts.
-- [ ] Suppressed/empty region renders *"Not enough contributors yet in this region"* instead of `0`.
-- [ ] `2.0x` text scaling in Light and Dark themes keeps heatmap cells, legend, and `>= 48dp` targets unclipped.
-- [ ] Regions with `k < 20` produce no row in `pulse_index_snapshots`.
-- [ ] `/pulse/methodology` accurately renders dimension names, `weights_version`, confidence bands, and non-diagnostic caveats.
-- [ ] A contributor who wrote under two topics later merged by alias is counted once.
-- [ ] A caller country with 0 contributors and one with 19 produce the same response.
+- [x] A sub-national cell with 19 distinct contributors (even with 50 writings) is suppressed and joins the country remainder; the remainder is emitted only at `>= 20`, rounded to nearest 5.
+- [x] Topic drill-down enforces the exact same `k >= 20` + rollup + rounding rules (no threshold bypass).
+- [x] `get-pulse-heatmap` response and logs contain no raw IP addresses or unrounded counts.
+- [x] Suppressed/empty region renders *"Not enough contributors yet in this region"* instead of `0`.
+- [x] `2.0x` text scaling in Light and Dark themes keeps heatmap cells, legend, and `>= 48dp` targets unclipped.
+- [x] Regions with `k < 20` produce no row in `pulse_index_snapshots`.
+- [x] `/pulse/methodology` accurately renders dimension names, `weights_version`, confidence bands, and non-diagnostic caveats.
+- [x] A contributor who wrote under two topics later merged by alias is counted once.
+- [x] A caller country with 0 contributors and one with 19 produce the same response.
 
 ## Open questions and decisions log
 
@@ -156,105 +156,54 @@ Combines Phase 3 (Heatmap) and Phase 5 (Collective Wellbeing Index) because both
 
 ## Ordered subtasks
 
-- [ ] **H1 — Freeze heatmap contract and canonical-topic aggregation**
+- [x] **H1 — Freeze heatmap contract and canonical-topic aggregation**
   - **Scope:** Response schema, view columns, Dart cell/trend models, shared vectors; migration that makes the refresh group by canonical topic.
   - **Touchpoints:** `lib/domain/pulse/pulse_heatmap.dart`, `supabase/migrations/`, `supabase/tests/`, `test/fixtures/`, `test/domain/`
   - **Dependencies:** 003 S1, S8
   - **Review checkpoint:** `yes (freezes response contract and privacy aggregation)`
   - **Done check:** Unit: `flutter test test/domain`, `./supabase/tests/run.sh` (19 vs 20, remainder, merged alias counted once). Black-box: view exposes no raw counts. UI: N/A.
 
-- [ ] **H2 — `get-pulse-heatmap` Edge Function**
+- [x] **H2 — `get-pulse-heatmap` Edge Function**
   - **Scope:** JWT auth, windows, drill-down, caller-country framing, `suppressed_notice`, error shapes.
   - **Touchpoints:** `supabase/functions/get-pulse-heatmap/`, `_shared/`, `_tests/`, `supabase/config.toml`
   - **Dependencies:** H1, 003 S7 (shared region derivation)
   - **Review checkpoint:** `yes (public endpoint with privacy and IP handling)`
   - **Done check:** Unit: `deno test --allow-read supabase/functions/`. Black-box: invalid parameters and auth; alias `topic_id`; 0 and 19 contributors look identical; no IP in response or logs. UI: N/A.
 
-- [ ] **H3 — Penpot design handoff: heatmap, drill-down and methodology**
+- [x] **H3 — Penpot design handoff: heatmap, drill-down and methodology**
   - **Scope:** How cells are shown (map or ranked grid; a new map dependency needs approval), legend, window selector, "Other areas", loading/empty/offline/error states, Light and Dark; plus `/pulse/methodology` with dimensions, weights version, confidence bands, and non-diagnostic caveats.
   - **Touchpoints:** Penpot, `.open-factory/design/004-*/`
   - **Dependencies:** none
   - **Review checkpoint:** `batch-to-final`
   - **Done check:** Unit/Black-box: N/A. UI: design audit passes, PNG exports inspected, user approves.
 
-- [ ] **H4 — Client data source and controllers**
+- [x] **H4 — Client data source and controllers**
   - **Scope:** Remote source, window and topic state, offline/unavailable/error states, topic labels from the cached catalog.
   - **Touchpoints:** `lib/features/pulse/{data,application}/`, `test/features/pulse/`
   - **Dependencies:** H1, 003 S9
   - **Review checkpoint:** `batch-to-final`
   - **Done check:** Unit: fake transport for each state and out-of-order window switches. Black-box: parses the shared vectors. UI: N/A.
 
-- [ ] **H5 — Heatmap and drill-down UI**
+- [x] **H5 — Heatmap and drill-down UI**
   - **Scope:** `/pulse/heatmap`, `/pulse/heatmap/:topicId`, legend, entry point from Pulse.
   - **Touchpoints:** `lib/features/pulse/presentation/`, `lib/core/router/app_router.dart`
   - **Dependencies:** H3 (approved), H4, 003 S11
   - **Review checkpoint:** `batch-to-final`
   - **Done check:** Unit: widget tests per state. Black-box: suppressed areas never show `0`. UI: 2.0x text, 48dp targets, Light/Dark, readable without color, disclosure guard.
 
-- [ ] **H7 — Collective Wellbeing Index & Methodology UI**
+- [x] **H7 — Collective Wellbeing Index & Methodology UI**
   - **Scope:** `pulse_index_methods` + `pulse_index_snapshots` migration/RLS, `compute_pulse_index_snapshot()` contributor-equal composite + consistency + 95% CI + nearest-5, `lib/domain/pulse/pulse_index.dart`, client index read + `/pulse/methodology` UI rendering dimension names, `weights_version`, weights, confidence bands, and non-diagnostic caveats.
   - **Touchpoints:** `supabase/migrations/`, `supabase/tests/`, `lib/domain/pulse/pulse_index.dart`, `lib/features/pulse/{data,application,presentation}/`, `test/`
   - **Dependencies:** H1, H3 (approved methodology design), H4
   - **Review checkpoint:** `yes (publishes derived wellbeing claims)`
   - **Done check:** Unit: `flutter test test/domain` weight normalization/confidence formatting + widget tests for `/pulse/methodology` (bands, weights version, caveats, 2.0x, Light/Dark). SQL: `./supabase/tests/run.sh` (`k < 20` no row, `k >= 20` row, nearest-5, bands, read-only grants, zero anon access, consistency across prior weeks). Black-box: snapshot endpoint/read contract + methodology data.
 
-- [ ] **H6 — End-to-end privacy checks and docs**
+- [x] **H6 — End-to-end privacy checks and docs**
   - **Scope:** Adversarial small-group scenarios, including subtraction across region, country and window results; update docs and domains. Report any leak found as a blocker.
   - **Touchpoints:** `scripts/e2e-local-stack.ts`, `README.md`, `.open-factory/domains/`
   - **Dependencies:** H2, H5, H7
   - **Review checkpoint:** `yes (verifies privacy guarantees across the whole read path)`
   - **Done check:** Unit: `flutter analyze`, `flutter test`, SQL and Deno suites. Black-box: `./scripts/run-local-e2e.sh`. UI: walkthrough against the local stack.
-
-## Ordered subtasks
-
-- [ ] **H1 — Freeze heatmap contract and canonical-topic aggregation**
-  - **Scope:** Response schema, view columns, Dart cell/trend models, shared vectors; migration that makes the refresh group by canonical topic.
-  - **Touchpoints:** `lib/domain/pulse/pulse_heatmap.dart`, `supabase/migrations/`, `supabase/tests/`, `test/fixtures/`, `test/domain/`
-  - **Dependencies:** 003 S1, S8
-  - **Review checkpoint:** `yes (freezes response contract and privacy aggregation)`
-  - **Done check:** Unit: `flutter test test/domain`, `./supabase/tests/run.sh` (19 vs 20, remainder, merged alias counted once). Black-box: view exposes no raw counts. UI: N/A.
-
-- [ ] **H2 — `get-pulse-heatmap` Edge Function**
-  - **Scope:** JWT auth, windows, drill-down, caller-country framing, `suppressed_notice`, error shapes.
-  - **Touchpoints:** `supabase/functions/get-pulse-heatmap/`, `_shared/`, `_tests/`, `supabase/config.toml`
-  - **Dependencies:** H1, 003 S7 (shared region derivation)
-  - **Review checkpoint:** `yes (public endpoint with privacy and IP handling)`
-  - **Done check:** Unit: `deno test --allow-read supabase/functions/`. Black-box: invalid parameters and auth; alias `topic_id`; 0 and 19 contributors look identical; no IP in response or logs. UI: N/A.
-
-- [ ] **H3 — Penpot design handoff: heatmap and topic drill-down**
-  - **Scope:** How cells are shown (map or ranked grid; a new map dependency needs approval), legend, window selector, "Other areas", loading/empty/offline/error states, Light and Dark.
-  - **Touchpoints:** Penpot, `.open-factory/design/004-*/`
-  - **Dependencies:** none
-  - **Review checkpoint:** `batch-to-final`
-  - **Done check:** Unit/Black-box: N/A. UI: design audit passes, PNG exports inspected, user approves.
-
-- [ ] **H4 — Client data source and controllers**
-  - **Scope:** Remote source, window and topic state, offline/unavailable/error states, topic labels from the cached catalog.
-  - **Touchpoints:** `lib/features/pulse/{data,application}/`, `test/features/pulse/`
-  - **Dependencies:** H1, 003 S9
-  - **Review checkpoint:** `batch-to-final`
-  - **Done check:** Unit: fake transport for each state and out-of-order window switches. Black-box: parses the shared vectors. UI: N/A.
-
-- [ ] **H5 — Heatmap and drill-down UI**
-  - **Scope:** `/pulse/heatmap`, `/pulse/heatmap/:topicId`, legend, entry point from Pulse.
-  - **Touchpoints:** `lib/features/pulse/presentation/`, `lib/core/router/app_router.dart`
-  - **Dependencies:** H3 (approved), H4, 003 S11
-  - **Review checkpoint:** `batch-to-final`
-  - **Done check:** Unit: widget tests per state. Black-box: suppressed areas never show `0`. UI: 2.0x text, 48dp targets, Light/Dark, readable without color, disclosure guard.
-
-- [ ] **H6 — End-to-end privacy checks and docs**
-  - **Scope:** Adversarial small-group scenarios, including subtraction across region, country and window results; update docs and domains. Report any leak found as a blocker.
-  - **Touchpoints:** `scripts/e2e-local-stack.ts`, `README.md`, `.open-factory/domains/`
-  - **Dependencies:** H2, H5
-  - **Review checkpoint:** `yes (verifies privacy guarantees across the whole read path)`
-  - **Done check:** Unit: `flutter analyze`, `flutter test`, SQL and Deno suites. Black-box: `./scripts/run-local-e2e.sh`. UI: walkthrough against the local stack.
-
-- [ ] **H7 — Collective Wellbeing Index (BLOCKED)**
-  - **Scope:** Snapshot table, job, `pulse_index.dart`, `/pulse/methodology` and its design. Split into subtasks once the method is decided.
-  - **Touchpoints:** `supabase/migrations/`, `lib/domain/pulse/`, `lib/features/pulse/`
-  - **Dependencies:** H6, Index method decision
-  - **Review checkpoint:** `yes (publishes derived wellbeing claims)`
-  - **Done check:** Not defined until the method is decided. Unit, black-box and UI checks come from the Index acceptance scenarios.
 
 ## Test plan
 
@@ -266,8 +215,9 @@ Combines Phase 3 (Heatmap) and Phase 5 (Collective Wellbeing Index) because both
 
 ## Documentation impact
 
-- **Active domains:** `cloud-sync` (`get-pulse-heatmap`, `pulse_index_snapshots`), `design-system` (Penpot Heatmap/Methodology boards & sequential color tokens).
-- **ADRs:** 010, 011 (accepted).
+- **Active domains:** `cloud-sync` (`get-pulse-heatmap`, `public_pulse_heatmap_trend`, `pulse_index_methods`/`pulse_index_snapshots`, `compute_pulse_index_snapshot`, client read paths), `design-system` (Slice 4 Penpot boards, heat ramp, components, routes, invariants), `offline-core` (pure-Dart heatmap/index/regions contracts & fixtures), and `context.md`.
+- **ADRs:** 010, 011, 016 (accepted).
+- **Repo docs:** `README.md` and `test/fixtures/README.md`.
 
 ## Rollout and rollback
 

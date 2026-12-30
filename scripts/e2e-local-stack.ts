@@ -1,8 +1,8 @@
 #!/usr/bin/env -S deno run --allow-net --allow-env --allow-run --allow-read
 /**
- * Real local-stack end-to-end integration test for Slice 2.
+ * Real local-stack end-to-end integration test for Slice 2 and Spec 004.
  *
- * Exercises:
+ * Exercises Slice 2:
  *   1. Email OTP sign-up + Mailpit 6-digit code extraction + GoTrue verify
  *   2. Edge Function `bind-device-identity` (real Ed25519 Web Crypto signature)
  *   3. PostgREST RPCs `sync_push` / `sync_pull` (idempotency replay + pagination)
@@ -14,6 +14,19 @@
  *      newer-updated-at LWW, and tombstone wins
  *   7. RLS isolation & public view whitelist checks
  *   8. `delete-cloud-account` confirmation/scope validation and account deletion
+ *
+ * Exercises Spec 004 (H6, isolated synthetic data via `psql` with `finally`
+ * cleanup; uses `AQ-*`/`NZ-*` regions and `pulse-h6.invalid` auth users so it
+ * never collides with the demo seed):
+ *   9. `get-pulse-heatmap` auth/window/drill-down contract, `k >= 20`
+ *      suppression, `region -> country -> omit` residual rollup, nearest-5
+ *      rounding, alias canonicalization, caller-country framing, 0-vs-19
+ *      contributor parity, 7d/30d/all window separation, and raw-IP/count
+ *      non-disclosure
+ *  10. Collective Wellbeing Index: service-role `compute_pulse_index_snapshot`,
+ *      authenticated snapshot/method reads, sub-threshold country omission,
+ *      weights echo, rounded dimensions/confidence bands, idempotent rerun,
+ *      anon/write/EXECUTE access denials
  *
  * Secrets are read from `supabase status -o json` and never printed.
  *
@@ -33,6 +46,7 @@ interface LocalStatus {
   SERVICE_ROLE_KEY: string;
   JWT_SECRET: string;
   MAILPIT_URL: string;
+  DB_URL: string;
 }
 
 const status = loadStatus();
@@ -40,6 +54,7 @@ const API = status.API_URL.replace(/\/$/, "");
 const ANON = status.ANON_KEY;
 const SERVICE = status.SERVICE_ROLE_KEY;
 const MAILPIT = status.MAILPIT_URL.replace(/\/$/, "");
+const DB_URL = status.DB_URL;
 
 const pass: string[] = [];
 let checks = 0;
@@ -332,6 +347,1012 @@ async function cleanupAuthUser(userId: string | undefined) {
     method: "DELETE",
     headers: serviceHeaders(),
   });
+}
+
+function sqlQuote(value: string): string {
+  return `'${value.replace(/'/g, "''")}'`;
+}
+
+function redactLocalDbUrl(text: string): string {
+  return text.split(DB_URL).join("<local DB_URL>");
+}
+
+/** Runs isolated synthetic SQL via psql against the local Postgres instance. */
+async function runPsql(sql: string): Promise<string> {
+  const out = await new Deno.Command("psql", {
+    args: ["-X", "-v", "ON_ERROR_STOP=1", "-At", DB_URL, "-c", sql],
+    stdin: "null",
+    stdout: "piped",
+    stderr: "piped",
+  }).output();
+  const stdout = new TextDecoder().decode(out.stdout);
+  const stderr = new TextDecoder().decode(out.stderr);
+  if (!out.success) {
+    throw new Error(
+      `psql failed (exit ${out.code}): ${
+        redactLocalDbUrl(stderr.trim()).slice(0, 800)
+      }`,
+    );
+  }
+  return stdout.trim();
+}
+
+interface PulseWeekKeys {
+  currentWeekKey: string;
+  priorWeekKey: string;
+}
+
+async function queryPulseWeekKeys(): Promise<PulseWeekKeys> {
+  const out = await runPsql(
+    `SELECT to_char(now() AT TIME ZONE 'UTC', 'IYYY-"W"IW') || '|' || to_char((now() AT TIME ZONE 'UTC') - interval '7 days', 'IYYY-"W"IW');`,
+  );
+  const [currentWeekKey, priorWeekKey] = out.split("|");
+  if (!currentWeekKey || !priorWeekKey) {
+    throw new Error("Unable to read UTC ISO week keys from local Postgres.");
+  }
+  return { currentWeekKey, priorWeekKey };
+}
+
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => canonicalJson(item)).join(",")}]`;
+  }
+  if (value && typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${
+      entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`)
+        .join(",")
+    }}`;
+  }
+  return JSON.stringify(value);
+}
+
+function stripGeneratedAt(response: Record<string, unknown>): string {
+  const { generated_at: _ignored, ...rest } = response ?? {};
+  return canonicalJson(rest);
+}
+
+function isRoundedCountAtLeast20(value: unknown): value is number {
+  return typeof value === "number" &&
+    Number.isSafeInteger(value) &&
+    value >= 20 &&
+    value % 5 === 0;
+}
+
+function containsZeroRoundedCount(value: unknown): boolean {
+  if (Array.isArray(value)) {
+    return value.some(containsZeroRoundedCount);
+  }
+  if (value && typeof value === "object") {
+    for (const [key, inner] of Object.entries(value as Record<string, unknown>)) {
+      if (
+        (key === "contributors_rounded" || key === "writings_rounded") &&
+        inner === 0
+      ) {
+        return true;
+      }
+      if (containsZeroRoundedCount(inner)) return true;
+    }
+  }
+  return false;
+}
+
+const PULSE_E2E_SQL_HELPERS = `
+CREATE OR REPLACE FUNCTION pg_temp.e2e_h6_add_user(
+  p_uid uuid,
+  p_email text
+) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO auth.users (
+    id, aud, role, email, is_anonymous, created_at, updated_at
+  ) VALUES (
+    p_uid, 'authenticated', 'authenticated', p_email, false, now(), now()
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION pg_temp.e2e_h6_add_writing(
+  p_uid uuid,
+  p_wid uuid,
+  p_topic text,
+  p_region text,
+  p_created timestamptz
+) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO public.pulse_writings (
+    id, author_id, question_id, body_ciphertext, body_nonce, cipher_version,
+    week_key, revision, created_at, updated_at, deleted_at, server_rev
+  ) VALUES (
+    p_wid, p_uid, NULL, 'Y2lwaGVydGV4dA', 'bm9uY2U', 1,
+    (p_created AT TIME ZONE 'UTC')::date, 1, p_created, p_created, NULL, 0
+  );
+  INSERT INTO public.pulse_classifications (
+    writing_id, revision, topic_ids, region_code, classified_at, deleted_flag
+  ) VALUES (
+    p_wid, 1, ARRAY[p_topic], p_region, p_created + interval '5 minutes', false
+  );
+END;
+$$;
+`;
+
+async function seedPulseSpec004Phase1(stamp: string): Promise<void> {
+  await runPsql(`
+BEGIN;
+${PULSE_E2E_SQL_HELPERS}
+DO $$
+DECLARE
+  v_stamp text := ${sqlQuote(stamp)};
+  v_week_start timestamptz;
+  v_current_ts timestamptz;
+  v_prev_ts timestamptz;
+  v_old_ts timestamptz;
+  v_uid uuid;
+  v_wid uuid;
+  v_email text;
+  i integer;
+  k integer;
+  u integer;
+BEGIN
+  v_week_start := date_trunc('week', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC';
+  v_current_ts := v_week_start + ((now() - v_week_start) / 2);
+  v_prev_ts := v_week_start - interval '7 days';
+  v_old_ts := now() - interval '40 days';
+
+  INSERT INTO public.pulse_topics (
+    id, label, description, active, alias_of, version
+  ) VALUES (
+    'aq-climate-alias',
+    'E2E Climate Alias',
+    'Temporary retired alias for local E2E coverage',
+    false,
+    'climate',
+    1
+  )
+  ON CONFLICT (id) DO UPDATE
+    SET alias_of = 'climate', active = false, version = 1;
+
+  -- AQ-A: 19 distinct contributors, 50 current-week writings (suppressed).
+  FOR i IN 1..19 LOOP
+    v_uid := md5('e2e-h6-' || v_stamp || '-aqa-' || i::text)::uuid;
+    v_email := 'e2e-h6-' || v_stamp || '-aqa-' || lpad(i::text, 2, '0') ||
+      '@pulse-h6.invalid';
+    PERFORM pg_temp.e2e_h6_add_user(v_uid, v_email);
+  END LOOP;
+  FOR k IN 1..50 LOOP
+    u := ((k - 1) % 19) + 1;
+    v_uid := md5('e2e-h6-' || v_stamp || '-aqa-' || u::text)::uuid;
+    v_wid := md5('e2e-h6-' || v_stamp || '-aqa-w-' || k::text)::uuid;
+    PERFORM pg_temp.e2e_h6_add_writing(
+      v_uid, v_wid, 'climate', 'AQ-A', v_current_ts
+    );
+  END LOOP;
+
+  -- AQ-B: 10 distinct contributors, 10 current-week writings (suppressed).
+  FOR i IN 1..10 LOOP
+    v_uid := md5('e2e-h6-' || v_stamp || '-aqb-' || i::text)::uuid;
+    v_email := 'e2e-h6-' || v_stamp || '-aqb-' || lpad(i::text, 2, '0') ||
+      '@pulse-h6.invalid';
+    PERFORM pg_temp.e2e_h6_add_user(v_uid, v_email);
+    v_wid := md5('e2e-h6-' || v_stamp || '-aqb-w-' || i::text)::uuid;
+    PERFORM pg_temp.e2e_h6_add_writing(
+      v_uid, v_wid, 'climate', 'AQ-B', v_current_ts
+    );
+  END LOOP;
+
+  -- AQ-C: 20 distinct contributors, 23 current-week writings (20/25 rounded)
+  -- plus 5 older-than-30d writings by existing contributors (30 in all).
+  FOR i IN 1..20 LOOP
+    v_uid := md5('e2e-h6-' || v_stamp || '-aqc-' || i::text)::uuid;
+    v_email := 'e2e-h6-' || v_stamp || '-aqc-' || lpad(i::text, 2, '0') ||
+      '@pulse-h6.invalid';
+    PERFORM pg_temp.e2e_h6_add_user(v_uid, v_email);
+  END LOOP;
+  FOR k IN 1..23 LOOP
+    u := ((k - 1) % 20) + 1;
+    v_uid := md5('e2e-h6-' || v_stamp || '-aqc-' || u::text)::uuid;
+    v_wid := md5('e2e-h6-' || v_stamp || '-aqc-w-' || k::text)::uuid;
+    PERFORM pg_temp.e2e_h6_add_writing(
+      v_uid, v_wid, 'climate', 'AQ-C', v_current_ts
+    );
+  END LOOP;
+  FOR k IN 1..5 LOOP
+    v_uid := md5('e2e-h6-' || v_stamp || '-aqc-' || k::text)::uuid;
+    v_wid := md5('e2e-h6-' || v_stamp || '-aqc-old-w-' || k::text)::uuid;
+    PERFORM pg_temp.e2e_h6_add_writing(
+      v_uid, v_wid, 'climate', 'AQ-C', v_old_ts
+    );
+  END LOOP;
+
+  -- AQ-D: 20 distinct contributors in the prior complete week via retired alias.
+  FOR i IN 1..20 LOOP
+    v_uid := md5('e2e-h6-' || v_stamp || '-aqd-' || i::text)::uuid;
+    v_email := 'e2e-h6-' || v_stamp || '-aqd-' || lpad(i::text, 2, '0') ||
+      '@pulse-h6.invalid';
+    PERFORM pg_temp.e2e_h6_add_user(v_uid, v_email);
+    v_wid := md5('e2e-h6-' || v_stamp || '-aqd-w-' || i::text)::uuid;
+    PERFORM pg_temp.e2e_h6_add_writing(
+      v_uid, v_wid, 'aq-climate-alias', 'AQ-D', v_prev_ts
+    );
+  END LOOP;
+
+  -- AQ-E: 20 distinct contributors in the prior complete week (canonical).
+  FOR i IN 1..20 LOOP
+    v_uid := md5('e2e-h6-' || v_stamp || '-aqe-' || i::text)::uuid;
+    v_email := 'e2e-h6-' || v_stamp || '-aqe-' || lpad(i::text, 2, '0') ||
+      '@pulse-h6.invalid';
+    PERFORM pg_temp.e2e_h6_add_user(v_uid, v_email);
+    v_wid := md5('e2e-h6-' || v_stamp || '-aqe-w-' || i::text)::uuid;
+    PERFORM pg_temp.e2e_h6_add_writing(
+      v_uid, v_wid, 'climate', 'AQ-E', v_prev_ts
+    );
+  END LOOP;
+END;
+$$;
+COMMIT;
+`);
+}
+
+async function seedPulseSpec004Nz(stamp: string): Promise<void> {
+  await runPsql(`
+BEGIN;
+${PULSE_E2E_SQL_HELPERS}
+DO $$
+DECLARE
+  v_stamp text := ${sqlQuote(stamp)};
+  v_week_start timestamptz;
+  v_current_ts timestamptz;
+  v_prev_ts timestamptz;
+  v_uid uuid;
+  v_wid uuid;
+  v_email text;
+  i integer;
+BEGIN
+  v_week_start := date_trunc('week', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC';
+  v_current_ts := v_week_start + ((now() - v_week_start) / 2);
+  v_prev_ts := v_week_start - interval '7 days';
+
+  -- NZ-A: 19 distinct contributors in both current and prior complete week
+  -- (sub-threshold at region and country level, including the index week).
+  FOR i IN 1..19 LOOP
+    v_uid := md5('e2e-h6-' || v_stamp || '-nza-' || i::text)::uuid;
+    v_email := 'e2e-h6-' || v_stamp || '-nza-' || lpad(i::text, 2, '0') ||
+      '@pulse-h6.invalid';
+    PERFORM pg_temp.e2e_h6_add_user(v_uid, v_email);
+    v_wid := md5('e2e-h6-' || v_stamp || '-nza-cur-w-' || i::text)::uuid;
+    PERFORM pg_temp.e2e_h6_add_writing(
+      v_uid, v_wid, 'climate', 'NZ-A', v_current_ts
+    );
+    v_wid := md5('e2e-h6-' || v_stamp || '-nza-prev-w-' || i::text)::uuid;
+    PERFORM pg_temp.e2e_h6_add_writing(
+      v_uid, v_wid, 'climate', 'NZ-A', v_prev_ts
+    );
+  END LOOP;
+END;
+$$;
+COMMIT;
+`);
+}
+
+async function cleanupPulseSpec004Data(priorWeekKey: string): Promise<void> {
+  await runPsql(`
+BEGIN;
+DELETE FROM public.pulse_classifications c
+USING public.pulse_writings w, auth.users u
+WHERE c.writing_id = w.id
+  AND w.author_id = u.id
+  AND u.email LIKE 'e2e-h6-%@pulse-h6.invalid';
+DELETE FROM public.pulse_writings w
+USING auth.users u
+WHERE w.author_id = u.id
+  AND u.email LIKE 'e2e-h6-%@pulse-h6.invalid';
+DELETE FROM auth.users
+WHERE email LIKE 'e2e-h6-%@pulse-h6.invalid';
+DELETE FROM public.pulse_topics WHERE id = 'aq-climate-alias';
+DELETE FROM public.pulse_index_snapshots
+WHERE region_code IN ('AQ', 'NZ')
+   OR period_key = ${sqlQuote(priorWeekKey)};
+DELETE FROM public.pulse_index_methods WHERE version = 'e2e-deny-method';
+SELECT public.refresh_pulse_aggregates();
+COMMIT;
+`);
+}
+
+function heatmapQuery(
+  userToken: string,
+  query: string,
+  headers: Record<string, string> = {},
+) {
+  return requestJson(`${API}/functions/v1/get-pulse-heatmap${query}`, {
+    headers: userHeaders(userToken, headers),
+  });
+}
+
+function findClimateCell(
+  cells: readonly any[],
+  window: string,
+  regionCode: string,
+): any | undefined {
+  return cells.find((cell) =>
+    cell.topic_id === "climate" &&
+    cell.period_key === window &&
+    cell.region_code === regionCode
+  );
+}
+
+function validateIndexSnapshotRow(
+  row: any,
+  label: string,
+  expectedWeights: unknown,
+): void {
+  const dimensionKeys = [
+    "consistency",
+    "connection",
+    "expressed_strain",
+    "agency_hopefulness",
+  ].sort().join(",");
+  const dims = row?.dimensions_json;
+  const dimsOk = dims !== null && typeof dims === "object" &&
+    Object.keys(dims).sort().join(",") === dimensionKeys &&
+    Object.values(dims).every((value) =>
+      typeof value === "number" &&
+      Number.isInteger(value) &&
+      value >= 0 &&
+      value <= 100 &&
+      value % 5 === 0
+    );
+  assert(
+    dimsOk,
+    `${label} dimensions_json has exactly 4 integer 0-100 multiple-of-5 dimensions`,
+  );
+
+  const bands = row?.confidence_bands_json;
+  const bandsEntries = bands !== null && typeof bands === "object"
+    ? Object.entries(bands)
+    : [];
+  const bandsOk = bands !== null && typeof bands === "object" &&
+    Object.keys(bands).sort().join(",") === dimensionKeys &&
+    bandsEntries.every(([, band]) => {
+      const b = band as Record<string, unknown>;
+      return b !== null && typeof b === "object" &&
+        Object.keys(b).sort().join(",") === "high,low" &&
+        [b.low, b.high].every((value) =>
+          typeof value === "number" &&
+          Number.isInteger(value) &&
+          value >= 0 &&
+          value <= 100 &&
+          value % 5 === 0
+        ) &&
+        (b.low as number) <= (b.high as number) &&
+        (b.high as number) - (b.low as number) >= 5;
+    });
+  assert(
+    bandsOk,
+    `${label} confidence_bands_json has 4 rounded {low,high} bands with width >= 5`,
+  );
+
+  assert(
+    typeof row?.contributor_count_rounded === "number" &&
+      Number.isSafeInteger(row.contributor_count_rounded) &&
+      row.contributor_count_rounded >= 20 &&
+      row.contributor_count_rounded % 5 === 0,
+    `${label} contributor_count_rounded >= 20 and multiple of 5`,
+  );
+  assert(
+    row?.weights_version === "v1",
+    `${label} echoes weights_version v1`,
+  );
+  assert(
+    row?.weights_json !== undefined &&
+      canonicalJson(row.weights_json) === canonicalJson(expectedWeights),
+    `${label} echoes published v1 weights_json`,
+  );
+  const allowedKeys = [
+    "id",
+    "period_key",
+    "region_code",
+    "dimensions_json",
+    "weights_version",
+    "weights_json",
+    "confidence_bands_json",
+    "contributor_count_rounded",
+    "published_at",
+  ].sort().join(",");
+  assert(
+    row !== null && typeof row === "object" &&
+      Object.keys(row).sort().join(",") === allowedKeys,
+    `${label} exposes only the public snapshot contract (no raw counts)`,
+  );
+}
+
+async function runPulseSpec004Checks(
+  userToken: string,
+  weeks: PulseWeekKeys,
+): Promise<void> {
+  await cleanupPulseSpec004Data(weeks.priorWeekKey);
+
+  // Auth boundary: missing and invalid JWTs are rejected with 401.
+  const missingAuth = await requestJson(
+    `${API}/functions/v1/get-pulse-heatmap?window=7d`,
+    { headers: { apikey: ANON } },
+  );
+  assert(
+    missingAuth.status === 401,
+    `get-pulse-heatmap rejects missing JWT with 401 (HTTP ${missingAuth.status})`,
+  );
+  const invalidAuth = await requestJson(
+    `${API}/functions/v1/get-pulse-heatmap?window=7d`,
+    {
+      headers: {
+        apikey: ANON,
+        authorization: "Bearer not-a-valid-jwt",
+      },
+    },
+  );
+  assert(
+    invalidAuth.status === 401,
+    `get-pulse-heatmap rejects invalid JWT with 401 (HTTP ${invalidAuth.status})`,
+  );
+
+  const stampText = String(stamp);
+  await seedPulseSpec004Phase1(stampText);
+  await runPsql("SELECT public.refresh_pulse_aggregates(now());");
+
+  const geoNz = { "cf-ipcountry": "NZ" };
+  const geoAq = { "cf-ipcountry": "AQ", "cf-region-code": "A" };
+
+  // Caller country with zero contributors (before NZ is seeded).
+  const baselineNz = await heatmapQuery(userToken, "?window=7d", geoNz);
+  assert(
+    baselineNz.status === 200 && baselineNz.data?.suppressed_notice === true,
+    "geo NZ with 0 contributors returns suppressed_notice true",
+  );
+  const baselineNzNoNzCells = (baselineNz.data?.cells ?? []).every(
+    (cell: any) => cell.region_code !== "NZ" && !cell.region_code.startsWith("NZ-"),
+  );
+  assert(
+    baselineNzNoNzCells,
+    "geo NZ baseline response has no NZ cells",
+  );
+
+  // 7d heatmap: suppression, residual rollup, rounding, caller framing.
+  const heat7 = await heatmapQuery(userToken, "?window=7d", geoAq);
+  assert(heat7.status === 200, `get-pulse-heatmap 7d succeeds (HTTP ${heat7.status})`);
+  const d7 = heat7.data;
+  assert(
+    d7?.window === "7d" &&
+      d7?.min_k === 20 &&
+      d7?.rounding_step === 5 &&
+      canonicalJson(d7?.rollup_order) ===
+        canonicalJson(["region", "country", "omit"]) &&
+      d7?.approximate_location_disclaimer === true &&
+      typeof d7?.generated_at === "string",
+    "get-pulse-heatmap 7d exposes frozen privacy contract metadata",
+  );
+  const cells7: any[] = d7?.cells ?? [];
+  const cell7 = (region: string) =>
+    findClimateCell(cells7, "7d", region);
+
+  assert(
+    cell7("AQ-A") === undefined && cell7("AQ-B") === undefined,
+    "AQ-A (19 contributors, 50 writings) and AQ-B (10) are suppressed in 7d",
+  );
+  const aqCountry7 = cell7("AQ");
+  assert(
+    aqCountry7?.region_level === "country" &&
+      aqCountry7?.contributors_rounded === 30 &&
+      aqCountry7?.writings_rounded === 60,
+    "AQ country remainder in 7d rounds suppressed AQ-A(19)+AQ-B(10)=29 -> 30 (writings 50+10=60)",
+  );
+  const aqC7 = cell7("AQ-C");
+  assert(
+    aqC7?.region_level === "region" &&
+      aqC7?.contributors_rounded === 20 &&
+      aqC7?.writings_rounded === 25,
+    "AQ-C (20 contributors, 23 writings) is emitted separately at 20/25",
+  );
+  assert(
+    cell7("AQ-D") === undefined && cell7("AQ-E") === undefined,
+    "prior-complete-week AQ-D/AQ-E cells are absent from the 7d window",
+  );
+  const cells7Rounded = cells7.length > 0 &&
+    cells7.every((cell) =>
+      isRoundedCountAtLeast20(cell.contributors_rounded) &&
+      isRoundedCountAtLeast20(cell.writings_rounded) &&
+      Object.keys(cell).sort().join(",") ===
+        "contributors_rounded,period_key,region_code,region_level,topic_id,writings_rounded"
+    );
+  assert(
+    cells7Rounded,
+    "7d cells contain only rounded counts (>=20, multiples of 5) and no raw count keys",
+  );
+
+  // Caller-country framing/order: AQ cells appear first for geo AQ-A.
+  let sawNonAq = false;
+  let aqCellsContiguous = true;
+  for (const cell of cells7) {
+    const isAq = cell.region_code === "AQ" ||
+      cell.region_code.startsWith("AQ-");
+    if (isAq && sawNonAq) aqCellsContiguous = false;
+    if (!isAq) sawNonAq = true;
+  }
+  assert(
+    cells7.length >= 2 &&
+      (cells7[0].region_code === "AQ" ||
+        cells7[0].region_code.startsWith("AQ-")) &&
+      aqCellsContiguous,
+    "caller-country geo AQ/A frames and orders AQ cells first",
+  );
+
+  // 30d heatmap: prior-week AQ-D/AQ-E appear; residual AQ remains 30/60.
+  const heat30 = await heatmapQuery(userToken, "?window=30d", geoAq);
+  assert(
+    heat30.status === 200,
+    `get-pulse-heatmap 30d succeeds (HTTP ${heat30.status})`,
+  );
+  const cells30: any[] = heat30.data?.cells ?? [];
+  const cell30 = (region: string) => findClimateCell(cells30, "30d", region);
+  assert(
+    cell30("AQ-C")?.contributors_rounded === 20 &&
+      cell30("AQ-C")?.writings_rounded === 25 &&
+      cell30("AQ-D")?.contributors_rounded === 20 &&
+      cell30("AQ-D")?.writings_rounded === 20 &&
+      cell30("AQ-E")?.contributors_rounded === 20 &&
+      cell30("AQ-E")?.writings_rounded === 20,
+    "30d exposes emitted AQ-C/AQ-D/AQ-E region cells with rounded counts",
+  );
+  assert(
+    cell30("AQ-A") === undefined && cell30("AQ-B") === undefined,
+    "AQ-A and AQ-B remain suppressed in 30d",
+  );
+  const aqCountry30 = cell30("AQ");
+  assert(
+    aqCountry30?.region_level === "country" &&
+      aqCountry30?.contributors_rounded === 30 &&
+      aqCountry30?.writings_rounded === 60,
+    "AQ country remainder residual is unaffected by emitted AQ-C/AQ-D/AQ-E (still 30/60 in 30d)",
+  );
+  assert(
+    cells30.every((cell) =>
+      isRoundedCountAtLeast20(cell.contributors_rounded) &&
+      isRoundedCountAtLeast20(cell.writings_rounded)
+    ),
+    "30d cells contain only rounded counts (>=20, multiples of 5)",
+  );
+
+  // `all` window includes >30d AQ-C writings (28 -> 30) unlike 30d (25).
+  const heatAll = await heatmapQuery(userToken, "?window=all", geoAq);
+  assert(
+    heatAll.status === 200,
+    `get-pulse-heatmap all window succeeds (HTTP ${heatAll.status})`,
+  );
+  const cellsAll: any[] = heatAll.data?.cells ?? [];
+  const cellAll = (region: string) => findClimateCell(cellsAll, "all", region);
+  assert(
+    cellAll("AQ-C")?.contributors_rounded === 20 &&
+      cellAll("AQ-C")?.writings_rounded === 30,
+    "all window includes >30d AQ-C writings (28 -> 30) while 30d stays 25",
+  );
+  const aqCountryAll = cellAll("AQ");
+  assert(
+    aqCountryAll?.contributors_rounded === 30 &&
+      aqCountryAll?.writings_rounded === 60,
+    "AQ country remainder stays 30/60 in all window (old AQ-C writes are emitted region)",
+  );
+  assert(
+    cellsAll.every((cell) =>
+      isRoundedCountAtLeast20(cell.contributors_rounded) &&
+      isRoundedCountAtLeast20(cell.writings_rounded)
+    ),
+    "all-window cells contain only rounded counts (>=20, multiples of 5)",
+  );
+
+  // Raw IP non-disclosure + no unrounded count fields.
+  const forwardedIp = "203.0.113.9";
+  const xffRes = await heatmapQuery(userToken, "?window=7d", {
+    ...geoAq,
+    "x-forwarded-for": forwardedIp,
+  });
+  assert(
+    xffRes.status === 200 && !xffRes.text.includes(forwardedIp),
+    "get-pulse-heatmap response never echoes x-forwarded-for raw IP",
+  );
+  assert(
+    !xffRes.text.includes("contributor_count") &&
+      !xffRes.text.includes("writing_count"),
+    "get-pulse-heatmap response contains no raw contributor_count/writing_count keys",
+  );
+  assert(
+    canonicalJson(xffRes.data?.cells) === canonicalJson(d7?.cells),
+    "get-pulse-heatmap ignores raw x-forwarded-for and returns identical cells",
+  );
+
+  // Phase 2: seed 19-contributor NZ-A (current + prior complete week).
+  await seedPulseSpec004Nz(stampText);
+  await runPsql("SELECT public.refresh_pulse_aggregates(now());");
+
+  const afterNz = await heatmapQuery(userToken, "?window=7d", geoNz);
+  assert(
+    afterNz.status === 200 &&
+      stripGeneratedAt(afterNz.data) === stripGeneratedAt(baselineNz.data),
+    "caller country with 0 contributors vs 19 hidden contributors produce identical response (generated_at normalized)",
+  );
+  assert(
+    afterNz.data?.suppressed_notice === true &&
+      (afterNz.data?.cells ?? []).every((cell: any) =>
+        cell.region_code !== "NZ" && !cell.region_code.startsWith("NZ-")
+      ),
+    "19-contributor country NZ is omitted entirely with suppressed_notice true",
+  );
+  const afterNz30 = await heatmapQuery(userToken, "?window=30d", geoNz);
+  assert(
+    afterNz30.status === 200 &&
+      afterNz30.data?.suppressed_notice === true &&
+      (afterNz30.data?.cells ?? []).every((cell: any) =>
+        cell.region_code !== "NZ" && !cell.region_code.startsWith("NZ-")
+      ),
+    "19-contributor country NZ is omitted entirely from 30d too",
+  );
+  const nzViewRows = await runPsql(
+    "SELECT count(*)::text FROM public.public_pulse_heatmap WHERE region_code = 'NZ' OR region_code LIKE 'NZ-%';",
+  );
+  assert(
+    nzViewRows === "0",
+    "public_pulse_heatmap emits no NZ rows for a 19-contributor country",
+  );
+
+  // Alias drill-down: retired alias canonicalizes to climate.
+  const drill = await heatmapQuery(
+    userToken,
+    "?window=30d&topic_id=aq-climate-alias",
+    geoAq,
+  );
+  assert(
+    drill.status === 200 && drill.data?.window === "30d",
+    `alias drill-down request succeeds (HTTP ${drill.status})`,
+  );
+  const drillCells: any[] = drill.data?.cells ?? [];
+  const drillCell = (region: string) =>
+    drillCells.find((cell) => cell.region_code === region);
+  assert(
+    drillCells.length > 0 &&
+      drillCells.every((cell) => cell.topic_id === "climate"),
+    "retired alias topic_id resolves to canonical climate cells",
+  );
+  assert(
+    drillCell("AQ-C")?.region_level === "region" &&
+      drillCell("AQ-C")?.contributors_rounded === 20 &&
+      drillCell("AQ-C")?.writings_rounded === 25 &&
+      drillCell("AQ")?.region_level === "country" &&
+      drillCell("AQ")?.contributors_rounded === 30 &&
+      drillCell("AQ")?.writings_rounded === 60,
+    "alias drill-down cells obey the same k>=20 rollup and rounding rules",
+  );
+  assert(
+    drillCell("AQ-D")?.contributors_rounded === 20 &&
+      drillCell("AQ-E")?.contributors_rounded === 20,
+    "alias drill-down 30d includes canonicalized AQ-D (alias) and AQ-E cells",
+  );
+  assert(
+    drillCells.every((cell) =>
+      isRoundedCountAtLeast20(cell.contributors_rounded) &&
+      isRoundedCountAtLeast20(cell.writings_rounded) &&
+      Object.keys(cell).sort().join(",") ===
+        "contributors_rounded,period_key,region_code,region_level,topic_id,writings_rounded"
+    ),
+    "alias drill-down cells contain only rounded counts and no raw count fields",
+  );
+
+  const trend: any[] = drill.data?.trend ?? [];
+  assert(
+    Array.isArray(drill.data?.trend) && trend.length > 0 && trend.length <= 12,
+    "alias drill-down trend is a non-empty array capped at 12 complete weeks",
+  );
+  assert(
+    trend.every((point) =>
+      typeof point.period_key === "string" &&
+      isRoundedCountAtLeast20(point.contributors_rounded) &&
+      isRoundedCountAtLeast20(point.writings_rounded) &&
+      Object.keys(point).sort().join(",") ===
+        "contributors_rounded,period_key,writings_rounded"
+    ),
+    "trend points contain only rounded counts (>=20, multiples of 5)",
+  );
+  assert(
+    trend.every((point) => point.period_key < weeks.currentWeekKey),
+    "trend excludes the current incomplete ISO week",
+  );
+  const priorTrendPoint = trend.find((point) =>
+    point.period_key === weeks.priorWeekKey
+  );
+  assert(
+    priorTrendPoint !== undefined &&
+      priorTrendPoint.contributors_rounded >= 20 &&
+      priorTrendPoint.contributors_rounded % 5 === 0 &&
+      priorTrendPoint.writings_rounded >= 20 &&
+      priorTrendPoint.writings_rounded % 5 === 0,
+    `trend includes prior complete ISO week ${weeks.priorWeekKey} with rounded counts`,
+  );
+  assert(
+    trend.every((point, index) =>
+      index === 0 || trend[index - 1].period_key < point.period_key
+    ),
+    "trend points are ascending and unique",
+  );
+
+  const topRegions: any[] = drill.data?.top_regions ?? [];
+  assert(
+    Array.isArray(drill.data?.top_regions) &&
+      topRegions.length > 0 &&
+      topRegions.length <= 5,
+    "alias drill-down top_regions is capped at 5",
+  );
+  assert(
+    topRegions.every((region) =>
+      typeof region.region_code === "string" &&
+      (region.region_level === "region" || region.region_level === "country") &&
+      isRoundedCountAtLeast20(region.contributors_rounded) &&
+      isRoundedCountAtLeast20(region.writings_rounded) &&
+      Object.keys(region).sort().join(",") ===
+        "contributors_rounded,region_code,region_level,writings_rounded"
+    ),
+    "top_regions exposes only rounded counts (>=20, multiples of 5)",
+  );
+  assert(
+    topRegions.every((region, index) =>
+      index === 0 ||
+      topRegions[index - 1].contributors_rounded >=
+        region.contributors_rounded
+    ),
+    "top_regions sorted by rounded contributors descending",
+  );
+
+  // Suppressed empty drill-down returns empty arrays, never zero counts.
+  const techDrill = await heatmapQuery(
+    userToken,
+    "?window=7d&topic_id=technology",
+    geoAq,
+  );
+  assert(
+    techDrill.status === 200 &&
+      Array.isArray(techDrill.data?.cells) &&
+      techDrill.data.cells.length === 0 &&
+      Array.isArray(techDrill.data?.trend) &&
+      techDrill.data.trend.length === 0 &&
+      Array.isArray(techDrill.data?.top_regions) &&
+      techDrill.data.top_regions.length === 0 &&
+      techDrill.data?.suppressed_notice === true,
+    "suppressed empty technology drill-down returns empty cells/trend/top_regions and suppressed_notice true",
+  );
+  assert(
+    !containsZeroRoundedCount(techDrill.data),
+    "suppressed empty drill-down never returns 0 counts",
+  );
+
+  // Collective Wellbeing Index: service-role snapshot compute.
+  const compute1 = await requestJson(
+    `${API}/rest/v1/rpc/compute_pulse_index_snapshot`,
+    {
+      method: "POST",
+      headers: serviceHeaders(),
+      body: { p_period_key: weeks.priorWeekKey },
+    },
+  );
+  assert(
+    compute1.status === 200 || compute1.status === 204,
+    `service-role compute_pulse_index_snapshot succeeds (HTTP ${compute1.status}: ${compute1.text})`,
+  );
+
+  const methodsRes = await requestJson(
+    `${API}/rest/v1/pulse_index_methods?active=eq.true&select=*`,
+    { headers: userHeaders(userToken) },
+  );
+  assert(
+    methodsRes.status === 200 && Array.isArray(methodsRes.data),
+    "authenticated client can SELECT active pulse_index_methods",
+  );
+  const v1Method = (methodsRes.data ?? []).find((row: any) =>
+    row.version === "v1"
+  );
+  const methodDimensionsOk = v1Method?.dimensions_json !== null &&
+    typeof v1Method?.dimensions_json === "object" &&
+    Object.keys(v1Method.dimensions_json).sort().join(",") ===
+      "agency_hopefulness,connection,consistency,expressed_strain";
+  const v1Weights = v1Method?.weights_json;
+  const methodWeightsOk = v1Weights !== null && typeof v1Weights === "object" &&
+    v1Weights?.fallback !== null && typeof v1Weights?.fallback === "object" &&
+    v1Weights?.topics !== null && typeof v1Weights?.topics === "object" &&
+    ["connection", "expressed_strain", "agency_hopefulness"].every((key) =>
+      typeof v1Weights.fallback[key] === "number"
+    ) &&
+    typeof v1Weights.topics.climate === "object" &&
+    typeof v1Weights.topics["mental-health"] === "object";
+  assert(
+    v1Method?.active === true && methodDimensionsOk && methodWeightsOk,
+    "pulse_index_methods active query returns v1 dimensions and weights",
+  );
+
+  const globalRes = await requestJson(
+    `${API}/rest/v1/pulse_index_snapshots?period_key=eq.${weeks.priorWeekKey}&region_code=eq.GLOBAL&select=*`,
+    { headers: userHeaders(userToken) },
+  );
+  assert(
+    globalRes.status === 200 && Array.isArray(globalRes.data) &&
+      globalRes.data.length === 1,
+    "compute_pulse_index_snapshot emits a GLOBAL row for the prior complete week",
+  );
+
+  const aqRes = await requestJson(
+    `${API}/rest/v1/pulse_index_snapshots?period_key=eq.${weeks.priorWeekKey}&region_code=eq.AQ&select=*`,
+    { headers: userHeaders(userToken) },
+  );
+  assert(
+    aqRes.status === 200 && Array.isArray(aqRes.data) &&
+      aqRes.data.length === 1,
+    "compute_pulse_index_snapshot emits a qualifying AQ country row",
+  );
+  const aqRow = aqRes.data?.[0];
+  validateIndexSnapshotRow(globalRes.data?.[0], "GLOBAL snapshot", v1Weights);
+  validateIndexSnapshotRow(aqRow, "AQ snapshot", v1Weights);
+  assert(
+    aqRow?.contributor_count_rounded === 40,
+    "AQ snapshot rounds its 40 distinct prior-week contributors to 40",
+  );
+
+  const nzSnapshotRes = await requestJson(
+    `${API}/rest/v1/pulse_index_snapshots?period_key=eq.${weeks.priorWeekKey}&region_code=eq.NZ&select=*`,
+    { headers: userHeaders(userToken) },
+  );
+  assert(
+    nzSnapshotRes.status === 200 && Array.isArray(nzSnapshotRes.data) &&
+      nzSnapshotRes.data.length === 0,
+    "sub-threshold NZ (19 contributors) produces no pulse_index_snapshots row",
+  );
+
+  // RLS / privilege checks for index tables and RPC.
+  const anonMethods = await requestJson(
+    `${API}/rest/v1/pulse_index_methods?select=version`,
+    { headers: anonHeaders() },
+  );
+  assert(
+    anonMethods.status === 401 || anonMethods.status === 403,
+    "anon SELECT on pulse_index_methods is denied",
+  );
+  const anonSnapshots = await requestJson(
+    `${API}/rest/v1/pulse_index_snapshots?select=id`,
+    { headers: anonHeaders() },
+  );
+  assert(
+    anonSnapshots.status === 401 || anonSnapshots.status === 403,
+    "anon SELECT on pulse_index_snapshots is denied",
+  );
+
+  const denyMethodBody = {
+    version: "e2e-deny-method",
+    dimensions_json: v1Method?.dimensions_json,
+    weights_json: v1Weights,
+    confidence_method: v1Method?.confidence_method,
+    rationale: v1Method?.rationale,
+    active: false,
+    published_at: v1Method?.published_at,
+  };
+  const denySnapshotBody = {
+    period_key: weeks.priorWeekKey,
+    region_code: "NZ",
+    dimensions_json: aqRow?.dimensions_json,
+    weights_version: "v1",
+    weights_json: aqRow?.weights_json,
+    confidence_bands_json: aqRow?.confidence_bands_json,
+    contributor_count_rounded: 20,
+    published_at: aqRow?.published_at,
+  };
+  const deniedWrite = async (
+    label: string,
+    url: string,
+    method: string,
+    body?: Record<string, unknown>,
+  ) => {
+    const res = await requestJson(url, {
+      method,
+      headers: userHeaders(userToken),
+      body,
+    });
+    assert(
+      res.status === 401 || res.status === 403,
+      `${label} denied for authenticated (HTTP ${res.status})`,
+    );
+  };
+  await deniedWrite(
+    "authenticated INSERT pulse_index_methods",
+    `${API}/rest/v1/pulse_index_methods`,
+    "POST",
+    denyMethodBody,
+  );
+  await deniedWrite(
+    "authenticated UPDATE pulse_index_methods",
+    `${API}/rest/v1/pulse_index_methods?version=eq.e2e-deny-method`,
+    "PATCH",
+    { rationale: "tampered" },
+  );
+  await deniedWrite(
+    "authenticated DELETE pulse_index_methods",
+    `${API}/rest/v1/pulse_index_methods?version=eq.e2e-deny-method`,
+    "DELETE",
+  );
+  await deniedWrite(
+    "authenticated INSERT pulse_index_snapshots",
+    `${API}/rest/v1/pulse_index_snapshots`,
+    "POST",
+    denySnapshotBody,
+  );
+  await deniedWrite(
+    "authenticated UPDATE pulse_index_snapshots",
+    `${API}/rest/v1/pulse_index_snapshots?id=eq.00000000-0000-0000-0000-000000000000`,
+    "PATCH",
+    { contributor_count_rounded: 20 },
+  );
+  await deniedWrite(
+    "authenticated DELETE pulse_index_snapshots",
+    `${API}/rest/v1/pulse_index_snapshots?id=eq.00000000-0000-0000-0000-000000000000`,
+    "DELETE",
+  );
+
+  const authCompute = await requestJson(
+    `${API}/rest/v1/rpc/compute_pulse_index_snapshot`,
+    {
+      method: "POST",
+      headers: userHeaders(userToken),
+      body: { p_period_key: weeks.priorWeekKey },
+    },
+  );
+  assert(
+    authCompute.status === 401 || authCompute.status === 403,
+    `authenticated cannot EXECUTE compute_pulse_index_snapshot (HTTP ${authCompute.status})`,
+  );
+
+  // Idempotent compute rerun: same rows, no duplicates.
+  const snapshotListUrl =
+    `${API}/rest/v1/pulse_index_snapshots?period_key=eq.${weeks.priorWeekKey}&select=period_key,region_code,weights_version`;
+  const beforeRows = await requestJson(snapshotListUrl, {
+    headers: userHeaders(userToken),
+  });
+  assert(
+    beforeRows.status === 200 && Array.isArray(beforeRows.data) &&
+      beforeRows.data.length >= 2,
+    "authenticated client can list computed snapshot rows for the period",
+  );
+  const beforeKeys = (beforeRows.data ?? []).map((row: any) =>
+    `${row.period_key}|${row.region_code}|${row.weights_version}`
+  );
+  assert(
+    new Set(beforeKeys).size === beforeKeys.length,
+    "snapshot rows are unique per (period_key, region_code, weights_version)",
+  );
+  const compute2 = await requestJson(
+    `${API}/rest/v1/rpc/compute_pulse_index_snapshot`,
+    {
+      method: "POST",
+      headers: serviceHeaders(),
+      body: { p_period_key: weeks.priorWeekKey },
+    },
+  );
+  assert(
+    compute2.status === 200 || compute2.status === 204,
+    `idempotent compute_pulse_index_snapshot rerun succeeds (HTTP ${compute2.status})`,
+  );
+  const afterRows = await requestJson(snapshotListUrl, {
+    headers: userHeaders(userToken),
+  });
+  const afterKeys = (afterRows.data ?? []).map((row: any) =>
+    `${row.period_key}|${row.region_code}|${row.weights_version}`
+  );
+  assert(
+    afterRows.status === 200 && Array.isArray(afterRows.data) &&
+      afterRows.data.length === beforeRows.data.length &&
+      canonicalJson([...beforeKeys].sort()) ===
+        canonicalJson([...afterKeys].sort()),
+    "idempotent compute rerun does not duplicate snapshot rows",
+  );
 }
 
 const stamp = Date.now();
@@ -676,6 +1697,15 @@ try {
     anonPublic.status === 401 || anonPublic.status === 403,
     "Anon key cannot read public_profiles view",
   );
+
+  // 7b. Spec 004 end-to-end privacy checks (heatmap + wellbeing index).
+  // Synthetic AQ-*/NZ-* data is isolated via psql and always cleaned up.
+  const pulseWeeks = await queryPulseWeekKeys();
+  try {
+    await runPulseSpec004Checks(target.token, pulseWeeks);
+  } finally {
+    await cleanupPulseSpec004Data(pulseWeeks.priorWeekKey);
+  }
 
   // 8. delete-cloud-account confirmation/scope checks + account deletion.
   const missingConfirm = await requestJson(

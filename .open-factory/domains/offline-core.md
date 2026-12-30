@@ -3,7 +3,7 @@ id: offline-core
 title: Offline-First Core, Identity & Streak Engine
 status: active
 paths: [lib/core/clock/, lib/core/crypto/, lib/core/database/, lib/core/router/, lib/domain/, lib/features/onboarding/, lib/features/habits/, lib/features/check_ins/, lib/features/badges/, lib/features/profile/, lib/features/pulse/, assets/pulse/]
-updated: 2026-12-30T01:05:44.748Z
+updated: 2026-12-30T12:00:00.000Z
 ---
 ## Purpose
 Owns Streak Buddy's offline-first local foundation: Drift (SQLite) persistence with a sync-ready transactional outbox, zero-PII device-bound Ed25519 anonymous identity, pure-Dart deterministic Streak Engine and Milestone Badge Evaluator, flexible habit CRUD, and idempotent daily check-ins.
@@ -55,3 +55,9 @@ Owns Streak Buddy's offline-first local foundation: Drift (SQLite) persistence w
 - **Shared fixtures:** `test/fixtures/pulse_quota_vectors.json`, `pulse_taxonomy_vectors.json`, and `pulse_aad_vectors.json`.
 - **Crypto & key store (`lib/features/pulse/data/`):** `PulseKeyStore` (`streak_buddy.pulse.dek_v1` + `pending_dek_v1`, `resetOnError: false`, `first_unlock_this_device`; never overwrites corrupt keys) and `PulseEncryptionService` (AES-256-GCM, fresh 96-bit nonce, canonical base64url, ADR 012 AAD, Argon2id wrap/unwrap with RFC 9106 + upper DoS bounds, 160-bit Crockford Base32 recovery codes, resumable `reencryptWritingBody`).
 - **Repositories & catalog:** `PulseCatalogRepository` (idempotent version-monotonic loader for `assets/pulse/catalog.json`) and `PulseWritingRepository` (atomic Drift transactions for create/extend/delete + ciphertext-only outbox events, local-only encrypted drafts in `pulse_drafts`, graceful `PulseDecryptStatus.locked` when DEK is missing/wrong/corrupt).
+
+## Social Pulse Read-Side Domain (Spec 004 / Issue #15)
+- **Pure-Dart additions:** `lib/domain/pulse/pulse_heatmap.dart` (frozen response contract: `PulseHeatmapWindow`, cells, trend points, top regions, strict unrounded/sub-threshold/writings<contributors rejection, region remainder/topic alias display helpers), `lib/domain/pulse/pulse_index.dart` (`PulseIndexDimension`, weights normalization/fallback, `PulseIndexBand` formatting, `PulseIndexMethod`, `PulseIndexSnapshot`, `kPulseIndexMethodV1`, 95% CI min-width-5 band math with order-insensitive weights equality/hash), `lib/domain/pulse/pulse_regions.dart` (bundled country/subdivision display-name map + ISO-code fallback and `Other areas in <country>` helper). Exported through `pulse_contracts.dart`.
+- **Shared fixtures:** `test/fixtures/pulse_heatmap_response_vectors.json`, `pulse_suppression_vectors.json`, `pulse_index_vectors.json` (Dart/SQL/Deno parity), documented in `test/fixtures/README.md`.
+- **No local persistence changes:** No Drift schema change; heatmap/drill-down/index data are fetched on demand and never persisted. Offline states are truthful placeholders with Retry (methodology still renders bundled `v1` dimensions/weights/caveats). Topic labels come from the existing cached catalog via `pulse_heatmap_providers.dart`.
+- **Invariants:** `lib/domain/` remains 100% pure Dart; client never suppresses/rounds and never accepts raw counts; region display map is static/offline and never throws on unknown codes; count/score displays use tabular numerals; suppressed copy is exact.

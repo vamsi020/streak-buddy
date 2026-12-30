@@ -139,9 +139,12 @@ ADR 016), matching `supabase/tests/008_pulse_index.sql`:
 
 ### Verification (Social Pulse)
 - **Dart (S1):** `test/domain/pulse/pulse_domain_test.dart`
-- **Dart (H1):** `test/domain/pulse/pulse_heatmap_test.dart`
-- **Dart (H7a):** `test/domain/pulse/pulse_index_test.dart`
-- **Dart (H7a):** `test/features/pulse/pulse_index_data_source_test.dart`
-- **SQL (H1):** `supabase/tests/007_pulse_heatmap_contract.sql`
-- **SQL (H7a):** `supabase/tests/008_pulse_index.sql`
-- **Deno (H2):** `supabase/functions/_tests/get_pulse_heatmap_test.ts`
+- **Dart (H1):** `test/domain/pulse/pulse_heatmap_test.dart` (`pulse_heatmap_response_vectors.json` + `pulse_suppression_vectors.json`), `test/domain/pulse/pulse_regions_test.dart`
+- **Dart (H4):** `test/features/pulse/pulse_heatmap_remote_data_source_test.dart`, `test/features/pulse/pulse_heatmap_controller_test.dart`
+- **Dart (H5):** `test/features/pulse/pulse_heatmap_formatters_test.dart`, `test/features/pulse/pulse_heatmap_ui_test.dart`
+- **Dart (H7a):** `test/domain/pulse/pulse_index_test.dart`, `test/features/pulse/pulse_index_data_source_test.dart`
+- **Dart (H7b/UI):** `test/features/pulse/pulse_methodology_ui_test.dart`
+- **SQL (H1):** `supabase/tests/007_pulse_heatmap_contract.sql` (`pulse_suppression_vectors.json`)
+- **SQL (H7a):** `supabase/tests/008_pulse_index.sql` (`pulse_index_vectors.json`)
+- **Deno (H2):** `supabase/functions/_tests/get_pulse_heatmap_test.ts` (`pulse_heatmap_response_vectors.json`)
+- **Local E2E (H6):** `scripts/e2e-local-stack.ts` via `./scripts/run-local-e2e.sh` (isolated synthetic heatmap/index privacy checks)
