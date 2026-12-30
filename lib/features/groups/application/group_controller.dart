@@ -42,6 +42,12 @@ final class GroupOverviewState {
   final int ownCompletedThisWeek;
   final bool isOwner;
 
+  /// Owner invite selected using the injected clock; cached expired/revoked
+  /// invites are never exposed to presentation as active.
+  final GroupInvite? activeInvite;
+
+  bool get isInviteActive => activeInvite != null;
+
   const GroupOverviewState({
     required this.snapshot,
     required this.streak,
@@ -51,6 +57,7 @@ final class GroupOverviewState {
     required this.ownCompletedToday,
     required this.ownCompletedThisWeek,
     required this.isOwner,
+    required this.activeInvite,
   });
 }
 
@@ -63,6 +70,10 @@ final class GroupControllerState {
   final String? errorCode;
   final String? errorMessage;
 
+  /// Authoritative active standard habits currently known to be cloud-synced.
+  /// Presentation must not infer this from a local [Habit] row.
+  final Set<String> linkableHabitIds;
+
   const GroupControllerState({
     this.status = GroupControllerStatus.loading,
     this.groups = const [],
@@ -70,6 +81,7 @@ final class GroupControllerState {
     this.isRefreshing = false,
     this.errorCode,
     this.errorMessage,
+    this.linkableHabitIds = const {},
   });
 
   bool get hasCachedGroups => groups.isNotEmpty;
@@ -83,6 +95,7 @@ final class GroupControllerState {
     bool? isRefreshing,
     Object? errorCode = _sentinel,
     Object? errorMessage = _sentinel,
+    Set<String>? linkableHabitIds,
   }) => GroupControllerState(
     status: status ?? this.status,
     groups: groups ?? this.groups,
@@ -96,6 +109,7 @@ final class GroupControllerState {
     errorMessage: identical(errorMessage, _sentinel)
         ? this.errorMessage
         : errorMessage as String?,
+    linkableHabitIds: linkableHabitIds ?? this.linkableHabitIds,
   );
 }
 
@@ -116,6 +130,8 @@ class GroupController {
   final CheckInRepository _checkInRepository;
   final CloudAccountRepository _accountRepository;
   final CloudMode _cloudMode;
+  final Future<Set<String>> Function(List<Habit>, DateTime?)
+  _readLinkableHabitIds;
   final String? focusGroupId;
 
   final StreamController<GroupControllerState> _states =
@@ -146,8 +162,16 @@ class GroupController {
     required this._checkInRepository,
     required this._accountRepository,
     required this._cloudMode,
+    Future<Set<String>> Function(List<Habit>, DateTime?)? readLinkableHabitIds,
     this.focusGroupId,
-  }) {
+  }) : _readLinkableHabitIds =
+           readLinkableHabitIds ??
+           ((habits, lastSyncedAt) async => <String>{
+             for (final habit in habits)
+               if (lastSyncedAt != null &&
+                   !habit.updatedAt.isAfter(lastSyncedAt))
+                 habit.id,
+           }) {
     _listen();
   }
 
@@ -378,17 +402,7 @@ class GroupController {
       await refresh();
       return result;
     } catch (error) {
-      final mapped = mapSupabaseGroupError(error);
-      await _emitState(
-        _state.copyWith(
-          status: _state.hasCachedGroups
-              ? GroupControllerStatus.offline
-              : GroupControllerStatus.error,
-          errorCode: mapped.code,
-          errorMessage: groupErrorMessage(mapped.code),
-        ),
-      );
-      throw mapped;
+      throw mapSupabaseGroupError(error);
     }
   }
 
@@ -420,6 +434,11 @@ class GroupController {
     }
 
     final callerId = _account!.userId;
+    final linkableHabitIds = await _readLinkableHabitIds(
+      _localHabits!,
+      _account!.lastSyncedAt,
+    );
+    if (_disposed || revision != _derivationRevision) return;
     final overviews = <GroupOverviewState>[];
     for (final cachedGroup in _groups!) {
       if (focusGroupId != null && cachedGroup.id != focusGroupId) continue;
@@ -517,6 +536,13 @@ class GroupController {
                     progress.member.userId == callerId &&
                     progress.member.role == GroupRole.owner,
               ),
+          activeInvite: invites
+              .where(
+                (invite) =>
+                    invite.revokedAtUtc == null &&
+                    invite.expiresAtUtc.isAfter(_clock.nowUtc()),
+              )
+              .lastOrNull,
         ),
       );
     }
@@ -544,6 +570,7 @@ class GroupController {
         groups: List<GroupOverviewState>.unmodifiable(overviews),
         lastUpdated: _lastUpdated,
         isRefreshing: _isRefreshing,
+        linkableHabitIds: Set<String>.unmodifiable(linkableHabitIds),
       ),
     );
   }

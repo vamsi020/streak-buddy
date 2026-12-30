@@ -3,7 +3,7 @@ id: 005-habit-groups-opt-in-squads-shared-streak-team-shield
 title: Habit Groups — Opt-In Squads, Shared Streak & Team Shield
 status: in_progress
 created: 2026-12-29T23:47:11.245Z
-updated: 2026-12-30T18:13:31.968Z
+updated: 2026-12-30T22:26:24.763Z
 issue: 17
 ---
 
@@ -81,19 +81,20 @@ All RPCs are `authenticated`, `SECURITY DEFINER`, `SET search_path = ''`, and us
 
 Design tier: handoff
 
-> Two-layer handoff bundle: `.open-factory/design/005-habit-groups-opt-in-squads-shared-streak-team-shield/` (authored universal `flows.md` first, then `screens/*.md` contracts, `system-delta.md`, `README.md`, and Penpot Light/Dark boards). **Penpot design must be visually approved by the user before Flutter groups UI code (G7).**
+> Two-layer handoff bundle: `.open-factory/design/005-habit-groups-opt-in-squads-shared-streak-team-shield/` (authored universal `flows.md` first, then `screens/*.md` contracts, `system-delta.md`, `README.md`, and Penpot Light/Dark boards). **User visually approved the simplified single-title header hierarchy, the /profile Habit Groups entry point, and the no-4th-bottom-nav proposal on 2026-12-30.**
 
 ### Layer 1 — Universal UX & User Flows
-- **Create or join:** choose which personal habit counts (own, synced, active, non-reflection), with a plain statement that others see only your handle and the days you completed it; no second check-in (ADR 015).
+- **Create:** choose which personal habit counts (own, synced, active, non-reflection), with a plain statement that others see only your handle and the days you completed it; no second check-in (ADR 015).
+- **Join (approved implementation adjustment):** a single final-action form accepts the invite code and linked personal habit together, then commits exactly once via `join_habit_group`. No pre-join server preview is shown because G6/G3 expose no invite-preview/read contract; existing frozen RPC errors remain the authoritative recovery path.
 - **Group overview:** shared all-members streak, team shield pool (start 1, cap 3), today's or this week's progress by pseudonymous handle in stable alphabetical order (no rankings), owner invite controls, change linked habit, leave.
 - **States:** cloud sync off, offline cached (with last update time), waiting for the day/week to end everywhere (final after 12:00 UTC next day), relink needed, empty, loading/error, and exact calm RPC error copy.
 - **Tone:** non-competitive, no rankings, no blame for a missed period, no chat, zero reflection content, no Pulse references.
 
 ### Layer 2 — Slate Kinetic Platform Proposals
 - Existing `Sb*` components, Light/Dark/System, `FontFeature.tabularFigures()` on shared streak/shields/counts, status never color-only, 48dp targets, 2.0x text scaling unclipped, WCAG AA.
-- **Routes:** `/groups`, `/groups/:id` behind the Device-Loss Disclosure guard; proposed `/profile` `Habit Groups` entry card; **no 4th `SbBottomNav` tab** (`Today`, `Badges`, `Profile` unchanged).
-- **Penpot source:** file `6dc54a08-32ae-8112-8009-288afd111cfa`, page `Refined - Slate Kinetic (Slice 6 — Habit Groups)` (`f4457407-fc3d-80df-8009-2d455c3018b7`); board-scoped PNG exports under `.open-factory/design/005-habit-groups-opt-in-squads-shared-streak-team-shield/prototype/exports/`.
-  - Board 1 `Slate Kinetic Slice 6 — Groups Home & Empty (Dark & Light)` (`f4457407-fc3d-80df-8009-2d46344a3b1b`)
+- **Routes:** `/groups`, `/groups/:id` behind the Device-Loss Disclosure guard; approved `/profile` `Habit Groups` entry card; **no 4th `SbBottomNav` tab** (`Today`, `Badges`, `Profile` unchanged).
+- Approved app-header simplification: one contextual title per pushed screen; no duplicated route title and no repeated micro-subtitle.
+- **Penpot source:** file `6dc54a08-32ae-8112-8009-288afd111cfa`, page `Refined - Slate Kinetic (Slice 6 — Habit Groups)` (`f4457407-fc3d-80df-8009-2d455c3018b7`); 5 board-scoped exports under the design bundle.
 
 ## Non-functional requirements and security
 

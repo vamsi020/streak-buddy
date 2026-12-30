@@ -37,26 +37,34 @@ This two-layer UX/UI design handoff covers **G5 — Penpot design handoff: group
 - **Penpot file:** `streak-app-designs` — file ID `6dc54a08-32ae-8112-8009-288afd111cfa`
 - **Existing approved pages (referenced, not modified):** `Refined - Slate Kinetic` (`9297c3a8-3dfe-8025-8009-290b27f24c65`), Slice 1 (`9297c3a8-3dfe-8025-8009-29b4c138f04a`), Slice 2 (`e186197b-8246-8025-8009-2aa0de5728fd`), Slice 3 (`f4457407-fc3d-80df-8009-2c54fce012ae`), Slice 4 (`f4457407-fc3d-80df-8009-2cdee57ea5db`), Slice 5 (`f4457407-fc3d-80df-8009-2cfa44541eb8`).
 - **New page:** **`Refined - Slate Kinetic (Slice 6 — Habit Groups)`** — page ID **`f4457407-fc3d-80df-8009-2d455c3018b7`**
-- **Boards (all Light + Dark, 4 phone frames per board, 390×900 frames, exported board-scoped — never page-scoped):**
-  1. **Board 1 — `Slate Kinetic Slice 6 — Groups Home & Empty (Dark & Light)`** — ID `f4457407-fc3d-80df-8009-2d46344a3b1b`
-     - Frames: `1A Groups — Populated (Dark)` (`f4457407-fc3d-80df-8009-2d46345bfcde`), `1B Groups — Populated (Light)` (`f4457407-fc3d-80df-8009-2d463701dbcc`), `1C Groups — Empty (Dark)` (`f4457407-fc3d-80df-8009-2d4638f65082`), `1D Groups — Empty (Light)` (`f4457407-fc3d-80df-8009-2d463a145440`)
-     - Export: `prototype/exports/board-1-groups-home-and-empty.png` (pending Penpot export)
-  2. **Board 2 — `Slate Kinetic Slice 6 — Cloud Sync Off & Offline Cached (Dark & Light)`** — ID pending creation
-     - Frames: `2A Cloud Sync Off (Dark)`, `2B Cloud Sync Off (Light)`, `2C Offline Cached · Last Updated (Dark)`, `2D Offline Cached · Last Updated (Light)`
-     - Export: `prototype/exports/board-2-cloud-off-and-offline-cached.png`
-  3. **Board 3 — `Slate Kinetic Slice 6 — Create & Join With Habit Choice (Dark & Light)`** — ID pending creation
-     - Frames: `3A Create a Group (Dark)`, `3B Create a Group (Light)`, `3C Join With a Code (Dark)`, `3D Join With a Code (Light)`
-     - Export: `prototype/exports/board-3-create-and-join.png`
-  4. **Board 4 — `Slate Kinetic Slice 6 — Overview: Waiting & Relink Needed (Dark & Light)`** — ID pending creation
-     - Frames: `4A Overview — Waiting for Day to End (Dark)`, `4B Overview — Waiting for Day to End (Light)`, `4C Overview — Relink Needed (Dark)`, `4D Overview — Relink Needed (Light)`
-     - Export: `prototype/exports/board-4-overview-waiting-and-relink.png`
-  5. **Board 5 — `Slate Kinetic Slice 6 — Invite, Leave, Loading & Error (Dark & Light)`** — ID pending creation
-     - Frames: `5A Invite Controls + Leave Sheet (Dark)`, `5B Invite Controls + Leave Sheet (Light)`, `5C Loading & Error (Dark)`, `5D Loading & Error (Light)`
-     - Export: `prototype/exports/board-5-invite-leave-loading-error.png`
+- **Boards (all Light + Dark, 4 phone frames per board, each 390×900, exported board-scoped — never page-scoped):**
+  1. **Board 1 — `Slate Kinetic Slice 6 — Groups Home & Empty (Dark & Light)`** — ID `0fbc4526-1b04-80a1-8009-2d8367b2598c`
+     - Frames: `1A Groups — Populated (Dark)` (`0fbc4526-1b04-80a1-8009-2d8367da98ca`), `1B Groups — Populated (Light)` (`0fbc4526-1b04-80a1-8009-2d83695f40c3`), `1C Groups — Empty (Dark)` (`0fbc4526-1b04-80a1-8009-2d836abde690`), `1D Groups — Empty (Light)` (`0fbc4526-1b04-80a1-8009-2d836b51c47a`).
+     - Export: [board-1-groups-home-and-empty.png](prototype/exports/board-1-groups-home-and-empty.png).
+  2. **Board 2 — `Slate Kinetic Slice 6 — Cloud Sync Off & Offline Cached (Dark & Light)`** — ID `0fbc4526-1b04-80a1-8009-2d83897cc91e`
+     - Frames: `2A Cloud Sync Off (Dark)` (`0fbc4526-1b04-80a1-8009-2d838996da33`), `2B Cloud Sync Off (Light)` (`0fbc4526-1b04-80a1-8009-2d838ac87706`), `2C Offline Cached · Last Updated (Dark)` (`0fbc4526-1b04-80a1-8009-2d838c00b60c`), `2D Offline Cached · Last Updated (Light)` (`0fbc4526-1b04-80a1-8009-2d838d3fe9df`).
+     - Export: [board-2-cloud-off-and-offline-cached.png](prototype/exports/board-2-cloud-off-and-offline-cached.png).
+  3. **Board 3 — `Slate Kinetic Slice 6 — Create & Join With Habit Choice (Dark & Light)`** — ID `0fbc4526-1b04-80a1-8009-2d83ae1524cf`
+     - Frames: `3A Create a Group (Dark)` (`0fbc4526-1b04-80a1-8009-2d83ae3a2b90`), `3B Create a Group (Light)` (`0fbc4526-1b04-80a1-8009-2d83af7865e9`), `3C Join With a Code (Dark)` (`0fbc4526-1b04-80a1-8009-2d83b0b6c94d`), `3D Join With a Code (Light)` (`0fbc4526-1b04-80a1-8009-2d83b1c99c87`).
+     - Export: [board-3-create-and-join.png](prototype/exports/board-3-create-and-join.png).
+  4. **Board 4 — `Slate Kinetic Slice 6 — Overview Waiting & Relink Needed (Dark & Light)`** — ID `0fbc4526-1b04-80a1-8009-2d83d467d7c3`
+     - Frames: `4A Overview — Waiting (Dark)` (`0fbc4526-1b04-80a1-8009-2d83d489de60`), `4B Overview — Waiting (Light)` (`0fbc4526-1b04-80a1-8009-2d83d5d725b1`), `4C Overview — Relink Needed (Dark)` (`0fbc4526-1b04-80a1-8009-2d83d70fa7f2`), `4D Overview — Relink Needed (Light)` (`0fbc4526-1b04-80a1-8009-2d83d8922dc0`).
+     - Export: [board-4-overview-waiting-and-relink.png](prototype/exports/board-4-overview-waiting-and-relink.png).
+  5. **Board 5 — `Slate Kinetic Slice 6 — Invite, Leave, Loading & Error (Dark & Light)`** — ID `0fbc4526-1b04-80a1-8009-2d84192f3d7d`
+     - Frames: `5A Invite + Leave Sheet (Dark)` (`0fbc4526-1b04-80a1-8009-2d841952df6a`), `5B Invite + Leave Sheet (Light)` (`0fbc4526-1b04-80a1-8009-2d841a744a06`), `5C Loading & Error (Dark)` (`0fbc4526-1b04-80a1-8009-2d841b7756cb`), `5D Loading & Error (Light)` (`0fbc4526-1b04-80a1-8009-2d841c3a70b4`).
+     - Export: [board-5-invite-leave-loading-error.png](prototype/exports/board-5-invite-leave-loading-error.png).
 
 ## Visual inspection performed
 
-> To be completed once all five board-scoped PNG exports are generated and inspected. Board-scoped `export_shape` only (never `shapeId: "page"`). All icons use inline SVG paths (`penpot.createShapeFromSvg` with `resize(size, size)`), pills use DM Sans with explicit widths, and checkmarks use SVG paths (no tofu glyphs).
+All five board-scoped PNGs were re-exported and opened with the repository image reader on 2026-12-30. No page-scoped export was used. Penpot hierarchy was re-read after save: exactly 5 boards, 4 phone-frame children each, all 390×900 and parented to the correct board. Supported Space Grotesk, DM Sans, and Space Mono variants were queried; text uses valid 400/600/700 weights. Every icon/checkmark is an inline SVG group resized after creation; no emoji or glyph-dependent checkmarks are used.
+
+1. **Board 1:** Populated and empty states are complete in Dark and Light. All four frames render; no blank canvas, clipping, overlap, or tofu. Privacy copy precedes group content; cards expose shared streak + shields + icon/text status without ranks; both create/join actions remain legible; Light body links use `#8C2D04`.
+2. **Board 2:** All cloud-off and offline-cached frames render. Cloud-off copy has a real `Turn on cloud sync` action; offline copy names the last update and withholds management. Cached cards remain readable; no dead create/join buttons, clipped banner text, or missing glyphs.
+3. **Board 3:** Create fields, tabular counters, Daily/Weekly choice, privacy statement, and two own-habit options are visible. Join frames show the validated group preview plus the same habit picker. Selection uses border + radio/check treatment, and `Create group` / `Join group` remain 48dp visual targets.
+4. **Board 4:** Waiting variants show `Waiting for the day to end everywhere` and the `12:00 UTC the next day` rule. Per-handle rows are alphabetical with icon+text states and no rankings. Relink variants keep the member present, state that personal progress is untouched, and expose `Choose a habit` without blame.
+5. **Board 5:** Owner invite frames show the 8-character code, 7-day expiry, Copy/Revoke separation, and a Leave sheet with safe `Stay` plus destructive `Leave group`. Loading frames contain neutral skeletons with no fake values; error frames contain calm retry/reassurance copy. Both themes are unclipped and use approved Slate Kinetic error/status tokens.
+
+**Degraded assurance:** static Penpot inspection is at 1.0x geometry. Actual Flutter `2.0x` intrinsic wrapping, keyboard insets, assistive traversal, focus trapping, dynamic type, and runtime contrast must be verified in G7.
 
 ## Accessibility and contrast notes
 

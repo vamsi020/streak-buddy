@@ -3,7 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/clock/clock_provider.dart';
 import '../../../core/config/supabase_config.dart';
 import '../../../core/config/supabase_providers.dart';
+import '../../../core/database/app_database.dart';
 import '../../../core/database/database_provider.dart';
+import '../../../domain/models/habit_models.dart';
+import '../../habits/data/habit_repository.dart';
 import '../../account/application/account_providers.dart';
 import '../../check_ins/application/check_in_controller.dart';
 import '../../habits/application/habit_providers.dart';
@@ -42,6 +45,9 @@ final groupsControllerProvider = Provider<GroupController>((ref) {
     checkInRepository: ref.watch(checkInRepositoryProvider),
     accountRepository: ref.watch(cloudAccountRepositoryProvider),
     cloudMode: ref.watch(supabaseConfigProvider).cloudMode,
+    readLinkableHabitIds: _groupLinkableHabitReader(
+      ref.watch(appDatabaseProvider),
+    ),
   );
   ref.onDispose(controller.dispose);
   return controller;
@@ -60,6 +66,9 @@ final groupOverviewControllerProvider =
         checkInRepository: ref.watch(checkInRepositoryProvider),
         accountRepository: ref.watch(cloudAccountRepositoryProvider),
         cloudMode: ref.watch(supabaseConfigProvider).cloudMode,
+        readLinkableHabitIds: _groupLinkableHabitReader(
+          ref.watch(appDatabaseProvider),
+        ),
         focusGroupId: groupId,
       );
       ref.onDispose(controller.dispose);
@@ -67,10 +76,36 @@ final groupOverviewControllerProvider =
     });
 
 final groupsStateProvider = StreamProvider<GroupControllerState>((ref) {
-  return ref.watch(groupsControllerProvider).stream;
+  final controller = ref.watch(groupsControllerProvider);
+  return Stream<GroupControllerState>.multi((sink) {
+    sink.add(controller.state);
+    sink.addStream(controller.stream);
+  });
 });
+
+Future<Set<String>> Function(List<Habit>, DateTime?) _groupLinkableHabitReader(
+  AppDatabase database,
+) => (habits, lastSyncedAt) async {
+  if (lastSyncedAt == null) return const <String>{};
+  final query = database.select(database.syncOutbox)
+    ..where((row) => row.entityType.equals('habit'));
+  final pending = await query.get();
+  final pendingIds = pending.map((row) => row.entityId).toSet();
+  return <String>{
+    for (final habit in habits)
+      if (habit.isActive &&
+          habit.habitKind == HabitKind.standard &&
+          !habit.updatedAt.isAfter(lastSyncedAt) &&
+          !pendingIds.contains(habit.id))
+        habit.id,
+  };
+};
 
 final groupOverviewStateProvider =
     StreamProvider.family<GroupControllerState, String>((ref, groupId) {
-      return ref.watch(groupOverviewControllerProvider(groupId)).stream;
+      final controller = ref.watch(groupOverviewControllerProvider(groupId));
+      return Stream<GroupControllerState>.multi((sink) {
+        sink.add(controller.state);
+        sink.addStream(controller.stream);
+      });
     });

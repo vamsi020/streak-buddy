@@ -104,6 +104,8 @@ void main() {
       expect(overview.isOwner, isTrue);
       expect(overview.needsRelink, isFalse);
       expect(overview.ownCompletedToday, isFalse);
+      expect(overview.activeInvite, isNull);
+      expect(overview.isInviteActive, isFalse);
 
       await checkIns.checkInToday(habitId: overview.ownLink!.habitId);
       await _waitFor(() => groups.state.groups.single.ownCompletedToday);
@@ -330,9 +332,10 @@ void main() {
           ),
         ),
       );
+      expect(groups.state.status, GroupControllerStatus.ready);
       expect(groups.state.groups, hasLength(1));
-      expect(groups.state.errorCode, 'not_owner');
-      expect(groups.state.errorMessage, isNot(contains('token')));
+      expect(groups.state.errorCode, isNull);
+      expect(groups.state.errorMessage, isNull);
     },
   );
 }
