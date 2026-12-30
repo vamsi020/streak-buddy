@@ -3,7 +3,7 @@ id: design-system
 title: Design System & Flutter UI Conventions
 status: active
 paths: [lib/core/theme/, lib/features/]
-updated: 2026-12-30T15:00:00.000Z
+updated: 2026-12-30T17:32:44.288Z
 ---
 ## Purpose
 Governs Streak Buddy's cross-platform Flutter visual language (**"Slate Kinetic"** — refined Light & Dark themes), semantic color/spacing/radii tokens, responsive breakpoints, Penpot-first design refinement gate, and accessibility invariants across iOS & Android.
@@ -75,6 +75,7 @@ Governs Streak Buddy's cross-platform Flutter visual language (**"Slate Kinetic"
 - **Invariants:** Persistent **Approximate location & privacy** legend in every state (IP-derived approximate region, VPN/proxy skew, 20+ distinct contributors, nearest-5 rounding, no raw IP stored/logged); exact suppressed copy `Not enough contributors yet in this region` (never render `0`); country remainder labeled `Other areas in <country name>` when that country's regions are also shown; mixed suppression renders cells + neutral exact-copy banner; no persisted heatmap/index cache (offline shows truthful Retry placeholder, methodology renders bundled `v1` method + caveats offline); unknown future `weights_version` displayed verbatim; methodology always shows named dimensions, confidence bands, and non-diagnostic caveats; no individual/sub-threshold scores.
 
 ## Slice 5 Reflection Ritual Extension (Spec 006 / Issue #16)
+
 - **Approved Penpot Source:** File `6dc54a08-32ae-8112-8009-288afd111cfa`, page **`Refined - Slate Kinetic (Slice 5 — Reflection Ritual)`** (`f4457407-fc3d-80df-8009-2cfa44541eb8`), 5 Light/Dark boards exported board-scoped to `.open-factory/design/006-reflection-habit-unified-ritual-home/prototype/exports/` and approved by the user (handoff docs `README.md`, `flows.md`, `system-delta.md`, `screens/*`):
   - Board 1 `Slate Kinetic Slice 5 — Habit Form Type & Reflection Habit Card (Dark & Light)` (`f4457407-fc3d-80df-8009-2cfc72c410ce`)
   - Board 2 `Slate Kinetic Slice 5 — Edit Type Locked & Reflection Checked In (Dark & Light)` (`f4457407-fc3d-80df-8009-2cfc7b3298a4`)
@@ -91,3 +92,8 @@ Governs Streak Buddy's cross-platform Flutter visual language (**"Slate Kinetic"
   - `/ritual` states: skeleton `Loading your ritual…`, success/empty, local-read error `Couldn't load your ritual` + `Retry` + `Your data is still on this device — nothing was changed.`; no offline placeholder, no fake counters while loading/error. Day rollover/app resume refresh wired.
   - Responsive: compact single column; medium centered `maxWidth: 720dp`; wide `maxWidth: 1040dp` with left Weekly Reset + Habits / right Reflections, reading order Weekly Reset -> Habits -> Reflections. 2.0x unclipped, 48dp targets, WCAG AA contrast, semantics headers/counter labels/liveRegions, status never color-only.
   - Light-mode link/label delta: `brandOnPrimaryContainer` (`#8C2D04`) for body-size links/outlined labels on Light surfaces (`context.sbLinkColor`); `brandPrimary` remains for fills and non-text accents; Dark links use `brandPrimary`.
+
+## Slice 6 Habit Groups Extension (Spec 005 / Issue #17)
+- **Design tier:** `handoff` (G5). Reuse the approved Slate Kinetic file `6dc54a08-32ae-8112-8009-288afd111cfa` and extend it with a dedicated `Refined - Slate Kinetic (Slice 6 — Habit Groups)` page; export board-scoped Light/Dark PNGs to `.open-factory/design/005-habit-groups-opt-in-squads-shared-streak-team-shield/prototype/exports/` and obtain explicit user visual approval before writing Flutter groups UI.
+- **Planned surfaces & routes:** `/groups` (list, create, join) and `/groups/:id` (overview, invite controls, link change, leave), behind the Device-Loss Disclosure guard; no 4th `SbBottomNav` tab.
+- **Tone & invariants:** non-competitive, no rankings, no shame/loss framing, no chat, pseudonymous handles only, zero reflection content. Shared streak + team shield pool shown with `FontFeature.tabularFigures()`, status never color-only, 48dp targets, 2.0x text unclipped, WCAG AA Light/Dark. States: cloud sync off, offline cached (with last update time), waiting for day to end everywhere, relink needed, empty, loading/error.
