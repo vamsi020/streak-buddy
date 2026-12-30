@@ -154,7 +154,7 @@ void main() {
         (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
           'user_version',
         ),
-        7,
+        8,
       );
       final columns = await db
           .customSelect("PRAGMA table_info('habit_pause_periods')")
@@ -209,7 +209,7 @@ void main() {
           (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
             'user_version',
           ),
-          7,
+          8,
         );
         final outbox = await db.select(db.syncOutbox).getSingle();
         expect(outbox.id, 'outbox-v2');
@@ -247,7 +247,7 @@ void main() {
           (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
             'user_version',
           ),
-          7,
+          8,
         );
         expect(await db.select(db.habits).get(), hasLength(1));
         expect(await db.select(db.habitPausePeriods).get(), hasLength(1));
@@ -336,7 +336,7 @@ void main() {
           (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
             'user_version',
           ),
-          7,
+          8,
         );
         final account = await db.select(db.cloudAccount).getSingle();
         expect(account.accountState, 'anonymous_cloud');
@@ -419,7 +419,7 @@ void main() {
           (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
             'user_version',
           ),
-          7,
+          8,
         );
         final account = await db.select(db.cloudAccount).getSingle();
         expect(account.accountState, 'claimed');
@@ -466,7 +466,7 @@ void main() {
           (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
             'user_version',
           ),
-          7,
+          8,
         );
       },
     );
@@ -626,7 +626,7 @@ void main() {
         (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
           'user_version',
         ),
-        7,
+        8,
       );
 
       final habit = await db.select(db.habits).getSingle();
@@ -746,7 +746,7 @@ void main() {
         (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
           'user_version',
         ),
-        7,
+        8,
       );
     });
 
@@ -923,7 +923,7 @@ void main() {
       },
     );
 
-    test('creates all 8 tables and check_ins / sync_outbox indexes', () async {
+    test('creates all 19 tables and core / group indexes', () async {
       final tableRows = await db
           .customSelect(
             "SELECT name FROM sqlite_master WHERE type = 'table' "
@@ -947,13 +947,21 @@ void main() {
           'badge_unlocks',
           'sync_outbox',
           'reflection_activity_days',
+          'habit_groups',
+          'habit_group_members',
+          'habit_group_links',
+          'habit_group_checkins',
+          'habit_group_invites',
         }),
       );
 
       final indexRows = await db
           .customSelect(
             "SELECT name FROM sqlite_master WHERE type = 'index' "
-            "AND name IN ('idx_check_ins_habit_date', 'idx_sync_outbox_drain')",
+            "AND name IN ('idx_check_ins_habit_date', 'idx_sync_outbox_drain', "
+            "'idx_habit_group_members_one_active', "
+            "'idx_habit_group_members_one_active_owner', "
+            "'idx_habit_group_checkins_active')",
           )
           .get();
 
@@ -962,6 +970,9 @@ void main() {
         containsAll(<String>{
           'idx_check_ins_habit_date',
           'idx_sync_outbox_drain',
+          'idx_habit_group_members_one_active',
+          'idx_habit_group_members_one_active_owner',
+          'idx_habit_group_checkins_active',
         }),
       );
     });

@@ -6,6 +6,11 @@ import 'tables/check_ins_table.dart';
 import 'tables/cloud_account_table.dart';
 import 'tables/habits_table.dart';
 import 'tables/habit_pause_periods_table.dart';
+import 'tables/habit_group_checkins_table.dart';
+import 'tables/habit_group_invites_table.dart';
+import 'tables/habit_group_links_table.dart';
+import 'tables/habit_group_members_table.dart';
+import 'tables/habit_groups_table.dart';
 import 'tables/identity_profile_table.dart';
 import 'tables/pulse_drafts_table.dart';
 import 'tables/pulse_key_envelope_meta_table.dart';
@@ -22,6 +27,11 @@ export 'tables/check_ins_table.dart';
 export 'tables/cloud_account_table.dart';
 export 'tables/habits_table.dart';
 export 'tables/habit_pause_periods_table.dart';
+export 'tables/habit_group_checkins_table.dart';
+export 'tables/habit_group_invites_table.dart';
+export 'tables/habit_group_links_table.dart';
+export 'tables/habit_group_members_table.dart';
+export 'tables/habit_groups_table.dart';
 export 'tables/identity_profile_table.dart';
 export 'tables/pulse_drafts_table.dart';
 export 'tables/pulse_key_envelope_meta_table.dart';
@@ -74,6 +84,11 @@ void _validateMigrationUtcTimestamp(
     PulseDrafts,
     PulseKeyEnvelopeMeta,
     ReflectionActivityDays,
+    HabitGroups,
+    HabitGroupMembers,
+    HabitGroupLinks,
+    HabitGroupCheckins,
+    HabitGroupInvites,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -86,7 +101,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   Future<void> _validateHabitAuditTimestamps() async {
     final rows = await customSelect(
@@ -123,10 +138,33 @@ class AppDatabase extends _$AppDatabase {
     }
   }
 
+  /// Creates the partial unique index mirroring the server's one-active-row
+  /// invariant for `(group_id, user_id)`. Declared here rather than via
+  /// `@TableIndex` because SQLite partial indexes need a `WHERE` clause.
+  Future<void> _createHabitGroupIndexes() async {
+    await customStatement('''
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_habit_group_members_one_active
+      ON habit_group_members(group_id, user_id) WHERE left_at IS NULL
+    ''');
+    await customStatement('''
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_habit_group_members_one_active_owner
+      ON habit_group_members(group_id) WHERE left_at IS NULL AND role = 'owner'
+    ''');
+    await customStatement('''
+      CREATE INDEX IF NOT EXISTS idx_habit_group_members_active_user
+      ON habit_group_members(user_id, joined_at) WHERE left_at IS NULL
+    ''');
+    await customStatement('''
+      CREATE INDEX IF NOT EXISTS idx_habit_group_checkins_active
+      ON habit_group_checkins(group_id, local_date) WHERE deleted_at IS NULL
+    ''');
+  }
+
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (Migrator m) async {
       await m.createAll();
+      await _createHabitGroupIndexes();
     },
     onUpgrade: (Migrator m, int from, int to) async {
       await transaction(() async {
@@ -249,6 +287,18 @@ class AppDatabase extends _$AppDatabase {
             CHECK (habit_kind IN ('standard', 'reflection'))
           ''');
           await m.createTable(reflectionActivityDays);
+        }
+
+        if (from < 8) {
+          // Additive cached Habit Groups tables (spec 005, G1). Existing habits,
+          // check-ins, shields, badges, outbox, and Pulse rows are untouched.
+          // No `sync_outbox` entity types are added (ADR 015).
+          await m.createTable(habitGroups);
+          await m.createTable(habitGroupMembers);
+          await m.createTable(habitGroupLinks);
+          await m.createTable(habitGroupCheckins);
+          await m.createTable(habitGroupInvites);
+          await _createHabitGroupIndexes();
         }
       });
     },

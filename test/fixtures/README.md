@@ -212,3 +212,33 @@ ADR 016), matching `supabase/tests/008_pulse_index.sql`:
 - **SQL black-box (QA):** `supabase/tests/013_qa_reflection_ritual.sql` (`./supabase/tests/run.sh`).
 - **Flutter black-box (QA):** `test/qa/reflection_ritual_domain_blackbox_test.dart`, `test/qa/reflection_ritual_persistence_blackbox_test.dart`, `test/qa/reflection_ritual_sync_lifecycle_blackbox_test.dart`, `test/qa/reflection_ritual_ui_blackbox_test.dart` (`flutter test test/qa`).
 - **Local-stack E2E:** `./scripts/run-local-e2e.sh` exercises live Spec 006 `habit_kind`, `pulse_activity_sync`, claim union, new-device restore, and cloud-deletion scenarios.
+
+## `group_rpc_wire_vectors.json`
+
+Frozen G1 schema, RPC signature, limit, error-code, Crockford Base32 invite
+code, and privacy-allowlist contract for Habit Groups (spec 005, ADR 015).
+Pins all 8 RPC names/parameter lists, the 6 server tables and their columns,
+zero Pulse table references, zero added `sync_outbox` types, and a sample
+`groups_pull` snapshot. G3 implements the RPC bodies against these names;
+G6 uses `lib/domain/groups/group_wire.dart` to encode requests and decode the
+snapshot.
+
+### Verification (Spec 005 G1)
+- **Dart:** `test/domain/groups/group_models_test.dart`
+- **SQL:** `supabase/tests/014_habit_groups_schema_rls.sql` (`./supabase/tests/run.sh`)
+
+## `group_streak_vectors.json`
+
+Shared deterministic streak and team-shield vectors frozen in G1 for G2's pure-Dart
+`GroupStreakEngine.evaluate` (spec 005). Each vector pins group frequency/target,
+member `joined_date`/`left_date`, active check-in dates, `today_local_date`,
+`now_utc` (for the 12:00 UTC next-day judgment gate), and expected
+`current_streak_periods`, `shields_remaining`, `earning_run_periods`, and
+per-period `status`/`required`/`completed`/`shield_used`/`shield_earned`:
+
+- 9 consecutive completed daily periods earning one shield (start 1 → 2, run 2).
+- One shielded miss followed by an unshielded miss that resets the streak.
+- A member joining mid-period not required until the next period.
+- Weekly `weekly_target = 3` with a shielded miss and an open current week.
+- Open period before 12:00 UTC next day vs. late sync at 12:00 UTC correcting it.
+- Leaver history plus a skipped period with no required members.
