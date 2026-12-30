@@ -33,7 +33,10 @@ enum PulseIndexLoadStatus { loading, loaded, offline, error }
 /// [method] is always non-null: when the remote method cannot be loaded
 /// (offline, unavailable, missing, or error) it falls back to the bundled
 /// pure-Dart [kPulseIndexMethodV1] so dimension definitions, weights, and
-/// caveats remain readable. No snapshot cache is persisted.
+/// caveats remain readable. Offline states always expose the bundled `v1`
+/// mirror (never a remote version labeled as bundled) and empty [snapshots];
+/// loaded [snapshots] are restricted to the latest published `period_key`.
+/// No snapshot cache is persisted.
 final class PulseIndexDataState {
   final PulseIndexMethod method;
   final List<PulseIndexSnapshot> snapshots;
@@ -194,13 +197,41 @@ class PulseIndexController extends Notifier<PulseIndexDataState> {
       fetchedSnapshots = snapshotsOutcome.value ?? const <PulseIndexSnapshot>[];
     }
 
+    // In an offline state the UI renders the bundled methodology mirror, so
+    // expose the bundled v1 method even if a remote method row loaded before
+    // another request failed with an offline error. Never label a remote
+    // non-v1 version as bundled. Offline states also never expose snapshots.
+    final effectiveMethod = isOffline
+        ? kPulseIndexMethodV1
+        : fetchedMethod ?? kPulseIndexMethodV1;
+    final effectiveSnapshots = isOffline
+        ? const <PulseIndexSnapshot>[]
+        : _latestPeriodOnly(fetchedSnapshots);
+
     state = PulseIndexDataState(
-      method: fetchedMethod ?? kPulseIndexMethodV1,
-      snapshots: fetchedSnapshots,
+      method: effectiveMethod,
+      snapshots: effectiveSnapshots,
       isLoading: false,
       isOffline: isOffline,
       error: error,
       hasLoaded: true,
+    );
+  }
+
+  /// Keeps only rows belonging to the newest `period_key` so state can never
+  /// mix published weeks, mirroring the production data source contract.
+  List<PulseIndexSnapshot> _latestPeriodOnly(
+    List<PulseIndexSnapshot> snapshots,
+  ) {
+    if (snapshots.length < 2) return snapshots;
+    var latestPeriod = snapshots.first.periodKey;
+    for (final snapshot in snapshots.skip(1)) {
+      if (snapshot.periodKey.compareTo(latestPeriod) > 0) {
+        latestPeriod = snapshot.periodKey;
+      }
+    }
+    return List<PulseIndexSnapshot>.unmodifiable(
+      snapshots.where((snapshot) => snapshot.periodKey == latestPeriod),
     );
   }
 

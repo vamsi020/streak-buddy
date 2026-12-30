@@ -45,9 +45,18 @@ class _PulseHeatmapScreenState extends ConsumerState<PulseHeatmapScreen> {
     _selectedWindow = kPulseHeatmapDefaultWindow;
     Future.microtask(() async {
       if (!mounted) return;
-      await ref
-          .read(pulseHeatmapControllerProvider.notifier)
-          .setQuery(window: _selectedWindow, topicId: null);
+      final controller = ref.read(pulseHeatmapControllerProvider.notifier);
+      final state = ref.read(pulseHeatmapControllerProvider);
+      final matchesQuery =
+          state.window == _selectedWindow && state.topicId == null;
+      // Avoid cancelling the controller's fresh in-flight initial load, but
+      // force a reload when re-entering the route with stale in-memory data.
+      if (matchesQuery && state.isLoading) return;
+      await controller.setQuery(
+        window: _selectedWindow,
+        topicId: null,
+        force: matchesQuery,
+      );
     });
   }
 
@@ -67,6 +76,26 @@ class _PulseHeatmapScreenState extends ConsumerState<PulseHeatmapScreen> {
       ref
           .read(pulseHeatmapControllerProvider.notifier)
           .setQuery(window: window, topicId: null),
+    );
+  }
+
+  /// Recovery action from the suppressed/empty card.
+  ///
+  /// Switching from `7d`/`30d` to `all` requests the new window; tapping it
+  /// while `all` is already selected still forces a fresh request instead of
+  /// leaving a dead control.
+  void _tryAllTime() {
+    if (_selectedWindow != PulseHeatmapWindow.all) {
+      setState(() => _selectedWindow = PulseHeatmapWindow.all);
+    }
+    unawaited(
+      ref
+          .read(pulseHeatmapControllerProvider.notifier)
+          .setQuery(
+            window: PulseHeatmapWindow.all,
+            topicId: null,
+            force: true,
+          ),
     );
   }
 
@@ -281,9 +310,7 @@ class _PulseHeatmapScreenState extends ConsumerState<PulseHeatmapScreen> {
     }
 
     if (response.cells.isEmpty) {
-      return SbEmptySuppressionCard(
-        onTryAllTime: () => _selectWindow(PulseHeatmapWindow.all),
-      );
+      return SbEmptySuppressionCard(onTryAllTime: _tryAllTime);
     }
 
     final sortedCells = [...response.cells]..sort((a, b) {
@@ -332,10 +359,17 @@ class _PulseHeatmapScreenState extends ConsumerState<PulseHeatmapScreen> {
             final cards = <Widget>[];
             for (var i = 0; i < sortedCells.length; i++) {
               final cell = sortedCells[i];
+              final sameTopicCells = response.cells
+                  .where(
+                    (other) =>
+                        other.topicId == cell.topicId &&
+                        other.periodKey == cell.periodKey,
+                  )
+                  .toList(growable: false);
               final isRemainder = _isCountryRemainder(
                 cell.regionCode,
                 cell.regionLevel,
-                response.cells,
+                sameTopicCells,
               );
               final topicLabel = topicLabels[cell.topicId] ?? cell.topicId;
               cards.add(
@@ -395,12 +429,14 @@ class _PulseHeatmapScreenState extends ConsumerState<PulseHeatmapScreen> {
     List<PulseHeatmapCell> cells,
   ) {
     if (regionLevel != PulseHeatmapRegionLevel.country) return false;
-    final prefix = '$regionCode-';
-    return cells.any(
-      (cell) =>
-          cell.regionLevel == PulseHeatmapRegionLevel.region &&
-          cell.regionCode.startsWith(prefix),
-    );
+    // The caller passes only cells of the same topic and period so a country
+    // remainder is never inferred from another topic's emitted regions.
+    return pulseHeatmapRegionDisplayLabel(
+          regionCode: regionCode,
+          regionLevel: regionLevel.wireValue,
+          cells: cells,
+        ) !=
+        regionCode;
   }
 }
 

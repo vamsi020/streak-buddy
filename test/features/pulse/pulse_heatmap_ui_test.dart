@@ -826,6 +826,7 @@ void main() {
 
         expect(find.text('Topic not found'), findsOneWidget);
         expect(find.text('Back to heatmap'), findsOneWidget);
+        expect(find.widgetWithText(FilledButton, 'Retry'), findsNothing);
         expectMinSize(
           tester,
           find.widgetWithText(FilledButton, 'Back to heatmap'),
@@ -835,6 +836,438 @@ void main() {
         await tester.tap(find.text('Back to heatmap'));
         await tester.pumpAndSettle();
         expect(find.text('Global heatmap'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'drill-down invalid_topic error renders not-found recovery without a Retry loop',
+      (tester) async {
+        final fake = FakePulseHeatmapRemoteDataSource();
+        fake.enqueueError(const PulseException('invalid_topic', 'bad topic'));
+        fake.enqueueResponse(vectorResponse('heatmap_30d_topic_drilldown'));
+        final container = await pumpApp(tester, fake: fake);
+        await openRoute(
+          tester,
+          container,
+          '/pulse/heatmap/not-a-real-topic?window=30d',
+        );
+
+        expect(find.text('Topic not found'), findsOneWidget);
+        expect(
+          find.text(
+            'This topic could not be found. It may have been renamed or '
+            'retired.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Back to heatmap'), findsOneWidget);
+        expect(find.widgetWithText(FilledButton, 'Retry'), findsNothing);
+        expectMinSize(
+          tester,
+          find.widgetWithText(FilledButton, 'Back to heatmap'),
+          reason: 'Back to heatmap',
+        );
+
+        await tester.tap(find.text('Back to heatmap'));
+        await tester.pumpAndSettle();
+        expect(find.text('Global heatmap'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'multi-topic remainder labeling is scoped to cells of the same topic',
+      (tester) async {
+        final response = PulseHeatmapResponse(
+          window: PulseHeatmapWindow.thirtyDays,
+          generatedAt: DateTime.utc(2026, 12, 30, 12),
+          cells: const <PulseHeatmapCell>[
+            PulseHeatmapCell(
+              topicId: 'climate',
+              regionCode: 'IN',
+              regionLevel: PulseHeatmapRegionLevel.country,
+              periodKey: '30d',
+              contributorsRounded: 20,
+              writingsRounded: 20,
+            ),
+            PulseHeatmapCell(
+              topicId: 'community',
+              regionCode: 'IN-MH',
+              regionLevel: PulseHeatmapRegionLevel.region,
+              periodKey: '30d',
+              contributorsRounded: 25,
+              writingsRounded: 30,
+            ),
+            PulseHeatmapCell(
+              topicId: 'community',
+              regionCode: 'IN',
+              regionLevel: PulseHeatmapRegionLevel.country,
+              periodKey: '30d',
+              contributorsRounded: 20,
+              writingsRounded: 25,
+            ),
+          ],
+          suppressedNotice: false,
+        );
+        final fake = FakePulseHeatmapRemoteDataSource()
+          ..enqueueResponse(response);
+        final container = await pumpApp(tester, fake: fake);
+        await openRoute(tester, container, AppRoutes.pulseHeatmap);
+
+        // Topic A's country cell has no same-topic region -> plain country.
+        final climateCountry = find.byKey(
+          const ValueKey<String>('heatmap-cell-climate-IN'),
+        );
+        expect(climateCountry, findsOneWidget);
+        expect(
+          find.descendant(of: climateCountry, matching: find.text('India')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: climateCountry,
+            matching: find.text('Other areas in India'),
+          ),
+          findsNothing,
+        );
+        expect(
+          find.descendant(
+            of: climateCountry,
+            matching: find.text('Country · Climate & Environment'),
+          ),
+          findsOneWidget,
+        );
+
+        // Topic B's region and country remainder both label as remainder.
+        final communityRegion = find.byKey(
+          const ValueKey<String>('heatmap-cell-community-IN-MH'),
+        );
+        expect(communityRegion, findsOneWidget);
+        expect(
+          find.descendant(
+            of: communityRegion,
+            matching: find.text('Maharashtra'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: communityRegion,
+            matching: find.text('Region · Community'),
+          ),
+          findsOneWidget,
+        );
+
+        final communityCountry = find.byKey(
+          const ValueKey<String>('heatmap-cell-community-IN'),
+        );
+        expect(communityCountry, findsOneWidget);
+        expect(
+          find.descendant(
+            of: communityCountry,
+            matching: find.text('Other areas in India'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: communityCountry,
+            matching: find.text('Country remainder · Community'),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'Try All time on heatmap issues a fresh request when All is already selected',
+      (tester) async {
+        final fake = FakePulseHeatmapRemoteDataSource()
+          ..onFetch = (call) => _emptyResponse(call.window);
+        final container = await pumpApp(tester, fake: fake);
+        await openRoute(tester, container, AppRoutes.pulseHeatmap);
+
+        await tester.tap(find.text('All'));
+        await tester.pumpAndSettle();
+        expect(fake.calls.last.window, PulseHeatmapWindow.all);
+        expect(find.text(kPulseHeatmapSuppressedCopy), findsOneWidget);
+
+        final callsBefore = fake.calls.length;
+        final tryAll = find.widgetWithText(FilledButton, 'Try All time');
+        await tester.ensureVisible(tryAll);
+        await tester.pumpAndSettle();
+        await tester.tap(tryAll);
+        await tester.pumpAndSettle();
+
+        expect(fake.calls.length, callsBefore + 1);
+        expect(
+          fake.calls.last,
+          const PulseHeatmapCall(window: PulseHeatmapWindow.all),
+        );
+        expect(
+          tester
+              .widget<SegmentedButton<PulseHeatmapWindow>>(
+                find.byType(SegmentedButton<PulseHeatmapWindow>),
+              )
+              .selected,
+          {PulseHeatmapWindow.all},
+        );
+      },
+    );
+
+    testWidgets(
+      'Try All time on drill-down issues a fresh request when All is already selected',
+      (tester) async {
+        final fake = FakePulseHeatmapRemoteDataSource()
+          ..onFetch = (call) => _emptyResponse(call.window);
+        final container = await pumpApp(tester, fake: fake);
+        await openRoute(
+          tester,
+          container,
+          '/pulse/heatmap/climate?window=all',
+        );
+
+        expect(fake.calls, hasLength(1));
+        expect(
+          fake.calls.last,
+          const PulseHeatmapCall(
+            window: PulseHeatmapWindow.all,
+            topicId: 'climate',
+          ),
+        );
+        expect(find.text(kPulseHeatmapSuppressedCopy), findsOneWidget);
+
+        final tryAll = find.widgetWithText(FilledButton, 'Try All time');
+        await tester.ensureVisible(tryAll);
+        await tester.pumpAndSettle();
+        await tester.tap(tryAll);
+        await tester.pumpAndSettle();
+
+        expect(fake.calls, hasLength(2));
+        expect(
+          fake.calls.last,
+          const PulseHeatmapCall(
+            window: PulseHeatmapWindow.all,
+            topicId: 'climate',
+          ),
+        );
+      },
+    );
+
+    testWidgets(
+      're-entering /pulse/heatmap forces a fresh fetch instead of reusing stale data',
+      (tester) async {
+        final fake = FakePulseHeatmapRemoteDataSource()
+          ..onFetch = (call) => vectorResponse('heatmap_30d_topic_drilldown');
+        final container = await pumpApp(tester, fake: fake);
+        await openRoute(tester, container, AppRoutes.pulse);
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Heatmap'));
+        await tester.pumpAndSettle();
+        expect(fake.calls, hasLength(1));
+        expect(find.text('London'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+        expect(find.byType(PulseHeatmapScreen), findsNothing);
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Heatmap'));
+        await tester.pumpAndSettle();
+        expect(fake.calls, hasLength(2));
+        expect(
+          fake.calls.last,
+          const PulseHeatmapCall(window: PulseHeatmapWindow.thirtyDays),
+        );
+        expect(find.text('London'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      're-entering topic drill-down forces a fresh topic fetch',
+      (tester) async {
+        final fake = FakePulseHeatmapRemoteDataSource()
+          ..onFetch = (call) => vectorResponse('heatmap_30d_topic_drilldown');
+        final container = await pumpApp(tester, fake: fake);
+        await openRoute(tester, container, AppRoutes.pulse);
+        final router = container.read(appRouterProvider);
+
+        unawaited(router.push('/pulse/heatmap/climate?window=30d'));
+        await tester.pumpAndSettle();
+        expect(fake.calls, hasLength(1));
+        expect(fake.calls.single.topicId, 'climate');
+
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+        expect(find.byType(PulseTopicDrilldownScreen), findsNothing);
+
+        unawaited(router.push('/pulse/heatmap/climate?window=30d'));
+        await tester.pumpAndSettle();
+        expect(fake.calls, hasLength(2));
+        expect(
+          fake.calls.last,
+          const PulseHeatmapCall(
+            window: PulseHeatmapWindow.thirtyDays,
+            topicId: 'climate',
+          ),
+        );
+      },
+    );
+
+    testWidgets(
+      'drill-down with top regions but an empty trend shows accurate trend-empty copy',
+      (tester) async {
+        final base = vectorResponse('heatmap_30d_topic_drilldown');
+        final response = PulseHeatmapResponse(
+          window: base.window,
+          generatedAt: base.generatedAt,
+          cells: base.cells,
+          suppressedNotice: false,
+          trend: const <PulseHeatmapTrendPoint>[],
+          topRegions: base.topRegions,
+          hasDrilldown: true,
+        );
+        final fake = FakePulseHeatmapRemoteDataSource()
+          ..enqueueResponse(response);
+        final container = await pumpApp(tester, fake: fake);
+        await openRoute(
+          tester,
+          container,
+          '/pulse/heatmap/climate?window=30d',
+        );
+
+        expect(find.text('No trend data for this window.'), findsNothing);
+        expect(find.text('No complete weekly trend yet.'), findsOneWidget);
+        expect(find.text('Writings trend'), findsOneWidget);
+        expect(find.byType(SbTrendBars), findsNothing);
+        expect(find.text('Top regions'), findsOneWidget);
+        expect(find.byType(SbTopRegionRow), findsNWidgets(5));
+        expect(find.text(kPulseHeatmapSuppressedCopy), findsNothing);
+        expect(find.byType(SbEmptySuppressionCard), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'heatmap and drill-down expose merged semantics, legend semantics, and live-region suppressed copy',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        try {
+          final loadedFake = FakePulseHeatmapRemoteDataSource()
+            ..enqueueResponse(vectorResponse('heatmap_30d_topic_drilldown'));
+          final loadedContainer = await pumpApp(tester, fake: loadedFake);
+          await openRoute(tester, loadedContainer, AppRoutes.pulseHeatmap);
+
+          expect(
+            find.bySemanticsLabel(
+              'Rank 1. London, Region, Climate & Environment. '
+              'Intensity level 3 of 5, Moderate. '
+              'About 30 contributors, about 30 writings. '
+              'Double tap to open Climate & Environment trends.',
+            ),
+            findsOneWidget,
+          );
+          expect(
+            find.bySemanticsLabel(
+              'Approximate location and privacy. '
+              'Approximate location from your IP region. '
+              'VPN or proxy may shift your region. '
+              'Only regions with 20+ distinct contributors. '
+              'Counts rounded to the nearest 5. '
+              'No raw IP is stored or logged.',
+            ),
+            findsOneWidget,
+          );
+          for (final fact in _privacyFacts) {
+            expect(find.text(fact), findsAtLeastNWidgets(1), reason: fact);
+          }
+
+          final drilldownFake = FakePulseHeatmapRemoteDataSource()
+            ..enqueueResponse(vectorResponse('heatmap_30d_topic_drilldown'));
+          final drilldownContainer = await pumpApp(
+            tester,
+            fake: drilldownFake,
+          );
+          await openRoute(
+            tester,
+            drilldownContainer,
+            '/pulse/heatmap/climate?window=30d',
+          );
+          expect(
+            find.bySemanticsLabel(
+              'London, Region, intensity level 3 of 5, Moderate. '
+              'About 30 contributors, about 30 writings.',
+            ),
+            findsOneWidget,
+          );
+
+          final suppressedFake = FakePulseHeatmapRemoteDataSource()
+            ..enqueueResponse(_emptyResponse(PulseHeatmapWindow.thirtyDays));
+          final suppressedContainer = await pumpApp(
+            tester,
+            fake: suppressedFake,
+          );
+          await openRoute(
+            tester,
+            suppressedContainer,
+            AppRoutes.pulseHeatmap,
+          );
+
+          final liveRegions = tester
+              .widgetList<Semantics>(find.byType(Semantics))
+              .where(
+                (widget) =>
+                    widget.properties.liveRegion == true &&
+                    (widget.properties.label ?? '').contains(
+                      kPulseHeatmapSuppressedCopy,
+                    ),
+              )
+              .toList(growable: false);
+          expect(liveRegions, isNotEmpty);
+          expect(
+            find.bySemanticsLabel(RegExp(kPulseHeatmapSuppressedCopy)),
+            findsOneWidget,
+          );
+        } finally {
+          semantics.dispose();
+        }
+      },
+    );
+
+    test(
+      'controller setQuery force re-requests an unchanged query',
+      () async {
+        final fake = FakePulseHeatmapRemoteDataSource();
+        fake.enqueueResponse(vectorResponse('heatmap_30d_topic_drilldown'));
+        fake.enqueueResponse(vectorResponse('heatmap_30d_topic_drilldown'));
+        final container = ProviderContainer(
+          overrides: [
+            pulseHeatmapRemoteDataSourceProvider.overrideWithValue(fake),
+          ],
+        );
+        final subscription = container.listen(
+          pulseHeatmapControllerProvider,
+          (_, _) {},
+        );
+        addTearDown(() {
+          subscription.close();
+          container.dispose();
+        });
+        await pumpEventQueue();
+        expect(fake.calls, hasLength(1));
+
+        final controller = container.read(
+          pulseHeatmapControllerProvider.notifier,
+        );
+        await controller.setQuery(window: PulseHeatmapWindow.thirtyDays);
+        expect(fake.calls, hasLength(1));
+
+        await controller.setQuery(
+          window: PulseHeatmapWindow.thirtyDays,
+          force: true,
+        );
+        expect(fake.calls, hasLength(2));
+        expect(
+          fake.calls.last,
+          const PulseHeatmapCall(window: PulseHeatmapWindow.thirtyDays),
+        );
       },
     );
 

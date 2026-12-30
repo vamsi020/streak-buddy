@@ -242,6 +242,20 @@ void main() {
       },
     );
 
+    test('rejects fallback weights missing a topic-driven dimension', () {
+      final row = _deepCopyMap(methodFixture);
+      final weightsJson = (row['weights_json'] as Map).cast<String, Object?>();
+      weightsJson['fallback'] = <String, Object?>{
+        'connection': 0.5,
+        'expressed_strain': 0.5,
+      };
+      row['weights_json'] = weightsJson;
+      _expectInvalidPayload(
+        () => PulseIndexMethod.fromJson(row),
+        'fallback must contain exactly the three topic-driven dimensions',
+      );
+    });
+
     test('rejects every invalid method vector', () {
       final invalidList = (fixture['invalid_methods'] as List).cast<Map>();
       expect(invalidList, isNotEmpty);

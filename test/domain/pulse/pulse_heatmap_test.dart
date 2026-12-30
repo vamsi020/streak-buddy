@@ -513,6 +513,7 @@ void main() {
         '2025-W53',
         '2026-52',
         '2026-W99',
+        '0000-W01',
       ]) {
         expect(
           () => PulseHeatmapTrendPoint.fromJson(point(invalid)),

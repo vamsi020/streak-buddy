@@ -20,8 +20,26 @@ import 'widgets/sb_methodology_widgets.dart';
 /// When snapshots cannot be loaded (offline or unavailable), the screen keeps
 /// the bundled `v1` method mirror and caveats readable and never claims cached
 /// scores or bands. No individual or sub-threshold region rows are rendered.
-class PulseMethodologyScreen extends ConsumerWidget {
+class PulseMethodologyScreen extends ConsumerStatefulWidget {
   const PulseMethodologyScreen({super.key});
+
+  @override
+  ConsumerState<PulseMethodologyScreen> createState() =>
+      _PulseMethodologyScreenState();
+}
+
+class _PulseMethodologyScreenState
+    extends ConsumerState<PulseMethodologyScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Refresh on every route mount/remount while `load()` dedupes any fresh
+    // in-flight request (initial cold mount stays a single request).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(ref.read(pulseIndexControllerProvider.notifier).load());
+    });
+  }
 
   void _goBack(BuildContext context) {
     if (context.canPop()) {
@@ -32,7 +50,7 @@ class PulseMethodologyScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final spacing = context.sbSpacing;
     final state = ref.watch(pulseIndexControllerProvider);
 

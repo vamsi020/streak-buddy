@@ -61,6 +61,25 @@ PulseIndexMethod _methodWithVersion(
   return PulseIndexMethod.fromJson(row);
 }
 
+Map<String, Object?> _snapshotRow({
+  required String id,
+  required String periodKey,
+  required String regionCode,
+}) {
+  final fixture = _loadFixture();
+  final snapshotVectors = (fixture['snapshot_vectors'] as Map)
+      .cast<String, Object?>();
+  final validRows = (snapshotVectors['valid'] as List)
+      .cast<Map>()
+      .map((entry) => (entry['row'] as Map).cast<String, Object?>())
+      .toList(growable: false);
+  final row = _deepCopyMap(validRows.first);
+  row['id'] = id;
+  row['period_key'] = periodKey;
+  row['region_code'] = regionCode;
+  return row;
+}
+
 Future<PulseIndexDataState> _loadState(ProviderContainer container) async {
   container.read(pulseIndexControllerProvider);
   final controller = container.read(pulseIndexControllerProvider.notifier);
@@ -136,12 +155,18 @@ void main() {
     );
 
     test(
-      'fetchLatestSnapshots parses fixture rows and respects limit',
+      'fetchLatestSnapshots resolves latest period then parses fixture rows',
       () async {
-        http.Request? captured;
+        final requests = <http.Request>[];
         final client = _clientFor(
           MockClient((request) async {
-            captured = request;
+            requests.add(request);
+            final select = request.url.queryParameters['select'] ?? '';
+            if (select == 'period_key') {
+              return _jsonResponse(<Object?>[
+                <String, Object?>{'period_key': '2026-W52'},
+              ], request: request);
+            }
             return _jsonResponse(validSnapshotRows, request: request);
           }),
         );
@@ -152,19 +177,133 @@ void main() {
 
         expect(snapshots, hasLength(2));
         expect(snapshots, fixtureSnapshots);
-        expect(captured, isNotNull);
-        expect(captured!.url.path, '/rest/v1/pulse_index_snapshots');
-        expect(captured!.url.queryParameters['limit'], '5');
-        final order = captured!.url.queryParameters['order']!;
-        expect(order, contains('published_at.desc'));
-        expect(order, contains('period_key.desc'));
-        expect(order, contains('region_code.asc'));
-        final select = captured!.url.queryParameters['select']!;
+        expect(requests, hasLength(2));
+
+        final latestRequest = requests.first;
+        expect(latestRequest.url.path, '/rest/v1/pulse_index_snapshots');
+        expect(latestRequest.url.queryParameters['select'], 'period_key');
+        expect(latestRequest.url.queryParameters['limit'], '1');
+        final latestOrder = latestRequest.url.queryParameters['order']!;
+        expect(latestOrder, contains('published_at.desc'));
+        expect(latestOrder, contains('period_key.desc'));
+
+        final rowsRequest = requests[1];
+        expect(rowsRequest.url.path, '/rest/v1/pulse_index_snapshots');
+        expect(rowsRequest.url.queryParameters['period_key'], 'eq.2026-W52');
+        expect(
+          rowsRequest.url.queryParameters['order'],
+          contains('region_code.asc'),
+        );
+        expect(rowsRequest.url.queryParameters['offset'], '0');
+        expect(rowsRequest.url.queryParameters['limit'], '5');
+        final select = rowsRequest.url.queryParameters['select']!;
         expect(select, contains('contributor_count_rounded'));
         expect(select, isNot(contains('contributor_count,')));
         expect(select, isNot(contains('*')));
       },
     );
+
+    test('fetchLatestSnapshots returns all latest-period regions without older '
+        'week leak or 20-row truncation', () async {
+      final olderWeekRows = <Map<String, Object?>>[
+        _snapshotRow(
+          id: '00000000-0000-4000-8000-000000000900',
+          periodKey: '2026-W51',
+          regionCode: 'GLOBAL',
+        ),
+        _snapshotRow(
+          id: '00000000-0000-4000-8000-000000000901',
+          periodKey: '2026-W51',
+          regionCode: 'US',
+        ),
+      ];
+      final latestWeekRows = <Map<String, Object?>>[
+        _snapshotRow(
+          id: '00000000-0000-4000-8000-000000000800',
+          periodKey: '2026-W52',
+          regionCode: 'GLOBAL',
+        ),
+        for (var i = 0; i < 24; i++)
+          _snapshotRow(
+            id: '00000000-0000-4000-8000-0000000010${i.toString().padLeft(2, '0')}',
+            periodKey: '2026-W52',
+            regionCode: 'U${String.fromCharCode(65 + i)}',
+          ),
+      ];
+      final allRows = <Map<String, Object?>>[
+        ...olderWeekRows,
+        ...latestWeekRows,
+      ];
+      final requests = <http.Request>[];
+
+      final client = _clientFor(
+        MockClient((request) async {
+          requests.add(request);
+          final query = request.url.queryParameters;
+          final select = query['select'] ?? '';
+          if (select == 'period_key') {
+            return _jsonResponse(<Object?>[
+              <String, Object?>{'period_key': '2026-W52'},
+            ], request: request);
+          }
+
+          final periodFilter = query['period_key'];
+          final filtered = periodFilter == null
+              ? List<Map<String, Object?>>.of(allRows)
+              : allRows
+                    .where((row) => 'eq.${row['period_key']}' == periodFilter)
+                    .toList(growable: false);
+          final sorted = List<Map<String, Object?>>.of(filtered)
+            ..sort(
+              (a, b) => (a['region_code'] as String).compareTo(
+                b['region_code'] as String,
+              ),
+            );
+          final offset = int.parse(query['offset'] ?? '0');
+          final limit = int.parse(query['limit'] ?? '${sorted.length}');
+          final page = offset >= sorted.length
+              ? const <Map<String, Object?>>[]
+              : sorted.skip(offset).take(limit).toList(growable: false);
+          return _jsonResponse(<Object?>[...page], request: request);
+        }),
+      );
+      addTearDown(client.dispose);
+
+      final source = SupabasePulseIndexRemoteDataSource(client);
+      final snapshots = await source.fetchLatestSnapshots();
+
+      expect(snapshots, hasLength(25));
+      expect(
+        snapshots.every((snapshot) => snapshot.periodKey == '2026-W52'),
+        isTrue,
+      );
+      expect(
+        snapshots.any((snapshot) => snapshot.periodKey == '2026-W51'),
+        isFalse,
+      );
+      expect(
+        snapshots.map((snapshot) => snapshot.regionCode).toList(),
+        <String>[
+          'GLOBAL',
+          for (var i = 0; i < 24; i++) 'U${String.fromCharCode(65 + i)}',
+        ],
+      );
+
+      final rowRequests = requests
+          .where(
+            (request) =>
+                (request.url.queryParameters['select'] ?? '') != 'period_key',
+          )
+          .toList(growable: false);
+      expect(rowRequests.length, greaterThan(1));
+      for (final request in rowRequests) {
+        expect(request.url.queryParameters['period_key'], 'eq.2026-W52');
+        expect(
+          request.url.queryParameters['order'],
+          contains('region_code.asc'),
+        );
+      }
+    });
 
     test(
       'fetchLatestSnapshots rejects invalid rows with sanitized error',
@@ -385,6 +524,58 @@ void main() {
         expect(state.snapshots, isEmpty);
       },
     );
+
+    test(
+      'offline snapshot failure with remote v2 method exposes bundled v1',
+      () async {
+        final remoteMethod = _methodWithVersion(methodFixture, 'v2');
+        final fake = FakePulseIndexRemoteDataSource(activeMethod: remoteMethod)
+          ..nextSnapshotsError = const CloudUnavailableException();
+        final container = ProviderContainer(
+          overrides: [
+            pulseIndexRemoteDataSourceProvider.overrideWithValue(fake),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final state = await _loadState(container);
+
+        expect(state.status, PulseIndexLoadStatus.offline);
+        expect(state.isOffline, isTrue);
+        expect(state.hasError, isFalse);
+        expect(state.method, kPulseIndexMethodV1);
+        expect(state.method.version, kPulseIndexMethodV1Version);
+        expect(state.method.version, 'v1');
+        expect(state.snapshots, isEmpty);
+      },
+    );
+
+    test('loaded state keeps only the latest period snapshots', () async {
+      final remoteMethod = _methodWithVersion(methodFixture, 'v2');
+      final latestSnapshot = fixtureSnapshots.first;
+      final olderRow = _deepCopyMap(latestSnapshot.toJson());
+      olderRow['id'] = '00000000-0000-4000-8000-000000000777';
+      olderRow['period_key'] = '2026-W51';
+      olderRow['region_code'] = 'US';
+      final olderSnapshot = PulseIndexSnapshot.fromJson(olderRow);
+      final fake = FakePulseIndexRemoteDataSource(
+        activeMethod: remoteMethod,
+        snapshots: <PulseIndexSnapshot>[olderSnapshot, latestSnapshot],
+      );
+      final container = ProviderContainer(
+        overrides: [pulseIndexRemoteDataSourceProvider.overrideWithValue(fake)],
+      );
+      addTearDown(container.dispose);
+
+      final state = await _loadState(container);
+
+      expect(state.status, PulseIndexLoadStatus.loaded);
+      expect(state.snapshots, <PulseIndexSnapshot>[latestSnapshot]);
+      expect(
+        state.snapshots.every((snapshot) => snapshot.periodKey == '2026-W52'),
+        isTrue,
+      );
+    });
 
     test('error state sanitizes error and retry recovers', () async {
       final remoteMethod = _methodWithVersion(methodFixture, 'v2');

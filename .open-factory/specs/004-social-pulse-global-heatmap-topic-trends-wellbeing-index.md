@@ -11,7 +11,7 @@ issue: 15
 
 **Design tier:** handoff
 
-> Part 2 of 4 for the Social Pulse program (Phases 3 & 5 of 6). Depends on **spec 003** (`pulse_aggregates`, `public_pulse_heatmap`, `pulse_topics`). ADRs: **010**, **011**.
+> Part 2 of 4 for the Social Pulse program (Phases 3 & 5 of 6). Depends on **spec 003** (`pulse_aggregates`, `public_pulse_heatmap`, `pulse_topics`). ADRs: **010**, **011**, **016**.
 
 ## Problem
 

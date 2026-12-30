@@ -292,7 +292,11 @@ final class PulseIndexWeights {
       );
     }
 
-    final fallback = _parseWeightVector(json['fallback'], 'weights.fallback');
+    final fallback = _parseWeightVector(
+      json['fallback'],
+      'weights.fallback',
+      requireAllTopicDriven: true,
+    );
     final rawTopics = _asStringKeyMap(json['topics'], 'weights.topics');
     final topics = <String, Map<PulseIndexDimension, double>>{};
     for (final entry in rawTopics.entries) {
@@ -361,7 +365,11 @@ final class PulseIndexWeights {
   }
 }
 
-Map<PulseIndexDimension, double> _parseWeightVector(Object? raw, String label) {
+Map<PulseIndexDimension, double> _parseWeightVector(
+  Object? raw,
+  String label, {
+  bool requireAllTopicDriven = false,
+}) {
   final map = _asStringKeyMap(raw, label);
   if (map.isEmpty) {
     throw PulseException(
@@ -392,6 +400,17 @@ Map<PulseIndexDimension, double> _parseWeightVector(Object? raw, String label) {
     final doubleValue = value.toDouble();
     parsed[PulseIndexDimension.parse(entry.key)] = doubleValue;
     sum += doubleValue;
+  }
+
+  // SQL `pulse_index_weights_valid` requires the fallback vector to carry
+  // exactly the three topic-driven keys; topic vectors may be sparse.
+  if (requireAllTopicDriven &&
+      map.length != PulseIndexDimension.topicDriven.length) {
+    throw PulseException(
+      PulseErrorCode.invalidPayload,
+      'Weight vector "$label" must contain exactly connection, '
+      'expressed_strain, and agency_hopefulness.',
+    );
   }
 
   if ((sum - 1.0).abs() > PulseIndexWeights.sumTolerance) {

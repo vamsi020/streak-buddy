@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:streak_buddy/domain/pulse/pulse_contracts.dart';
 import 'package:streak_buddy/domain/sync/sync_contracts.dart';
 import 'package:streak_buddy/features/pulse/data/pulse_heatmap_remote_data_source.dart';
+import 'package:streak_buddy/features/pulse/data/pulse_remote_gateway.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as supabase;
 
 Map<String, Object?> _loadFixture() {
@@ -126,6 +127,92 @@ void main() {
                 (e) => e.toString(),
                 'toString token',
                 isNot(contains('eyJhbGciOiJIUzI1NiJ9')),
+              ),
+        ),
+      );
+    });
+
+    test(
+      'maps 400 invalid_topic envelope to sanitized invalid_topic error',
+      () async {
+        const sentinel = 'TOPIC_ERROR_SENTINEL_004';
+        final client = _clientFor(
+          MockClient((request) async {
+            return http.Response(
+              jsonEncode(<String, Object?>{
+                'error': <String, Object?>{
+                  'code': 'invalid_topic',
+                  'message':
+                      'topic_id is unknown $sentinel alice@example.com '
+                      'eyJhbGciOiJIUzI1NiJ9.secret.sig',
+                },
+              }),
+              400,
+              headers: <String, String>{'content-type': 'application/json'},
+            );
+          }),
+        );
+        addTearDown(client.dispose);
+
+        final source = SupabasePulseHeatmapRemoteDataSource(client);
+        await expectLater(
+          source.fetchHeatmap(
+            window: PulseHeatmapWindow.thirtyDays,
+            topicId: 'unknown-topic',
+          ),
+          throwsA(
+            isA<PulseException>()
+                .having((e) => e.code, 'code', kPulseInvalidTopicErrorCode)
+                .having((e) => e.code, 'code literal', 'invalid_topic')
+                .having((e) => e.message, 'message', 'Topic was not found.')
+                .having(
+                  (e) => e.toString(),
+                  'toString sentinel',
+                  isNot(contains(sentinel)),
+                )
+                .having(
+                  (e) => e.toString(),
+                  'toString token',
+                  isNot(contains('eyJhbGciOiJIUzI1NiJ9')),
+                ),
+          ),
+        );
+      },
+    );
+
+    test('malformed error envelopes sanitize to internal_error', () async {
+      const sentinel = 'MALFORMED_ENVELOPE_SENTINEL_004';
+      final client = _clientFor(
+        MockClient((request) async {
+          return http.Response(
+            jsonEncode(<String, Object?>{
+              'error': <String, Object?>{
+                'code': 'not_a_known_code $sentinel',
+                'message': 'untrusted $sentinel alice@example.com',
+              },
+            }),
+            400,
+            headers: <String, String>{'content-type': 'application/json'},
+          );
+        }),
+      );
+      addTearDown(client.dispose);
+
+      final source = SupabasePulseHeatmapRemoteDataSource(client);
+      await expectLater(
+        source.fetchHeatmap(window: PulseHeatmapWindow.sevenDays),
+        throwsA(
+          isA<PulseException>()
+              .having((e) => e.code, 'code', SyncErrorCode.internalError)
+              .having(
+                (e) => e.message,
+                'message',
+                'Social Pulse request failed.',
+              )
+              .having(
+                (e) => e.toString(),
+                'toString',
+                isNot(contains(sentinel)),
               ),
         ),
       );

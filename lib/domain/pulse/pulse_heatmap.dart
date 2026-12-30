@@ -146,7 +146,7 @@ bool _isValidIsoWeekKey(String value) {
   if (match == null) return false;
   final year = int.parse(match.group(1)!);
   final week = int.parse(match.group(2)!);
-  if (week < 1) return false;
+  if (year < 1 || week < 1) return false;
 
   // Dec 28 is always in the last ISO week of its ISO year.
   final dec28 = DateTime.utc(year, 12, 28);

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:supabase_flutter/supabase_flutter.dart' as supabase;
 
@@ -16,7 +17,11 @@ abstract interface class PulseIndexRemoteDataSource {
   /// published yet.
   Future<PulseIndexMethod?> fetchActiveMethod();
 
-  /// Returns the newest published snapshot rows (up to [limit]).
+  /// Returns every published snapshot row for the latest published
+  /// `period_key` (never mixed with older weeks).
+  ///
+  /// [limit] is the page size used for paginated retrieval; it does not
+  /// truncate the result set.
   Future<List<PulseIndexSnapshot>> fetchLatestSnapshots({int limit = 20});
 }
 
@@ -87,20 +92,67 @@ final class SupabasePulseIndexRemoteDataSource
       );
     }
     try {
-      final rows = await _client
+      // Resolve the single latest published period first so the methodology
+      // surface can never mix weeks or let older rows consume the page.
+      final latestRows = await _client
           .from(snapshotsTable)
-          .select(_snapshotColumns)
+          .select('period_key')
           .order('published_at', ascending: false)
           .order('period_key', ascending: false)
-          .order('region_code', ascending: true)
-          .limit(limit);
+          .limit(1);
+      if (latestRows.isEmpty) {
+        return const <PulseIndexSnapshot>[];
+      }
+      final latestPeriod = _parseLatestPeriodKey(latestRows.first);
+
+      // Retrieve every qualifying region for that period page by page; no
+      // fixed row cap (e.g. 20) may truncate the published week.
+      final rows = <Map<String, Object?>>[];
+      final seenRows = <String>{};
+      var offset = 0;
+      while (true) {
+        final page = await _client
+            .from(snapshotsTable)
+            .select(_snapshotColumns)
+            .eq('period_key', latestPeriod)
+            .order('region_code', ascending: true)
+            .range(offset, offset + limit - 1);
+        if (page.isEmpty) break;
+        var addedThisPage = 0;
+        for (final rawRow in page) {
+          final row = _rowToJson(rawRow, snapshotsTable);
+          // Defensive filter: never leak another published period even if a
+          // proxy or test double ignores the `period_key=eq.` predicate.
+          final rowPeriod = row['period_key'];
+          if (rowPeriod is String && rowPeriod != latestPeriod) continue;
+          // Defensive guard against a transport/test double that ignores
+          // offset/limit and returns the same page repeatedly.
+          if (!seenRows.add(jsonEncode(row))) continue;
+          rows.add(row);
+          addedThisPage++;
+        }
+        if (page.length != limit || addedThisPage == 0) break;
+        offset += limit;
+      }
+
       return List<PulseIndexSnapshot>.unmodifiable(<PulseIndexSnapshot>[
-        for (final row in rows)
-          PulseIndexSnapshot.fromJson(_rowToJson(row, snapshotsTable)),
+        for (final row in rows) PulseIndexSnapshot.fromJson(row),
       ]);
     } catch (error) {
       throw mapSupabasePulseError(error);
     }
+  }
+
+  String _parseLatestPeriodKey(Object? row) {
+    final json = _rowToJson(row, snapshotsTable);
+    final periodKey = json['period_key'];
+    if (periodKey is! String || periodKey.trim().isEmpty) {
+      throw const PulseException(
+        PulseErrorCode.invalidPayload,
+        'Unexpected pulse_index_snapshots period row format.',
+      );
+    }
+    return periodKey;
   }
 
   Map<String, Object?> _rowToJson(Object? row, String label) {

@@ -64,9 +64,15 @@ class _PulseTopicDrilldownScreenState
     _selectedWindow = widget.initialWindow;
     Future.microtask(() async {
       if (!mounted) return;
+      // Force a fresh topic request on route mount so re-entering a drill-down
+      // never shows stale in-memory data from a previous visit.
       await ref
           .read(pulseHeatmapControllerProvider.notifier)
-          .setQuery(window: _selectedWindow, topicId: widget.topicId);
+          .setQuery(
+            window: _selectedWindow,
+            topicId: widget.topicId,
+            force: true,
+          );
     });
   }
 
@@ -85,7 +91,11 @@ class _PulseTopicDrilldownScreenState
     unawaited(
       ref
           .read(pulseHeatmapControllerProvider.notifier)
-          .setQuery(window: PulseHeatmapWindow.all, topicId: widget.topicId),
+          .setQuery(
+            window: PulseHeatmapWindow.all,
+            topicId: widget.topicId,
+            force: true,
+          ),
     );
   }
 
@@ -325,6 +335,7 @@ class _PulseTopicDrilldownScreenState
           response: response,
           window: _selectedWindow,
           buckets: topRegionBuckets,
+          topicId: widget.topicId,
         ),
       ],
     );
@@ -485,7 +496,7 @@ class _TrendCard extends StatelessWidget {
           SizedBox(height: spacing.md),
           if (response.trend.isEmpty)
             Text(
-              'No trend data for this window.',
+              'No complete weekly trend yet.',
               style: textTheme.bodyMedium?.copyWith(
                 color: colors.textSecondary,
               ),
@@ -509,11 +520,13 @@ class _TopRegionsSection extends StatelessWidget {
   final PulseHeatmapResponse response;
   final PulseHeatmapWindow window;
   final SbHeatLevelBuckets buckets;
+  final String topicId;
 
   const _TopRegionsSection({
     required this.response,
     required this.window,
     required this.buckets,
+    required this.topicId,
   });
 
   @override
@@ -571,11 +584,16 @@ class _TopRegionsSection extends StatelessWidget {
   }
 
   Widget _buildRow(PulseHeatmapTopRegion region) {
+    // Scope the sibling-cell remainder check to this drill-down's topic so
+    // unrelated topic cells can never relabel a country as a remainder.
+    final topicCells = response.cells
+        .where((cell) => cell.topicId == topicId)
+        .toList(growable: false);
     final rawLabel = pulseHeatmapTopRegionDisplayLabel(
       regionCode: region.regionCode,
       regionLevel: region.regionLevel.wireValue,
       topRegions: response.topRegions,
-      cells: response.cells,
+      cells: topicCells,
     );
     final isRemainder = rawLabel.startsWith('Other areas in ');
     return SbTopRegionRow(

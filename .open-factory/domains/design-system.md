@@ -36,7 +36,7 @@ Governs Streak Buddy's cross-platform Flutter visual language (**"Slate Kinetic"
   - `broken`: Light `#525A69` on `#EFF1F5` · Dark `#A1A8B5` on `#262B37` + `restart_alt_rounded` + `"Start fresh"`
 - **Iconography (`icon_key`):** Rounded Material icons mapped 1:1 to `flame`, `run`, `book`, `water`, `meditate`, `gym`, `code`, `sleep`, `bike`, `walk`, `music`, `journal`.
 - **Responsive Breakpoints:** Compact `< 600dp` (single column), Medium `600..839dp` (constrained column / 2-col grid), Wide `>= 840dp` (max-width `960–1040dp` 2-col / master-detail).
-- **Navigation:** GoRouter declarative stack with disclosure redirect guard (`/` root, push routes `/habits/new`, `/habits/:id`, `/habits/:id/edit`, `/badges`, `/profile`, `/account`, `/account/claim`, `/account/sign-in`, `/account/devices`, `/pulse`, `/pulse/questions`, `/pulse/write`, `/pulse/writings`, `/pulse/writings/:id`, `/pulse/recovery`). Cloud authentication state never bypasses `/onboarding`.
+- **Navigation:** GoRouter declarative stack with disclosure redirect guard (`/` root, push routes `/habits/new`, `/habits/:id`, `/habits/:id/edit`, `/badges`, `/profile`, `/account`, `/account/claim`, `/account/sign-in`, `/account/devices`, `/pulse`, `/pulse/questions`, `/pulse/write`, `/pulse/writings`, `/pulse/writings/:id`, `/pulse/recovery`, `/pulse/heatmap`, `/pulse/heatmap/:topicId`, `/pulse/methodology`). Cloud authentication state never bypasses `/onboarding`.
 
 ## Invariants
 - Never modify Flutter UI code for a redesign or new screen without an approved Penpot design & exported token update.

@@ -117,7 +117,8 @@ ADR 016), matching `supabase/tests/008_pulse_index.sql`:
   `kPulseIndexMethodV1` constant.
 - `invalid_methods[]`: mutation cases for strict method validation (missing
   dimension, weights not summing to 1, negative/zero-sum weights,
-  non-topic-driven dimension key, empty version/rationale, non-UTC timestamp).
+  non-topic-driven dimension key, fallback vector missing a topic-driven
+  dimension, empty version/rationale, non-UTC timestamp).
 - `write_vectors[]`: per-writing topic-vector averaging (single topic, unknown
   topic fallback, two-topic average, duplicate canonical topics).
 - `scoring_cases[]`: contributor-equal scoring fixtures with explicit

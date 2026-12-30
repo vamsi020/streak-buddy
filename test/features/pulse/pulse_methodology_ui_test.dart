@@ -674,6 +674,35 @@ void main() {
     );
 
     testWidgets(
+      're-entering /pulse/methodology triggers a fresh load',
+      (tester) async {
+        final fake = FakePulseIndexRemoteDataSource(
+          activeMethod: methodFixture(),
+          snapshots: defaultSnapshots(),
+        );
+        final container = await pumpApp(tester, indexRemote: fake);
+        await openRoute(tester, container, AppRoutes.pulse);
+        final router = container.read(appRouterProvider);
+
+        unawaited(router.push(AppRoutes.pulseMethodology));
+        await tester.pumpAndSettle();
+        expect(fake.snapshotsFetchCount, 1);
+        expect(fake.methodFetchCount, 1);
+        expect(find.text('Week 2026-W52'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+        expect(find.byType(PulseMethodologyScreen), findsNothing);
+
+        unawaited(router.push(AppRoutes.pulseMethodology));
+        await tester.pumpAndSettle();
+        expect(fake.snapshotsFetchCount, 2);
+        expect(fake.methodFetchCount, 2);
+        expect(find.text('Week 2026-W52'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
       'dimension rows expose merged semantics, weights pill semantics, and band bars are excluded from semantics',
       (tester) async {
         final semantics = tester.ensureSemantics();

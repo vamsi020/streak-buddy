@@ -441,8 +441,16 @@ class SbPulseCollectiveEntryCard extends StatelessWidget {
   }
 }
 
+/// Edge Function `get-pulse-heatmap` machine error code returned with HTTP 400
+/// when a `topic_id` is unknown, cyclic, or dangling after alias resolution.
+const String _kInvalidTopicErrorCode = 'invalid_topic';
+
 /// Convenience predicate used by the heatmap/drill-down screens to classify a
 /// controller error as a missing topic (renders `Back to heatmap`).
+///
+/// The heatmap Edge Function returns `invalid_topic` for unknown deep links;
+/// [PulseErrorCode.writingNotFound] is kept for the existing not-found mapping.
 bool isPulseTopicNotFoundError(String? errorCode) {
-  return errorCode == PulseErrorCode.writingNotFound;
+  return errorCode == PulseErrorCode.writingNotFound ||
+      errorCode == _kInvalidTopicErrorCode;
 }

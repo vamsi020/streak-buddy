@@ -293,12 +293,17 @@ final class PulseHeatmapController
   /// time`) never fires an intermediate global/topic request. The same
   /// monotonic request-id guard as [setWindow]/[setTopicId] discards stale
   /// completions; whitespace topic IDs normalize to `null`.
+  ///
+  /// When [force] is true the query is reloaded even if it matches the current
+  /// query (used on route mount so re-entering a screen refreshes stale
+  /// in-memory data); request-id race safety is preserved.
   Future<void> setQuery({
     required PulseHeatmapWindow window,
     String? topicId,
+    bool force = false,
   }) {
     final normalized = _normalizeTopicId(topicId);
-    if (_window == window && _topicId == normalized) {
+    if (!force && _window == window && _topicId == normalized) {
       return Future<void>.value();
     }
     _window = window;
