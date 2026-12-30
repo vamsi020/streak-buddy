@@ -4,7 +4,8 @@
  * Confirmed destructive cloud deletion control for the authenticated caller:
  *   - `scope: "cloud_copy"`: deletes caller's remote sync rows across all five
  *     tables and all pulse tables (`pulse_events`, `pulse_writings` cascading
- *     `pulse_classifications`, `pulse_key_envelopes`, `pulse_rate_limits`),
+ *     `pulse_classifications`, `pulse_key_envelopes`, `pulse_rate_limits`,
+ *     `pulse_activity_days` date-only reflection activity log),
  *     revokes caller's device_identities, resets profile primary fields and
  *     visibility_tier to `'anonymous'`. If the caller is an anonymous Supabase
  *     user (`is_anonymous === true`), also deletes the Auth user.

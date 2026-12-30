@@ -9,6 +9,7 @@ import '../../../core/clock/local_date_clock.dart';
 import '../../../core/config/supabase_config.dart';
 import '../../../core/crypto/identity_service.dart';
 import '../../../core/database/app_database.dart';
+import '../../../domain/models/local_date.dart';
 import '../../../domain/pulse/pulse_contracts.dart';
 import '../../../domain/sync/sync_contracts.dart';
 import 'pulse_catalog_repository.dart';
@@ -24,6 +25,7 @@ final class PulseSyncResult {
   final int pulled;
   final int classified;
   final int crisisCount;
+  final int activitySynced;
   final bool catalogUpdated;
   final bool pushHeld;
   final DateTime startedAt;
@@ -37,6 +39,7 @@ final class PulseSyncResult {
     required this.pulled,
     required this.classified,
     required this.crisisCount,
+    this.activitySynced = 0,
     required this.catalogUpdated,
     this.pushHeld = false,
     required this.startedAt,
@@ -75,6 +78,10 @@ typedef PulseCrisisSupportCallback =
 ///   creations stay fair against the 3/week server quota.
 /// - Never logs or persists decrypted writing plaintext or crisis trigger
 ///   reasons.
+/// - Syncs the date-only `reflection_activity_days` log (Spec 006 / ADR 014)
+///   via `pulse_activity_sync` on every available-cloud cycle. Activity dates
+///   are key-independent, so this runs even while [shouldHoldPushes] is true;
+///   failures are non-fatal and never remove local dates.
 /// - Respects [shouldHoldPushes] during account key conflicts (S10) without
 ///   dead-lettering or marking errors.
 final class PulseSyncEngine {
@@ -212,7 +219,18 @@ final class PulseSyncEngine {
     var pushHeld = false;
     String? errorCode;
 
-    // 1. Push (unless held during account key conflict before unlock).
+    // 1. Sync reflection activity dates (Spec 006 / ADR 014). Date-only rows
+    //    are key-independent, so this runs even while pulse pushes are held
+    //    (e.g., new-device locked state still restores its reflection streak).
+    final activityOutcome = await _syncReflectionActivityDates(
+      devicePublicKey: identity.publicKeyB64,
+    );
+    final activitySynced = activityOutcome.activityDates;
+    if (activityOutcome.errorCode != null) {
+      errorCode = activityOutcome.errorCode;
+    }
+
+    // 2. Push (unless held during account key conflict before unlock).
     if (_shouldHoldPushes()) {
       pushHeld = true;
     } else {
@@ -231,6 +249,7 @@ final class PulseSyncEngine {
           pulled: 0,
           classified: 0,
           crisisCount: 0,
+          activitySynced: activitySynced,
           catalogUpdated: false,
           pushHeld: false,
           startedAt: startedAt,
@@ -240,7 +259,7 @@ final class PulseSyncEngine {
       }
     }
 
-    // 2. Pull remote writings & tombstones incrementally by server_rev.
+    // 3. Pull remote writings & tombstones incrementally by server_rev.
     final pullOutcome = await _pullPulseWritings(
       devicePublicKey: identity.publicKeyB64,
     );
@@ -249,14 +268,14 @@ final class PulseSyncEngine {
       errorCode = pullOutcome.errorCode;
     }
 
-    // 3. Refresh question/topic catalog incrementally by version.
+    // 4. Refresh question/topic catalog incrementally by version.
     try {
       catalogUpdated = await _refreshCatalog();
     } catch (error) {
       errorCode ??= mapSupabasePulseError(error).code;
     }
 
-    // 4. Classify synced, non-deleted writings that have not received a
+    // 5. Classify synced, non-deleted writings that have not received a
     //    terminal classification outcome for their current revision.
     final classifyOutcome = await _classifyPendingWritings(identity);
     classified = classifyOutcome.classified;
@@ -269,6 +288,7 @@ final class PulseSyncEngine {
       pulled: pulled,
       classified: classified,
       crisisCount: crisisCount,
+      activitySynced: activitySynced,
       catalogUpdated: catalogUpdated,
       pushHeld: pushHeld,
       startedAt: startedAt,
@@ -942,6 +962,99 @@ final class PulseSyncEngine {
       return null;
     }
   }
+
+  /// Syncs the local date-only `reflection_activity_days` log (ADR 014).
+  ///
+  /// Sends only rows with `synced_at IS NULL` (chunked to at most 1,000 dates
+  /// per RPC call) and always performs at least one call — even with an empty
+  /// list — so a fresh device receives and restores the server date set.
+  ///
+  /// Each response carries the caller's complete sorted union, which is applied
+  /// in a Drift transaction: missing dates are inserted with `synced_at = now`
+  /// and existing rows have `synced_at = now`; local dates absent from the
+  /// response are kept and no other table or field is written. Failures are
+  /// non-fatal: `synced_at` stays untouched so the next cycle retries.
+  Future<_ActivitySyncOutcome> _syncReflectionActivityDates({
+    required String devicePublicKey,
+  }) async {
+    final unsyncedRows =
+        await (_db.select(_db.reflectionActivityDays)
+              ..where((t) => t.syncedAt.isNull())
+              ..orderBy([(t) => OrderingTerm.asc(t.activityDate)]))
+            .get();
+    final unsyncedDates = <LocalDate>[
+      for (final row in unsyncedRows) LocalDate.parse(row.activityDate),
+    ];
+
+    const batchSize = PulseActivitySyncRequest.maxDatesPerCall;
+    final batches = <List<LocalDate>>[
+      if (unsyncedDates.isEmpty)
+        const <LocalDate>[]
+      else
+        for (var i = 0; i < unsyncedDates.length; i += batchSize)
+          unsyncedDates.sublist(i, min(i + batchSize, unsyncedDates.length)),
+    ];
+
+    var activityDateCount = 0;
+    for (final batch in batches) {
+      try {
+        final response = await _gateway.pulseActivitySync(
+          devicePublicKey: devicePublicKey,
+          dates: batch,
+        );
+        activityDateCount = await _applyReflectionActivityUnion(response.dates);
+      } catch (error) {
+        final mapped = mapSupabasePulseError(error);
+        return _ActivitySyncOutcome(
+          activityDates: activityDateCount,
+          errorCode: mapped.code,
+        );
+      }
+    }
+
+    return _ActivitySyncOutcome(activityDates: activityDateCount);
+  }
+
+  /// Transactionally applies the server activity union without deleting any
+  /// local date and without writing anything outside
+  /// `reflection_activity_days(activity_date, synced_at)`.
+  Future<int> _applyReflectionActivityUnion(List<LocalDate> serverDates) async {
+    final nowIso = _clock.nowUtc().toUtc().toIso8601String();
+    final uniqueDates = serverDates.toSet().toList()..sort();
+
+    await _db.transaction(() async {
+      for (final date in uniqueDates) {
+        final isoDate = date.toIsoString();
+        final existing = await (_db.select(
+          _db.reflectionActivityDays,
+        )..where((t) => t.activityDate.equals(isoDate))).getSingleOrNull();
+
+        if (existing == null) {
+          await _db
+              .into(_db.reflectionActivityDays)
+              .insert(
+                ReflectionActivityDaysCompanion.insert(
+                  activityDate: isoDate,
+                  syncedAt: Value(nowIso),
+                ),
+              );
+        } else {
+          await (_db.update(_db.reflectionActivityDays)
+                ..where((t) => t.activityDate.equals(isoDate)))
+              .write(ReflectionActivityDaysCompanion(syncedAt: Value(nowIso)));
+        }
+      }
+    });
+
+    return uniqueDates.length;
+  }
+}
+
+final class _ActivitySyncOutcome {
+  final int activityDates;
+  final String? errorCode;
+
+  const _ActivitySyncOutcome({required this.activityDates, this.errorCode});
 }
 
 final class _ParsedPulseOutboxItem {
