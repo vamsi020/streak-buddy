@@ -3,7 +3,7 @@ id: design-system
 title: Design System & Flutter UI Conventions
 status: active
 paths: [lib/core/theme/, lib/features/]
-updated: 2026-12-30T17:32:44.288Z
+updated: 2026-12-31T01:10:00.000Z
 ---
 ## Purpose
 Governs Streak Buddy's cross-platform Flutter visual language (**"Slate Kinetic"** — refined Light & Dark themes), semantic color/spacing/radii tokens, responsive breakpoints, Penpot-first design refinement gate, and accessibility invariants across iOS & Android.
@@ -36,7 +36,7 @@ Governs Streak Buddy's cross-platform Flutter visual language (**"Slate Kinetic"
   - `broken`: Light `#525A69` on `#EFF1F5` · Dark `#A1A8B5` on `#262B37` + `restart_alt_rounded` + `"Start fresh"`
 - **Iconography (`icon_key`):** Rounded Material icons mapped 1:1 to `flame`, `run`, `book`, `water`, `meditate`, `gym`, `code`, `sleep`, `bike`, `walk`, `music`, `journal`.
 - **Responsive Breakpoints:** Compact `< 600dp` (single column), Medium `600..839dp` (constrained column / 2-col grid), Wide `>= 840dp` (max-width `960–1040dp` 2-col / master-detail).
-- **Navigation:** GoRouter declarative stack with disclosure redirect guard (`/` root, `/ritual`, push routes `/habits/new`, `/habits/:id`, `/habits/:id/edit`, `/badges`, `/profile`, `/account`, `/account/claim`, `/account/sign-in`, `/account/devices`, `/pulse`, `/pulse/questions`, `/pulse/write`, `/pulse/writings`, `/pulse/writings/:id`, `/pulse/recovery`, `/pulse/heatmap`, `/pulse/heatmap/:topicId`, `/pulse/methodology`). Cloud authentication state never bypasses `/onboarding`. Today header carries the `Ritual` entry pill (`>= 48dp`) to `/ritual`; `SbBottomNav` stays the 3 real tabs (`Today`, `Badges`, `Profile`).
+- **Navigation:** GoRouter declarative stack with disclosure redirect guard (`/` root, `/ritual`, push routes `/habits/new`, `/habits/:id`, `/habits/:id/edit`, `/badges`, `/profile`, `/account`, `/account/claim`, `/account/sign-in`, `/account/devices`, `/groups`, `/groups/new`, `/groups/join`, `/groups/:id`, `/pulse`, `/pulse/questions`, `/pulse/write`, `/pulse/writings`, `/pulse/writings/:id`, `/pulse/recovery`, `/pulse/heatmap`, `/pulse/heatmap/:topicId`, `/pulse/methodology`). Cloud authentication state never bypasses `/onboarding`. Today header carries the `Ritual` entry pill (`>= 48dp`) to `/ritual`; the Groups entry is on `/profile`; `SbBottomNav` stays the 3 real tabs (`Today`, `Badges`, `Profile`).
 
 ## Invariants
 - Never modify Flutter UI code for a redesign or new screen without an approved Penpot design & exported token update.
@@ -94,6 +94,7 @@ Governs Streak Buddy's cross-platform Flutter visual language (**"Slate Kinetic"
   - Light-mode link/label delta: `brandOnPrimaryContainer` (`#8C2D04`) for body-size links/outlined labels on Light surfaces (`context.sbLinkColor`); `brandPrimary` remains for fills and non-text accents; Dark links use `brandPrimary`.
 
 ## Slice 6 Habit Groups Extension (Spec 005 / Issue #17)
-- **Design tier:** `handoff` (G5). Reuse the approved Slate Kinetic file `6dc54a08-32ae-8112-8009-288afd111cfa` and extend it with a dedicated `Refined - Slate Kinetic (Slice 6 — Habit Groups)` page; export board-scoped Light/Dark PNGs to `.open-factory/design/005-habit-groups-opt-in-squads-shared-streak-team-shield/prototype/exports/` and obtain explicit user visual approval before writing Flutter groups UI.
-- **Planned surfaces & routes:** `/groups` (list, create, join) and `/groups/:id` (overview, invite controls, link change, leave), behind the Device-Loss Disclosure guard; no 4th `SbBottomNav` tab.
-- **Tone & invariants:** non-competitive, no rankings, no shame/loss framing, no chat, pseudonymous handles only, zero reflection content. Shared streak + team shield pool shown with `FontFeature.tabularFigures()`, status never color-only, 48dp targets, 2.0x text unclipped, WCAG AA Light/Dark. States: cloud sync off, offline cached (with last update time), waiting for day to end everywhere, relink needed, empty, loading/error.
+- **Approved Penpot Source:** File `6dc54a08-32ae-8112-8009-288afd111cfa`, page `Refined - Slate Kinetic (Slice 6 — Habit Groups)` (`f4457407-fc3d-80df-8009-2d455c3018b7`), 5 board-scoped 390×900 Dark/Light exports under `.open-factory/design/005-habit-groups-opt-in-squads-shared-streak-team-shield/prototype/exports/`, visually approved with a simplified one-contextual-title header (no duplicate route title/micro-subtitle).
+- **Implemented routes & entry:** `/groups`, `/groups/new`, `/groups/join`, `/groups/:id` behind the Device-Loss Disclosure guard; `/profile` `Habit Groups` entry. Join is approved single-step (code + synced active non-reflection habit + one final action), and `SbBottomNav` remains the 3 real tabs.
+- **Implemented components:** `SbGroupEntryCard`, `SbGroupCard`, `SbSharedStreakHero`, `SbGroupPeriodCard`, `SbLinkedHabitCard`, `SbGroupRelinkBanner`, `SbLinkableHabitPicker`, `SbGroupPrivacyBanner`, `SbCloudSyncRequiredBanner`, `SbInviteCodeField`, and `SbInviteCodeCard`.
+- **Tone & invariants:** non-competitive, no rankings/chat/shame/loss framing, pseudonymous handles and group check-in dates only, zero other-member habit metadata and zero Pulse/reflection content. Shared streak + team shield pool use tabular figures, status icon+text, 48dp targets, intrinsic/wrapping 2.0x layouts, WCAG AA Light/Dark. Cloud-off/offline/error screens are cached read-only: management/invite/action controls are withheld; waiting periods state 12:00 UTC finality; relink is authoritative to synced active standard habits; no group check-in button exists.

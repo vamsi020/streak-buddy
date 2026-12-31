@@ -3,7 +3,7 @@ id: cloud-sync
 title: Optional Cloud Sync, Auth Binding, Claim Account & Visibility
 status: active
 paths: [lib/core/config/, lib/domain/sync/, lib/features/sync/, lib/features/account/, lib/features/pulse/data/, supabase/]
-updated: 2026-12-30T14:31:05.370Z
+updated: 2026-12-31T01:10:00.000Z
 ---
 ## Purpose
 
@@ -19,8 +19,8 @@ Owns Streak Buddy's optional Supabase cloud layer (ADR 004, 005, 007): pure-Dart
   - `SyncEntityType`: `habit`, `habit_pause_period`, `check_in`, `shield_usage`, `badge_unlock`, `profile`.
   - `SyncMergeRules`: `mergeHabit`, `mergePausePeriod`, `normalizeOpenPausesForHabit`, `mergeCheckIn`, `mergeShieldUsage`, `mergeBadgeUnlock`, `applyProfileTier`. `mergeHabit` preserves the existing row's `habit_kind` on every merge branch (new row adopts incoming; absent wire field decodes to `standard`; invalid wire value throws `invalid_payload`), matching SQL `sync_push` insert-only kind semantics.
   - Shared parity fixtures: `test/fixtures/crypto_parity_vectors.json` (Dart + Deno byte-for-byte parity) and `test/fixtures/sync_merge_vectors.json` (Dart + SQL parity, including immutable `habit_kind` vectors).
-- **Local Storage (Drift v7; Slice 2 cloud layer introduced v5, Spec 006 added v7):**
-  - `cloud_account` singleton (`id = 'local'`, defaults `local_only` / `anonymous` / `last_pulled_rev = 0`, `claim_idempotency_key`, `primary_handle` persisted since v5, sanitized `last_sync_error`, v6 `last_pulse_rev`).
+- **Local Storage (Drift v9; Slice 2 cloud layer introduced v5, Spec 006 added v7, Spec 005 added v8/v9):**
+  - `cloud_account` singleton (`id = 'local'`, defaults `local_only` / `anonymous` / `last_pulled_rev = 0`, `claim_idempotency_key`, `primary_handle` persisted since v5, sanitized `last_sync_error`, v6 `last_pulse_rev`, v9 nullable `last_groups_pulled_at` dedicated to group-cache freshness and cleared with cache/account transitions).
   - `sync_outbox` adds `next_attempt_at`, `dead_at`, and `idx_sync_outbox_drain ON sync_outbox(dead_at, next_attempt_at, created_at, id)`.
   - `reflection_activity_days` v7 stores date-only local activity (`activity_date TEXT PK`, nullable `synced_at`); no text, writing ID, or topic.
   - Supabase sessions persist ONLY in OS secure storage under `streak_buddy.cloud.session_v1` (`first_unlock_this_device` on iOS, `resetOnError: false` on Android). Never in SQLite, `shared_preferences`, or logs.
@@ -32,6 +32,12 @@ Owns Streak Buddy's optional Supabase cloud layer (ADR 004, 005, 007): pure-Dart
   - `AuthGateway`: `captureSessionSnapshot()` / `restoreSessionSnapshot()` rollback so failed `claimAccount()` / `signInToExistingAccount()` calls never leave a swapped or unbound session; serialized listener persistence that swallows keystore errors without uncaught zone exceptions; resets `lastPulledRev = 0` and clears `lastSyncedAt` on disconnect or user switch.
   - `CloudAccountController`: `enableAnonymousCloudSync`, email OTP `claimAccount`, `signInToExistingAccount`, `setVisibilityTier`, `disableCloudSync`, `signOut`, `deleteCloudCopy`, `deleteAccountAndCloudData` (`confirm: true` gate, never deletes local SQLite data/outbox). Persists account `primary_handle` on bind/claim/sign-in and clears it on disconnect so claimed UI and secondary-device labels survive reloads; `AccountDevicesScreen` marks the current device Primary only when its local identity handle equals the account primary handle. After commit, enable/claim/sign-in call best-effort `pulseSyncRequestHookProvider` (`_requestPulseSyncBestEffort`, non-fatal) and `_checkPulseAccountKeyBestEffort`; both guard `ref.mounted` and keep provider reads inside `try`. Cloud deletion preserves local `reflection_activity_days` rows and their `synced_at` (no auto re-upload to a later account, avoiding cross-account leakage).
   - Offline UI: `isKnownOffline(account)` treats `isOnline == false` or `lastSyncError == network_unavailable` as offline (Offline status, offline visibility helper, offline enable gating); manual `Sync Now` shows a connection snackbar on `network_unavailable` without dead-ending retries.
+- **Habit Groups Cloud Contract (Spec 005, ADR 015):**
+  - Additive `habit_groups`, `habit_group_members`, `habit_group_links`, `habit_group_checkins`, `habit_group_invites`, and service-role-only `habit_group_join_attempts`; all tables RLS-enabled/deny-by-default with membership/owner-scoped reads and direct writes revoked. `habit_group_links` exposes no personal habit details and is own-user readable only.
+  - Authenticated `SECURITY DEFINER` RPCs use `_sync_require_auth_context`, empty `search_path`, and server-profile display handles: group create/join/set-link/leave/update, invite create/revoke, plus `groups_pull`. Groups are max 8; invites are 8-char Crockford Base32 with 7-day revocable expiry; owner/member errors and rate limiting are frozen. Join attempts use a persisted internal counter; P0001 exceptional paths cannot persist failed-attempt increments and remain an acknowledged hardening caveat.
+  - `check_ins` projection trigger derives/tombstones `habit_group_checkins` for active links after `joined_date`; failure is isolated so personal sync always succeeds. Same-day link backfill follows create/join/relink. `claim_account_merge` unions memberships/links/check-ins with deterministic locks and unchanged legacy `merged_counts`; cloud deletion passes ownership or deletes empty groups and removes caller links/members/check-ins/invites/join attempts through service-role `delete_user_group_rows`.
+  - `groups_pull` returns active groups only, all membership history and group check-ins (including tombstones), caller-owned link only, and owner-only invites in deterministic order. No Pulse FKs/references, no group outbox event, and no personal habit title/ID/notes visible to other members.
+  - Client `GroupRemoteGateway` is separate from `SyncEngine`/`PulseSyncEngine`; `GroupCacheRepository` atomically replaces the five local caches, rejects stale account-generation writes, and overlays only the caller's local linked-habit check-ins after `joined_date` for immediate undo/check-in UI. Management requires cloud; cached groups remain readable offline with group-specific freshness.
 - **Supabase Backend (`supabase/`):**
   - Slice 2 baseline: 9 RLS-enabled tables (default deny `anon`, owner-only `SELECT` on 7 user tables, direct writes revoked, `sync_events`/`claim_merges` unreachable by clients); Social Pulse adds 8 tables, Spec 004 adds 2 index tables, and Spec 006 adds `pulse_activity_days` (date-only, owner-only `SELECT`, RPC-only writes).
   - Sanitized `security_barrier` views `public_profiles` / `public_habits` granted `SELECT` only to `authenticated` for `visibility_tier = 'public' AND merged_into_user_id IS NULL` (and non-archived/non-deleted habits).
@@ -51,6 +57,7 @@ Owns Streak Buddy's optional Supabase cloud layer (ADR 004, 005, 007): pure-Dart
 - Coalesced pulse triggers while a cycle is in flight are never dropped: at most one bounded follow-up cycle runs after settlement; `dispose()` cancels debounce and pending follow-up; startup resume triggers wait for session restore; account transitions never block on best-effort pulse sync.
 - `claim_account_merge` unions `pulse_activity_days` (source into target with conflict-ignore, source deleted, target-only preserved), is replay-idempotent, and keeps `merged_counts` keys/values unchanged. `delete-cloud-account` deletes `pulse_activity_days` for both scopes via service role.
 - Photo proofs / Supabase Storage remain out of scope for Slice 2 (ADR 007).
+- Group outcomes never write personal habits, check-ins, streaks, shields, or outbox; `delete-cloud-account` preserves the existing local-personal-data policy but clears only account-scoped remote/local group caches. Group failure attempts are not counted when an exception rolls the transaction back; do not claim failed-code brute-force protection until that boundary is redesigned.
 
 ## Pitfalls
 

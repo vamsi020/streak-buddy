@@ -1,7 +1,6 @@
 #!/usr/bin/env -S deno run --allow-net --allow-env --allow-run --allow-read
 /**
- * Real local-stack end-to-end integration test for Slice 2, Spec 004 and
- * Spec 006.
+ * Real local-stack end-to-end integration test for Slice 2 and Specs 004–006.
  *
  * Exercises Slice 2:
  *   1. Email OTP sign-up + Mailpit 6-digit code extraction + GoTrue verify
@@ -39,6 +38,13 @@
  *      `claim_account_merge` date union + source cleanup + unchanged
  *      `merged_counts` keys, new-device restore of dates and habit kind, and
  *      `delete-cloud-account` server date removal leaving other users intact.
+ *
+ * Exercises Spec 005 (isolated synthetic anonymous users cleaned up in
+ * `finally`):
+ *  12. Habit-group create/invite/join capacity and invite errors, linked
+ *      check-in projection/tombstone/failure isolation, membership-scoped pull,
+ *      ownership transfer/deletion, reflection isolation, and unchanged
+ *      personal streak/shield state.
  *
  * Secrets are read from `supabase status -o json` and never printed.
  *
@@ -446,7 +452,9 @@ function containsZeroRoundedCount(value: unknown): boolean {
     return value.some(containsZeroRoundedCount);
   }
   if (value && typeof value === "object") {
-    for (const [key, inner] of Object.entries(value as Record<string, unknown>)) {
+    for (
+      const [key, inner] of Object.entries(value as Record<string, unknown>)
+    ) {
       if (
         (key === "contributors_rounded" || key === "writings_rounded") &&
         inner === 0
@@ -829,7 +837,8 @@ async function runPulseSpec004Checks(
     "geo NZ with 0 contributors returns suppressed_notice true",
   );
   const baselineNzNoNzCells = (baselineNz.data?.cells ?? []).every(
-    (cell: any) => cell.region_code !== "NZ" && !cell.region_code.startsWith("NZ-"),
+    (cell: any) =>
+      cell.region_code !== "NZ" && !cell.region_code.startsWith("NZ-"),
   );
   assert(
     baselineNzNoNzCells,
@@ -838,7 +847,10 @@ async function runPulseSpec004Checks(
 
   // 7d heatmap: suppression, residual rollup, rounding, caller framing.
   const heat7 = await heatmapQuery(userToken, "?window=7d", geoAq);
-  assert(heat7.status === 200, `get-pulse-heatmap 7d succeeds (HTTP ${heat7.status})`);
+  assert(
+    heat7.status === 200,
+    `get-pulse-heatmap 7d succeeds (HTTP ${heat7.status})`,
+  );
   const d7 = heat7.data;
   assert(
     d7?.window === "7d" &&
@@ -851,8 +863,7 @@ async function runPulseSpec004Checks(
     "get-pulse-heatmap 7d exposes frozen privacy contract metadata",
   );
   const cells7: any[] = d7?.cells ?? [];
-  const cell7 = (region: string) =>
-    findClimateCell(cells7, "7d", region);
+  const cell7 = (region: string) => findClimateCell(cells7, "7d", region);
 
   assert(
     cell7("AQ-A") === undefined && cell7("AQ-B") === undefined,
@@ -1726,8 +1737,9 @@ async function runReflectionSpec006Checks(
     "rejected UTC+2 payload inserts no sibling dates",
   );
 
-  const overLimitDates = Array.from({ length: 1001 }, (_, index) =>
-    addDaysToIsoDate("2020-01-01", index)
+  const overLimitDates = Array.from(
+    { length: 1001 },
+    (_, index) => addDaysToIsoDate("2020-01-01", index),
   );
   const overLimit = await rpc("pulse_activity_sync", other.token, {
     p_device_public_key: otherKey,
@@ -1862,14 +1874,14 @@ async function runReflectionSpec006Checks(
   );
   assert(
     canonicalJson(
-        Object.keys(spec006Claim.data?.merged_counts ?? {}).sort(),
-      ) === canonicalJson([
-        "badge_unlocks",
-        "check_ins",
-        "habit_pause_periods",
-        "habits",
-        "shield_usages",
-      ]) &&
+          Object.keys(spec006Claim.data?.merged_counts ?? {}).sort(),
+        ) === canonicalJson([
+          "badge_unlocks",
+          "check_ins",
+          "habit_pause_periods",
+          "habits",
+          "shield_usages",
+        ]) &&
       spec006Claim.data?.merged_counts?.habits === 1,
     "claim_account_merge keeps existing merged_counts keys and counts source habit",
   );
@@ -2008,11 +2020,11 @@ async function runReflectionSpec006Checks(
   );
   assert(
     canonicalJson(
-        await serverActivityDates(
-          deleteAccountUser.userId,
-          "account-scoped delete",
-        ),
-      ) === canonicalJson([]),
+      await serverActivityDates(
+        deleteAccountUser.userId,
+        "account-scoped delete",
+      ),
+    ) === canonicalJson([]),
     "account-scoped delete-cloud-account leaves no pulse_activity_days rows",
   );
 
@@ -2031,8 +2043,8 @@ async function runReflectionSpec006Checks(
   );
   assert(
     canonicalJson(
-        await serverActivityDates(target.userId, "cloud_copy target"),
-      ) === canonicalJson([]),
+      await serverActivityDates(target.userId, "cloud_copy target"),
+    ) === canonicalJson([]),
     "cloud_copy delete-cloud-account leaves no pulse_activity_days rows for target",
   );
   assert(
@@ -2042,11 +2054,471 @@ async function runReflectionSpec006Checks(
   );
 }
 
+interface HabitGroupE2EUser {
+  token: string;
+  userId: string;
+  device: DeviceIdentity;
+  habitId: string;
+}
+
+function rpcErrorCode(response: { data: any; text: string }) {
+  return response.data?.message ?? response.data?.error?.code ?? response.text;
+}
+
+function publicGroupState(pull: any, groupId: string) {
+  return pull?.groups?.find((row: any) => row.group?.id === groupId);
+}
+
+async function syncHabit(
+  user: {
+    token: string;
+    device: DeviceIdentity;
+    habitId: string;
+  },
+  updatedAt: string,
+  title: string,
+  habitKind = "standard",
+) {
+  return await rpc("sync_push", user.token, {
+    p_device_public_key: user.device.derived.public_key_b64,
+    p_events: [
+      syncEvent(
+        "habit",
+        user.habitId,
+        "upsert",
+        habitPayload(user.habitId, updatedAt, title, { habitKind }),
+        updatedAt,
+      ),
+    ],
+  });
+}
+
+async function runHabitGroupsSpec005Checks(
+  runStamp: string,
+  createdUserIds: string[],
+) {
+  const users: HabitGroupE2EUser[] = [];
+  const prefix = `e2e-${runStamp}-g8`;
+  const localDate = "2026-12-30";
+  const updatedAt = "2026-12-30T10:00:00.000Z";
+
+  for (let index = 0; index < 9; index++) {
+    const session = await anonymousSignUp();
+    createdUserIds.push(session.userId);
+    const device = await createDeviceIdentity();
+    const bound = await bindDevice(session.token, session.userId, device);
+    assert(
+      bound.status === 200 && bound.data?.device?.is_primary === true,
+      `Habit Groups E2E user ${index + 1} bound a local device`,
+    );
+    const user = {
+      ...session,
+      device,
+      habitId: `${prefix}-habit-${index + 1}`,
+    };
+    users.push(user);
+    const synced = await syncHabit(
+      user,
+      updatedAt,
+      `G8 Personal Habit ${index + 1}`,
+    );
+    assert(
+      synced.status === 200 && synced.data?.results?.[0]?.status === "applied",
+      `Habit Groups E2E user ${index + 1} synced a standard habit`,
+    );
+  }
+
+  const [owner, member, secondMember, ...extraUsers] = users;
+  const created = await rpc("create_habit_group", owner.token, {
+    key: owner.device.derived.public_key_b64,
+    name: `G8 Crew ${runStamp}`,
+    title: "Daily movement",
+    frequency: "daily",
+    target: 7,
+    habit_id: owner.habitId,
+    local_date: localDate,
+  });
+  const groupId = created.data?.group_id;
+  assert(
+    created.status === 200 && typeof groupId === "string",
+    "Habit Groups owner creates a group through the live RPC",
+  );
+
+  const invite = await rpc("create_habit_group_invite", owner.token, {
+    key: owner.device.derived.public_key_b64,
+    group_id: groupId,
+  });
+  const inviteCode = invite.data?.code;
+  assert(
+    invite.status === 200 && /^[0-9A-HJKMNP-TV-Z]{8}$/.test(inviteCode),
+    "Habit Groups owner creates a live 7-day invite",
+  );
+
+  const unknown = await rpc("join_habit_group", member.token, {
+    key: member.device.derived.public_key_b64,
+    code: "ABCDEFGH",
+    habit_id: member.habitId,
+    local_date: localDate,
+  });
+  assert(
+    unknown.status !== 200 && rpcErrorCode(unknown) === "invite_not_found",
+    "Habit Groups unknown invite returns invite_not_found",
+  );
+
+  const joinOne = await rpc("join_habit_group", member.token, {
+    key: member.device.derived.public_key_b64,
+    code: inviteCode,
+    habit_id: member.habitId,
+    local_date: localDate,
+  });
+  const joinTwo = await rpc("join_habit_group", secondMember.token, {
+    key: secondMember.device.derived.public_key_b64,
+    code: inviteCode,
+    habit_id: secondMember.habitId,
+    local_date: localDate,
+  });
+  assert(
+    joinOne.status === 200 && joinTwo.status === 200,
+    "Habit Groups invite admits two members into a three-user squad",
+  );
+
+  const revokedInvite = await rpc("create_habit_group_invite", owner.token, {
+    key: owner.device.derived.public_key_b64,
+    group_id: groupId,
+  });
+  await rpc("revoke_habit_group_invite", owner.token, {
+    key: owner.device.derived.public_key_b64,
+    code: revokedInvite.data?.code,
+  });
+  const revoked = await rpc("join_habit_group", extraUsers[0].token, {
+    key: extraUsers[0].device.derived.public_key_b64,
+    code: revokedInvite.data?.code,
+    habit_id: extraUsers[0].habitId,
+    local_date: localDate,
+  });
+  const expiredCode = `EXP${runStamp.slice(-5)}`;
+  await runPsql(
+    `INSERT INTO public.habit_group_invites(code,group_id,created_by,expires_at) VALUES (${
+      sqlQuote(expiredCode)
+    },${sqlQuote(groupId)}::uuid,${
+      sqlQuote(owner.userId)
+    }::uuid,now()-interval '1 second');`,
+  );
+  const expired = await rpc("join_habit_group", extraUsers[0].token, {
+    key: extraUsers[0].device.derived.public_key_b64,
+    code: expiredCode,
+    habit_id: extraUsers[0].habitId,
+    local_date: localDate,
+  });
+  assert(
+    revoked.status !== 200 && rpcErrorCode(revoked) === "invite_expired" &&
+      expired.status !== 200 && rpcErrorCode(expired) === "invite_expired",
+    "Habit Groups revoked and expired invites return invite_expired",
+  );
+
+  for (const extra of extraUsers.slice(0, 5)) {
+    const joined = await rpc("join_habit_group", extra.token, {
+      key: extra.device.derived.public_key_b64,
+      code: inviteCode,
+      habit_id: extra.habitId,
+      local_date: localDate,
+    });
+    assert(
+      joined.status === 200,
+      `Habit Groups fills capacity for ${extra.device.derived.display_handle}`,
+    );
+  }
+  const ninth = await rpc("join_habit_group", extraUsers[5].token, {
+    key: extraUsers[5].device.derived.public_key_b64,
+    code: inviteCode,
+    habit_id: extraUsers[5].habitId,
+    local_date: localDate,
+  });
+  assert(
+    ninth.status !== 200 && rpcErrorCode(ninth) === "group_full",
+    "Habit Groups rejects the ninth member with group_full",
+  );
+
+  const reflectionUser = extraUsers[5];
+  const reflectionHabitId = `${prefix}-reflection-habit`;
+  const reflectionSync = await syncHabit(
+    { ...reflectionUser, habitId: reflectionHabitId },
+    "2026-12-30T11:00:00.000Z",
+    "G8 Reflection",
+    "reflection",
+  );
+  assert(
+    reflectionSync.status === 200 &&
+      reflectionSync.data?.results?.[0]?.status === "applied",
+    "Habit Groups reflection habit exists only through personal sync",
+  );
+  const reflectionLink = await rpc("join_habit_group", reflectionUser.token, {
+    key: reflectionUser.device.derived.public_key_b64,
+    code: inviteCode,
+    habit_id: reflectionUser.habitId,
+    local_date: localDate,
+  });
+  assert(
+    reflectionLink.status !== 200 &&
+      rpcErrorCode(reflectionLink) === "group_full",
+    "Habit Groups reaches capacity before reflection link validation",
+  );
+  const isolatedReflectionGroup = await rpc(
+    "create_habit_group",
+    reflectionUser.token,
+    {
+      key: reflectionUser.device.derived.public_key_b64,
+      name: `No Reflection ${runStamp}`,
+      title: "Not linkable",
+      frequency: "daily",
+      target: 7,
+      habit_id: reflectionHabitId,
+      local_date: localDate,
+    },
+  );
+  assert(
+    isolatedReflectionGroup.status !== 200 &&
+      rpcErrorCode(isolatedReflectionGroup) === "habit_not_linkable",
+    "Habit Groups rejects reflection habits as group links",
+  );
+  const rejectedGroupRows = await runPsql(
+    `SELECT count(*) FROM public.habit_group_members WHERE user_id=${
+      sqlQuote(reflectionUser.userId)
+    }::uuid;`,
+  );
+  assert(
+    rejectedGroupRows === "0",
+    "Habit Groups reflection rejection creates no group membership rows",
+  );
+
+  const personalBefore = await requestJson(
+    `${API}/rest/v1/habits?select=initial_shields,shields_remaining,frequency_type,target_days_per_week&id=eq.${
+      encodeURIComponent(member.habitId)
+    }`,
+    { headers: userHeaders(member.token) },
+  );
+  const checkInId = `${prefix}-check-in`;
+  const projected = await rpc("sync_push", member.token, {
+    p_device_public_key: member.device.derived.public_key_b64,
+    p_events: [
+      syncEvent(
+        "check_in",
+        checkInId,
+        "upsert",
+        checkInPayload({
+          id: checkInId,
+          habitId: member.habitId,
+          localDate,
+          createdAt: updatedAt,
+          updatedAt,
+        }),
+        updatedAt,
+      ),
+    ],
+  });
+  const pullAfterCheckIn = await rpc("groups_pull", owner.token, {
+    key: owner.device.derived.public_key_b64,
+  });
+  const groupAfterCheckIn = publicGroupState(pullAfterCheckIn.data, groupId);
+  const memberCheckIn = groupAfterCheckIn?.check_ins?.find((row: any) =>
+    row.user_id === member.userId && row.local_date === localDate
+  );
+  assert(
+    projected.status === 200 && memberCheckIn?.deleted_at === null,
+    "Linked personal check-in projects to group history",
+  );
+
+  const tombstone = await rpc("sync_push", member.token, {
+    p_device_public_key: member.device.derived.public_key_b64,
+    p_events: [
+      syncEvent(
+        "check_in",
+        checkInId,
+        "delete",
+        checkInPayload({
+          id: checkInId,
+          habitId: member.habitId,
+          localDate,
+          createdAt: updatedAt,
+          updatedAt: "2026-12-30T12:00:00.000Z",
+          deletedAt: "2026-12-30T12:00:00.000Z",
+        }),
+        "2026-12-30T12:00:00.000Z",
+      ),
+    ],
+  });
+  const pullAfterUndo = await rpc("groups_pull", owner.token, {
+    key: owner.device.derived.public_key_b64,
+  });
+  const undoCheckIn = publicGroupState(pullAfterUndo.data, groupId)?.check_ins
+    ?.find((row: any) =>
+      row.user_id === member.userId && row.local_date === localDate
+    );
+  assert(
+    tombstone.status === 200 && undoCheckIn?.deleted_at !== null,
+    "Undo tombstones the linked group check-in",
+  );
+
+  const failureFunction = `e2e_g8_${runStamp}_fail_projection`;
+  const failureTrigger = `e2e_g8_${runStamp}_fail_projection_trigger`;
+  const failureCheckInId = `${prefix}-projection-failure`;
+  try {
+    await runPsql(
+      `CREATE OR REPLACE FUNCTION public.${failureFunction}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.user_id=${
+        sqlQuote(member.userId)
+      }::uuid THEN RAISE EXCEPTION 'e2e_projection_failure'; END IF; RETURN NEW; END $$; CREATE TRIGGER ${failureTrigger} AFTER INSERT OR UPDATE ON public.habit_group_checkins FOR EACH ROW EXECUTE FUNCTION public.${failureFunction}();`,
+    );
+    const failurePush = await rpc("sync_push", member.token, {
+      p_device_public_key: member.device.derived.public_key_b64,
+      p_events: [
+        syncEvent(
+          "check_in",
+          failureCheckInId,
+          "upsert",
+          checkInPayload({
+            id: failureCheckInId,
+            habitId: member.habitId,
+            localDate: "2026-12-29",
+            createdAt: "2026-12-29T10:00:00.000Z",
+            updatedAt: "2026-12-29T10:00:00.000Z",
+          }),
+          "2026-12-29T10:00:00.000Z",
+        ),
+      ],
+    });
+    const personalPull = await rpc("sync_pull", member.token, {
+      p_device_public_key: member.device.derived.public_key_b64,
+      p_since_rev: 0,
+      p_limit: 100,
+    });
+    assert(
+      failurePush.status === 200 &&
+        failurePush.data?.results?.[0]?.status === "applied" &&
+        (personalPull.data?.rows ?? []).some((row: any) =>
+          row.entity_type === "check_in" &&
+          row.payload?.id === failureCheckInId
+        ),
+      "Projection failure does not fail or roll back personal sync",
+    );
+  } finally {
+    await runPsql(
+      `DROP TRIGGER IF EXISTS ${failureTrigger} ON public.habit_group_checkins; DROP FUNCTION IF EXISTS public.${failureFunction}();`,
+    );
+  }
+
+  const ownerPull = await rpc("groups_pull", owner.token, {
+    key: owner.device.derived.public_key_b64,
+  });
+  const ownerState = publicGroupState(ownerPull.data, groupId);
+  const memberPull = await rpc("groups_pull", member.token, {
+    key: member.device.derived.public_key_b64,
+  });
+  const memberState = publicGroupState(memberPull.data, groupId);
+  const nonMember = extraUsers[5];
+  const nonMemberPull = await rpc("groups_pull", nonMember.token, {
+    key: nonMember.device.derived.public_key_b64,
+  });
+  assert(
+    ownerPull.status === 200 && memberPull.status === 200 &&
+      ownerState?.members?.length === 8 &&
+      ownerState?.check_ins?.every((row: any) =>
+        "local_date" in row && !("habit_id" in row) && !("note" in row)
+      ) &&
+      ownerState?.members?.every((row: any) =>
+        "display_handle" in row && !("habit_id" in row)
+      ) &&
+      ownerState?.links?.length === 1 &&
+      ownerState?.links?.[0]?.user_id === owner.userId &&
+      ownerState?.invites?.some((row: any) => row.code === inviteCode) &&
+      memberState?.links?.length === 1 &&
+      memberState?.links?.[0]?.user_id === member.userId &&
+      memberState?.invites?.length === 0 &&
+      nonMemberPull.data?.groups?.length === 0,
+    "groups_pull enforces member scope, public dates/handles, own links, and owner invites",
+  );
+
+  const personalAfter = await requestJson(
+    `${API}/rest/v1/habits?select=initial_shields,shields_remaining,frequency_type,target_days_per_week&id=eq.${
+      encodeURIComponent(member.habitId)
+    }`,
+    { headers: userHeaders(member.token) },
+  );
+  assert(
+    canonicalJson(personalBefore.data) === canonicalJson(personalAfter.data),
+    "Habit Groups actions leave personal streak/shield fields unchanged",
+  );
+
+  const ownerLeave = await rpc("leave_habit_group", owner.token, {
+    key: owner.device.derived.public_key_b64,
+    group_id: groupId,
+    local_date: localDate,
+  });
+  assert(
+    ownerLeave.status === 200 &&
+      ownerLeave.data?.new_owner_user_id === member.userId,
+    "Habit Groups owner leave transfers to the oldest active member",
+  );
+
+  const personalBeforeCloudDeletion = await requestJson(
+    `${API}/rest/v1/habits?select=initial_shields,shields_remaining,frequency_type,target_days_per_week&id=eq.${
+      encodeURIComponent(member.habitId)
+    }`,
+    { headers: userHeaders(member.token) },
+  );
+  const cloudDeletion = await requestJson(
+    `${API}/functions/v1/delete-cloud-account`,
+    {
+      method: "POST",
+      headers: userHeaders(member.token),
+      body: { scope: "cloud_copy", confirm: true },
+    },
+  );
+  const afterDeletion = await rpc("groups_pull", secondMember.token, {
+    key: secondMember.device.derived.public_key_b64,
+  });
+  const deletionState = publicGroupState(afterDeletion.data, groupId);
+  const deletedCallerRows = await runPsql(
+    `SELECT (SELECT count(*) FROM public.habit_group_members WHERE group_id=${
+      sqlQuote(groupId)
+    }::uuid AND user_id=${
+      sqlQuote(member.userId)
+    }::uuid) + (SELECT count(*) FROM public.habit_group_links WHERE group_id=${
+      sqlQuote(groupId)
+    }::uuid AND user_id=${
+      sqlQuote(member.userId)
+    }::uuid) + (SELECT count(*) FROM public.habit_group_checkins WHERE group_id=${
+      sqlQuote(groupId)
+    }::uuid AND user_id=${sqlQuote(member.userId)}::uuid);`,
+  );
+  assert(
+    cloudDeletion.status === 200 && cloudDeletion.data?.deleted === true &&
+      deletionState?.members?.some((row: any) =>
+        row.user_id === secondMember.userId && row.role === "owner"
+      ) && deletedCallerRows === "0",
+    "Cloud deletion transfers ownership and removes caller group rows",
+  );
+  const pulseReferences = await runPsql(
+    `SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname LIKE '%habit_group%' AND pg_get_functiondef(p.oid) ~ 'pulse_(writings|classifications)';`,
+  );
+  assert(
+    pulseReferences === "0",
+    "Habit Groups RPC definitions reference no Pulse writing/classification tables",
+  );
+
+  assert(
+    canonicalJson(personalBefore.data) ===
+      canonicalJson(personalBeforeCloudDeletion.data),
+    "Habit Groups leave/reset actions leave personal streak and shields unchanged before cloud deletion",
+  );
+}
+
 const stamp = Date.now();
 const targetEmail = `e2e-target-${stamp}@streak.local`;
 let targetUserId: string | undefined;
 let sourceUserId: string | undefined;
+let bystanderUserId: string | undefined;
 const spec006UserIds: string[] = [];
+const spec005UserIds: string[] = [];
 
 try {
   // 1. Target account via local 6-digit email OTP (reads Mailpit).
@@ -2056,6 +2528,18 @@ try {
   // 2. Anonymous source account.
   const source = await anonymousSignUp();
   sourceUserId = source.userId;
+  const bystander = await anonymousSignUp();
+  bystanderUserId = bystander.userId;
+  const bystanderDevice = await createDeviceIdentity();
+  const bystanderBind = await bindDevice(
+    bystander.token,
+    bystander.userId,
+    bystanderDevice,
+  );
+  assert(
+    bystanderBind.status === 200,
+    "E2E bystander account is bound for deletion-isolation checks",
+  );
 
   // 3. Bind source device key (primary on source).
   const sourceDevice = await createDeviceIdentity();
@@ -2076,7 +2560,11 @@ try {
       "habit",
       sourceHabitId,
       "upsert",
-      habitPayload(sourceHabitId, "2026-12-19T08:00:00.000Z", "E2E Source Habit"),
+      habitPayload(
+        sourceHabitId,
+        "2026-12-19T08:00:00.000Z",
+        "E2E Source Habit",
+      ),
       "2026-12-19T08:00:00.000Z",
     ),
     syncEvent(
@@ -2368,13 +2856,31 @@ try {
     `${API}/rest/v1/public_profiles?select=*&limit=100`,
     { headers: userHeaders(target.token) },
   );
+  const publicProfileColumns = (await runPsql(
+    `SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='public_profiles' ORDER BY column_name;`,
+  )).split("\n");
   assert(
     publicProfiles.status === 200 &&
       Array.isArray(publicProfiles.data) &&
-      publicProfiles.data.length > 0 &&
-      !("public_key_fingerprint" in (publicProfiles.data[0] ?? {})) &&
-      !("merged_into_user_id" in (publicProfiles.data[0] ?? {})),
-    "Authenticated public_profiles view exposes only whitelisted columns and excludes private/merged rows",
+      canonicalJson(publicProfileColumns) ===
+        canonicalJson(["anonymous_id", "created_at", "display_handle"]),
+    "Authenticated public_profiles view exposes exactly the whitelisted columns",
+  );
+  assert(
+    publicProfiles.data.length === 0,
+    "Authenticated public_profiles view excludes private and merged rows",
+  );
+  const mergedProfileRows = await requestJson(
+    `${API}/rest/v1/public_profiles?select=anonymous_id&anonymous_id=eq.${
+      encodeURIComponent(sourceDevice.derived.anonymous_id)
+    }`,
+    { headers: userHeaders(target.token) },
+  );
+  assert(
+    mergedProfileRows.status === 200 &&
+      Array.isArray(mergedProfileRows.data) &&
+      mergedProfileRows.data.length === 0,
+    "Authenticated public_profiles view excludes merged source profile rows",
   );
 
   const anonPublic = await requestJson(
@@ -2398,6 +2904,10 @@ try {
   // 7c. Spec 006 reflection habit/activity-date sync, claim, new-device
   // restore, and cloud-deletion checks on isolated synthetic users.
   await runReflectionSpec006Checks(String(stamp), spec006UserIds);
+
+  // 7d. Spec 005 live multi-user group management, projection, privacy,
+  // ownership, and isolation checks on synthetic anonymous users.
+  await runHabitGroupsSpec005Checks(String(stamp), spec005UserIds);
 
   // 8. delete-cloud-account confirmation/scope checks + account deletion.
   const missingConfirm = await requestJson(
@@ -2450,17 +2960,17 @@ try {
     "Target Auth user removed after account-scope cloud deletion",
   );
 
-  // Seeded demo user untouched by target deletion.
-  const demoCheck = await requestJson(
-    `${API}/rest/v1/profiles?select=user_id,display_handle&display_handle=eq.Swift-Falcon-4A9F`,
+  // Isolated bystander remains untouched by target deletion.
+  const bystanderCheck = await requestJson(
+    `${API}/rest/v1/profiles?select=user_id,display_handle&user_id=eq.${bystander.userId}`,
     { headers: serviceHeaders() },
   );
   assert(
-    demoCheck.status === 200 &&
-      Array.isArray(demoCheck.data) &&
-      demoCheck.data.length === 1 &&
-      demoCheck.data[0].display_handle === "Swift-Falcon-4A9F",
-    "Other accounts (seeded demo user) remain untouched after delete-cloud-account",
+    bystanderCheck.status === 200 &&
+      Array.isArray(bystanderCheck.data) &&
+      bystanderCheck.data.length === 1 &&
+      bystanderCheck.data[0].user_id === bystander.userId,
+    "Other accounts remain untouched after delete-cloud-account",
   );
 
   console.log(`\n✅ ALL ${checks} LOCAL-STACK E2E ASSERTIONS PASSED`);
@@ -2468,7 +2978,11 @@ try {
 } finally {
   await cleanupAuthUser(targetUserId);
   await cleanupAuthUser(sourceUserId);
+  await cleanupAuthUser(bystanderUserId);
   for (const userId of spec006UserIds) {
+    await cleanupAuthUser(userId);
+  }
+  for (const userId of spec005UserIds) {
     await cleanupAuthUser(userId);
   }
 }
