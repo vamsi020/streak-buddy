@@ -1,0 +1,42 @@
+# Allowlist only the 6 reviewed, non-secret test fixtures and storage key-name
+# constants flagged by gitleaks generic-api-key in repository history.
+# Every entry uses condition = "AND" so real secrets in those files or anywhere
+# else in the repository are still caught.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Pulse secure-storage key name constant (not a secret value)"
+condition = "AND"
+paths = ['''^lib/features/pulse/data/pulse_key_store\.dart$''']
+regexes = ['''streak_buddy\.pulse\.dek_v1''']
+
+[[allowlists]]
+description = "Public Ed25519 test vector in Deno canonical/handle unit test"
+condition = "AND"
+paths = ['''^supabase/functions/_tests/canonical_and_handle_test\.ts$''']
+regexes = ['''A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg''']
+
+[[allowlists]]
+description = "Synthetic marker string in Deno heatmap privacy unit test"
+condition = "AND"
+paths = ['''^supabase/functions/_tests/get_pulse_heatmap_test\.ts$''']
+regexes = ['''SECRET_RAW_COUNT_17''']
+
+[[allowlists]]
+description = "Dummy wrong-passphrase fixture in Pulse encryption unit test"
+condition = "AND"
+paths = ['''^test/features/pulse/pulse_encryption_service_test\.dart$''']
+regexes = ['''wrong-secret-attempt-999''']
+
+[[allowlists]]
+description = "Dummy JWT fixture in sync transport unit test"
+condition = "AND"
+paths = ['''^test/features/sync/sync_transport_test\.dart$''']
+regexes = ['''eyJhbGciOiJIUzI1NiJ9\.secret\.sig''']
+
+[[allowlists]]
+description = "Reviewed non-secret test fixture in historical commit of Pulse sync engine unit test"
+condition = "AND"
+paths = ['''^test/features/pulse/pulse_sync_engine_test\.dart$''']
+commits = ['''3a2a9e337e94a8ab5b3b1870f9cb19a235e4e776''']

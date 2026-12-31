@@ -1,0 +1,16 @@
+[
+  {"message": "feat(groups): add shared group challenges", "version_bump": "minor"},
+  {"message": "fix(sync): preserve offline queue ordering", "version_bump": "patch"},
+  {"message": "feat!: replace the public sync contract", "version_bump": "major"},
+  {"message": "docs!: remove the legacy setup procedure", "version_bump": "major"},
+  {"message": "fix: update the API\n\nBREAKING CHANGE: clients must re-authenticate", "version_bump": "major"},
+  {"message": "perf(database): reduce query latency", "version_bump": "patch"},
+  {"message": "revert: undo an earlier behavior change", "version_bump": "patch"},
+  {"message": "chore(ci): update runner configuration", "version_bump": null},
+  {"message": "docs: clarify the local setup", "version_bump": null},
+  {"message": "test(auth): cover token expiry", "version_bump": null},
+  {"message": "build(android): refresh the toolchain", "version_bump": null},
+  {"message": "refactor(storage): simplify a private helper", "version_bump": null},
+  {"message": "ci: tune the lint job", "version_bump": null},
+  {"message": "style: format sources", "version_bump": null}
+]

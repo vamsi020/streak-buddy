@@ -31,9 +31,40 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Release output stays unsigned unless every trusted CI signing property is present.
+            val signingPropertyNames = listOf(
+                "androidReleaseStoreFile",
+                "androidReleaseStorePassword",
+                "androidReleaseKeyAlias",
+                "androidReleaseKeyPassword",
+            )
+            val signingProperties = signingPropertyNames.associateWith { name ->
+                providers.gradleProperty(name).orNull?.takeIf(String::isNotBlank)
+            }
+            val suppliedSigningProperties = signingProperties.values.count { it != null }
+
+            if (suppliedSigningProperties != 0 && suppliedSigningProperties != signingPropertyNames.size) {
+                throw GradleException(
+                    "Android release signing requires all four androidRelease* properties; " +
+                        "no signing values were printed."
+                )
+            }
+
+            if (suppliedSigningProperties == signingPropertyNames.size) {
+                val storeFile = file(checkNotNull(signingProperties["androidReleaseStoreFile"]))
+                if (!storeFile.isFile) {
+                    throw GradleException(
+                        "Android release signing keystore file is missing; signing values were not printed."
+                    )
+                }
+
+                signingConfig = signingConfigs.create("trustedCiRelease") {
+                    this.storeFile = storeFile
+                    storePassword = checkNotNull(signingProperties["androidReleaseStorePassword"])
+                    keyAlias = checkNotNull(signingProperties["androidReleaseKeyAlias"])
+                    keyPassword = checkNotNull(signingProperties["androidReleaseKeyPassword"])
+                }
+            }
         }
     }
 }
