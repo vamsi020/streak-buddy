@@ -40,7 +40,7 @@ if env | grep -q '^SUPABASE_'; then exit 91; fi
 printf 'supabase %s\n' "$*" >> "$FAKE_LOG"
   case "$1 ${2:-}" in
   'start --exclude')
-    [[ "$*" == 'start --exclude realtime,storage-api,imgproxy,postgres-meta,studio,logflare,vector,supavisor' ]]
+    [[ "$*" == 'start --exclude realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor' ]]
     printf '%s\n' 'generated-local-key-MUST-NOT-APPEAR' >&2
     [[ "$SCENARIO" != start-failure ]]
     ;;
@@ -171,7 +171,7 @@ root="$(make_fake_repo success)"
 result="$(run_case success 5 "$root")"
 [[ "$result" == 0 ]]
 success_log="$tmp/success/commands.log"
-assert_logged "$success_log" 'supabase start --exclude realtime,storage-api,imgproxy,postgres-meta,studio,logflare,vector,supavisor'
+assert_logged "$success_log" 'supabase start --exclude realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor'
 assert_logged "$success_log" 'supabase db reset --local --no-seed'
 assert_logged "$success_log" 'sql-tests postgresql://postgres:postgres@127.0.0.1:54322/postgres'
 assert_logged "$success_log" 'deno test --allow-read supabase/functions/'

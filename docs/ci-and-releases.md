@@ -79,6 +79,7 @@ In CI, Gradle maps `ORG_GRADLE_PROJECT_androidReleaseStoreFile`, `ORG_GRADLE_PRO
 - **Vulnerability scanning:** OSV-Scanner checks `pubspec.lock` via `scripts/ci/summarize-osv-report.py`, failing when CVSS >= 7.0 or explicit advisory severity is `HIGH`/`CRITICAL`. Lower-severity and unscored findings stay visible in the job summary.
 - **Trivy, zizmor, and actionlint:** Trivy scans repository secrets and `HIGH`/`CRITICAL` lockfile vulnerabilities, `zizmor` runs online workflow security audits with a read-only token, and `actionlint` lints `.github/workflows/*.yml`.
 - **Gradle wrapper:** `android/gradle/wrapper/gradle-wrapper.properties` pins `distributionSha256Sum`, and `.github/dependabot.yml` monitors Pub, Gradle, and GitHub Actions updates.
+- **Dependabot iOS capacity override:** Dependabot-authored PRs skip the GitHub-hosted macOS `ios-build` job before requesting a runner, because a version-only PR must not be left indefinitely queued by shared capacity. The aggregate client gate accepts only the deterministic `skipped` state for that bot actor; `failure`, `cancelled`, and other outcomes still fail. Human-authored PRs and `main` continue to require the unsigned iOS build.
 
 ## Workflows and release flow
 

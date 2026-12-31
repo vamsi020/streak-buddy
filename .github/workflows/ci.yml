@@ -135,6 +135,9 @@ jobs:
 
   ios-build:
     name: client build (iOS)
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: macos-15
     timeout-minutes: 60
     permissions:
@@ -207,15 +210,18 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Require every client target to pass
+      - name: Check out gate scripts without a persisted token
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Require every applicable client target to pass
         env:
           ANDROID_WEB_RESULT: ${{ needs.client-build.result }}
           IOS_RESULT: ${{ needs.ios-build.result }}
+          IS_DEPENDABOT_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]' }}
         shell: bash
-        run: |
-          set -euo pipefail
-          [[ "$ANDROID_WEB_RESULT" == success ]]
-          [[ "$IOS_RESULT" == success ]]
+        run: scripts/ci/require-client-checks.sh
 
   backend:
     name: backend
@@ -294,8 +300,10 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Test dependency security scan contracts
-        run: python3 scripts/ci/test-summarize-osv-report.py
+      - name: Test CI and dependency security scan contracts
+        run: |
+          bash scripts/ci/test-ci-client-gate.sh
+          python3 scripts/ci/test-summarize-osv-report.py
 
       - name: Install pinned Go toolchain for history scanning
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
