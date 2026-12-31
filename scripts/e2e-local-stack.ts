@@ -2880,20 +2880,24 @@ try {
     "Authenticated public_profiles view exposes exactly the whitelisted columns",
   );
   assert(
-    publicProfiles.data.length === 0,
-    "Authenticated public_profiles view excludes private and merged rows",
+    Array.isArray(publicProfiles.data) &&
+      publicProfiles.data.every((row: Record<string, unknown>) =>
+        canonicalJson(Object.keys(row).sort()) ===
+          canonicalJson(["anonymous_id", "created_at", "display_handle"])
+      ),
+    "Authenticated public_profiles rows contain exactly the whitelisted columns",
   );
-  const mergedProfileRows = await requestJson(
-    `${API}/rest/v1/public_profiles?select=anonymous_id&anonymous_id=eq.${
+  const hiddenProfileRows = await requestJson(
+    `${API}/rest/v1/public_profiles?select=anonymous_id&anonymous_id=in.(${
       encodeURIComponent(sourceDevice.derived.anonymous_id)
-    }`,
+    },${encodeURIComponent(bystanderDevice.derived.anonymous_id)})`,
     { headers: userHeaders(target.token) },
   );
   assert(
-    mergedProfileRows.status === 200 &&
-      Array.isArray(mergedProfileRows.data) &&
-      mergedProfileRows.data.length === 0,
-    "Authenticated public_profiles view excludes merged source profile rows",
+    hiddenProfileRows.status === 200 &&
+      Array.isArray(hiddenProfileRows.data) &&
+      hiddenProfileRows.data.length === 0,
+    "Authenticated public_profiles view excludes merged source and private bystander rows",
   );
 
   const anonPublic = await requestJson(

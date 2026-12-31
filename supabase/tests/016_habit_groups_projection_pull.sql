@@ -69,13 +69,18 @@ SELECT pg_temp.assert_true('left member excluded',(SELECT count(*)=0 FROM public
 SELECT pg_temp.assert_true('deleted group excluded',(SELECT count(*)=0 FROM public.habit_group_checkins WHERE group_id='12000000-0000-4000-8000-000000000002'));
 
 -- Failure isolation covers both INSERT and UPDATE; NEW remains unchanged.
-ALTER TABLE public.habit_group_checkins ADD CONSTRAINT g4_force_projection_failure CHECK (local_date <> DATE '2026-12-26' AND local_date <> DATE '2026-12-28');
+CREATE OR REPLACE FUNCTION pg_temp.g4_force_projection_failure() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'forced G4 projection failure'; END; $$;
+CREATE TRIGGER g4_force_projection_failure BEFORE INSERT OR UPDATE ON public.habit_group_checkins FOR EACH ROW WHEN (
+  NEW.group_id = '12000000-0000-4000-8000-000000000001'::uuid
+  AND NEW.user_id = '11000000-0000-4000-8000-000000000001'::uuid
+  AND NEW.local_date IN (DATE '2026-12-26', DATE '2026-12-28')
+) EXECUTE FUNCTION pg_temp.g4_force_projection_failure();
 INSERT INTO public.check_ins(id,user_id,habit_id,local_date,created_at,updated_at) VALUES('g4-ci-fail','11000000-0000-4000-8000-000000000001','g4-a1','2026-12-26',now(),now());
 SELECT pg_temp.assert_true('INSERT projection failure preserves personal NEW',EXISTS(SELECT 1 FROM public.check_ins WHERE id='g4-ci-fail' AND deleted_at IS NULL));
 INSERT INTO public.check_ins(id,user_id,habit_id,local_date,created_at,updated_at) VALUES('g4-ci-update','11000000-0000-4000-8000-000000000001','g4-a1','2026-12-25',now(),'2026-12-25T08:00:00Z');
 UPDATE public.check_ins SET local_date='2026-12-28',updated_at='2026-12-28T08:00:00Z' WHERE id='g4-ci-update';
 SELECT pg_temp.assert_true('UPDATE projection failure preserves personal NEW',EXISTS(SELECT 1 FROM public.check_ins WHERE id='g4-ci-update' AND local_date='2026-12-28' AND updated_at='2026-12-28T08:00:00Z'));
-ALTER TABLE public.habit_group_checkins DROP CONSTRAINT g4_force_projection_failure;
+DROP TRIGGER g4_force_projection_failure ON public.habit_group_checkins;
 
 -- set-link backfill uses UTC today. Create/join local-date backfill is covered by setup and G3 RPC paths below.
 INSERT INTO public.check_ins(id,user_id,habit_id,local_date,created_at,updated_at) VALUES('g4-today-a2','11000000-0000-4000-8000-000000000001','g4-a2',(now() AT TIME ZONE 'utc')::date,now(),now());
