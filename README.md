@@ -92,6 +92,11 @@ deno test --allow-read supabase/functions/
   ```bash
   psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -f scripts/seed-local-demo.sql
   ```
+- **Backfill Habit Groups demo data (3 groups: full 8-member daily squad, 3-member weekly squad, and revoked-invite/offline-history squad):**
+  ```bash
+  psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -f scripts/seed-habit-groups-demo.sql
+  ```
+  Run after `seed-local-demo.sql`. Safe to re-run; it replaces only the three deterministic demo group IDs, preflights base-seed profiles/habits, rejects invite-code collisions with non-demo groups, and gives `demo@streak.local` owned populated groups with valid active/revoked invite codes and group history derived from each link's real seeded personal check-ins for browser/manual QA.
 - **Backfill Social Pulse demo data (encrypted writings, classifications, key envelopes, `public_pulse_heatmap` aggregates, and `pulse_index_snapshots` for every complete UTC ISO week):**
   ```bash
   psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -f scripts/seed-pulse-demo.sql
