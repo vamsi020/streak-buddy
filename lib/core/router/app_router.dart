@@ -7,6 +7,9 @@ import '../../features/account/presentation/account_devices_screen.dart';
 import '../../features/account/presentation/account_hub_screen.dart';
 import '../../features/account/presentation/account_sign_in_screen.dart';
 import '../../features/badges/presentation/badges_screen.dart';
+import '../../features/groups/presentation/group_forms.dart';
+import '../../features/groups/presentation/group_overview_screen.dart';
+import '../../features/groups/presentation/groups_screen.dart';
 import '../../features/habits/presentation/habit_detail_screen.dart';
 import '../../features/habits/presentation/habit_form_screen.dart';
 import '../../features/habits/presentation/today_dashboard_screen.dart';
@@ -33,6 +36,10 @@ abstract final class AppRoutes {
   static const String editHabit = '/habits/:id/edit';
   static const String badges = '/badges';
   static const String profile = '/profile';
+  static const String groups = '/groups';
+  static const String newGroup = '/groups/new';
+  static const String joinGroup = '/groups/join';
+  static const String group = '/groups/:id';
   static const String account = '/account';
   static const String accountClaim = '/account/claim';
   static const String accountSignIn = '/account/sign-in';
@@ -141,6 +148,27 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.profile,
         builder: (context, state) => const ProfileScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.groups,
+        builder: (context, state) => GroupsScreen(
+          resultMessage: state.extra is String ? state.extra as String : null,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.newGroup,
+        builder: (context, state) => const CreateGroupScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.joinGroup,
+        builder: (context, state) => const JoinGroupScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.group,
+        builder: (context, state) => GroupOverviewScreen(
+          groupId: state.pathParameters['id']!,
+          resultMessage: state.extra is String ? state.extra as String : null,
+        ),
       ),
       GoRoute(
         path: AppRoutes.account,

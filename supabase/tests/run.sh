@@ -16,4 +16,6 @@ for test_file in "$SCRIPT_DIR"/[0-9]*.sql; do
   psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$test_file"
 done
 
+"$SCRIPT_DIR/run_concurrent_groups.sh"
+
 echo "All Supabase SQL tests passed."

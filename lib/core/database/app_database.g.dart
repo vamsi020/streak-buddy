@@ -654,6 +654,17 @@ class $CloudAccountTable extends CloudAccount
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _lastGroupsPulledAtMeta =
+      const VerificationMeta('lastGroupsPulledAt');
+  @override
+  late final GeneratedColumn<String> lastGroupsPulledAt =
+      GeneratedColumn<String>(
+        'last_groups_pulled_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
   static const VerificationMeta _lastSyncErrorMeta = const VerificationMeta(
     'lastSyncError',
   );
@@ -708,6 +719,7 @@ class $CloudAccountTable extends CloudAccount
     lastPulledRev,
     lastPulseRev,
     lastSyncedAt,
+    lastGroupsPulledAt,
     lastSyncError,
     claimIdempotencyKey,
     createdAt,
@@ -788,6 +800,15 @@ class $CloudAccountTable extends CloudAccount
         ),
       );
     }
+    if (data.containsKey('last_groups_pulled_at')) {
+      context.handle(
+        _lastGroupsPulledAtMeta,
+        lastGroupsPulledAt.isAcceptableOrUnknown(
+          data['last_groups_pulled_at']!,
+          _lastGroupsPulledAtMeta,
+        ),
+      );
+    }
     if (data.containsKey('last_sync_error')) {
       context.handle(
         _lastSyncErrorMeta,
@@ -863,6 +884,10 @@ class $CloudAccountTable extends CloudAccount
         DriftSqlType.string,
         data['${effectivePrefix}last_synced_at'],
       ),
+      lastGroupsPulledAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_groups_pulled_at'],
+      ),
       lastSyncError: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}last_sync_error'],
@@ -902,6 +927,10 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
   /// Incremental cursor for `pulse_pull` (reset on disconnect or user switch).
   final int lastPulseRev;
   final String? lastSyncedAt;
+
+  /// Timestamp of the last committed Habit Groups snapshot (independent of
+  /// Slice 2 incremental sync freshness).
+  final String? lastGroupsPulledAt;
   final String? lastSyncError;
   final String? claimIdempotencyKey;
   final String createdAt;
@@ -915,6 +944,7 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
     required this.lastPulledRev,
     required this.lastPulseRev,
     this.lastSyncedAt,
+    this.lastGroupsPulledAt,
     this.lastSyncError,
     this.claimIdempotencyKey,
     required this.createdAt,
@@ -936,6 +966,9 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
     map['last_pulse_rev'] = Variable<int>(lastPulseRev);
     if (!nullToAbsent || lastSyncedAt != null) {
       map['last_synced_at'] = Variable<String>(lastSyncedAt);
+    }
+    if (!nullToAbsent || lastGroupsPulledAt != null) {
+      map['last_groups_pulled_at'] = Variable<String>(lastGroupsPulledAt);
     }
     if (!nullToAbsent || lastSyncError != null) {
       map['last_sync_error'] = Variable<String>(lastSyncError);
@@ -964,6 +997,9 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
       lastSyncedAt: lastSyncedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(lastSyncedAt),
+      lastGroupsPulledAt: lastGroupsPulledAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastGroupsPulledAt),
       lastSyncError: lastSyncError == null && nullToAbsent
           ? const Value.absent()
           : Value(lastSyncError),
@@ -989,6 +1025,9 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
       lastPulledRev: serializer.fromJson<int>(json['lastPulledRev']),
       lastPulseRev: serializer.fromJson<int>(json['lastPulseRev']),
       lastSyncedAt: serializer.fromJson<String?>(json['lastSyncedAt']),
+      lastGroupsPulledAt: serializer.fromJson<String?>(
+        json['lastGroupsPulledAt'],
+      ),
       lastSyncError: serializer.fromJson<String?>(json['lastSyncError']),
       claimIdempotencyKey: serializer.fromJson<String?>(
         json['claimIdempotencyKey'],
@@ -1009,6 +1048,7 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
       'lastPulledRev': serializer.toJson<int>(lastPulledRev),
       'lastPulseRev': serializer.toJson<int>(lastPulseRev),
       'lastSyncedAt': serializer.toJson<String?>(lastSyncedAt),
+      'lastGroupsPulledAt': serializer.toJson<String?>(lastGroupsPulledAt),
       'lastSyncError': serializer.toJson<String?>(lastSyncError),
       'claimIdempotencyKey': serializer.toJson<String?>(claimIdempotencyKey),
       'createdAt': serializer.toJson<String>(createdAt),
@@ -1025,6 +1065,7 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
     int? lastPulledRev,
     int? lastPulseRev,
     Value<String?> lastSyncedAt = const Value.absent(),
+    Value<String?> lastGroupsPulledAt = const Value.absent(),
     Value<String?> lastSyncError = const Value.absent(),
     Value<String?> claimIdempotencyKey = const Value.absent(),
     String? createdAt,
@@ -1040,6 +1081,9 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
     lastPulledRev: lastPulledRev ?? this.lastPulledRev,
     lastPulseRev: lastPulseRev ?? this.lastPulseRev,
     lastSyncedAt: lastSyncedAt.present ? lastSyncedAt.value : this.lastSyncedAt,
+    lastGroupsPulledAt: lastGroupsPulledAt.present
+        ? lastGroupsPulledAt.value
+        : this.lastGroupsPulledAt,
     lastSyncError: lastSyncError.present
         ? lastSyncError.value
         : this.lastSyncError,
@@ -1071,6 +1115,9 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
       lastSyncedAt: data.lastSyncedAt.present
           ? data.lastSyncedAt.value
           : this.lastSyncedAt,
+      lastGroupsPulledAt: data.lastGroupsPulledAt.present
+          ? data.lastGroupsPulledAt.value
+          : this.lastGroupsPulledAt,
       lastSyncError: data.lastSyncError.present
           ? data.lastSyncError.value
           : this.lastSyncError,
@@ -1093,6 +1140,7 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
           ..write('lastPulledRev: $lastPulledRev, ')
           ..write('lastPulseRev: $lastPulseRev, ')
           ..write('lastSyncedAt: $lastSyncedAt, ')
+          ..write('lastGroupsPulledAt: $lastGroupsPulledAt, ')
           ..write('lastSyncError: $lastSyncError, ')
           ..write('claimIdempotencyKey: $claimIdempotencyKey, ')
           ..write('createdAt: $createdAt, ')
@@ -1111,6 +1159,7 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
     lastPulledRev,
     lastPulseRev,
     lastSyncedAt,
+    lastGroupsPulledAt,
     lastSyncError,
     claimIdempotencyKey,
     createdAt,
@@ -1128,6 +1177,7 @@ class CloudAccountRow extends DataClass implements Insertable<CloudAccountRow> {
           other.lastPulledRev == this.lastPulledRev &&
           other.lastPulseRev == this.lastPulseRev &&
           other.lastSyncedAt == this.lastSyncedAt &&
+          other.lastGroupsPulledAt == this.lastGroupsPulledAt &&
           other.lastSyncError == this.lastSyncError &&
           other.claimIdempotencyKey == this.claimIdempotencyKey &&
           other.createdAt == this.createdAt &&
@@ -1143,6 +1193,7 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
   final Value<int> lastPulledRev;
   final Value<int> lastPulseRev;
   final Value<String?> lastSyncedAt;
+  final Value<String?> lastGroupsPulledAt;
   final Value<String?> lastSyncError;
   final Value<String?> claimIdempotencyKey;
   final Value<String> createdAt;
@@ -1157,6 +1208,7 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
     this.lastPulledRev = const Value.absent(),
     this.lastPulseRev = const Value.absent(),
     this.lastSyncedAt = const Value.absent(),
+    this.lastGroupsPulledAt = const Value.absent(),
     this.lastSyncError = const Value.absent(),
     this.claimIdempotencyKey = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -1172,6 +1224,7 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
     this.lastPulledRev = const Value.absent(),
     this.lastPulseRev = const Value.absent(),
     this.lastSyncedAt = const Value.absent(),
+    this.lastGroupsPulledAt = const Value.absent(),
     this.lastSyncError = const Value.absent(),
     this.claimIdempotencyKey = const Value.absent(),
     required String createdAt,
@@ -1188,6 +1241,7 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
     Expression<int>? lastPulledRev,
     Expression<int>? lastPulseRev,
     Expression<String>? lastSyncedAt,
+    Expression<String>? lastGroupsPulledAt,
     Expression<String>? lastSyncError,
     Expression<String>? claimIdempotencyKey,
     Expression<String>? createdAt,
@@ -1203,6 +1257,8 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
       if (lastPulledRev != null) 'last_pulled_rev': lastPulledRev,
       if (lastPulseRev != null) 'last_pulse_rev': lastPulseRev,
       if (lastSyncedAt != null) 'last_synced_at': lastSyncedAt,
+      if (lastGroupsPulledAt != null)
+        'last_groups_pulled_at': lastGroupsPulledAt,
       if (lastSyncError != null) 'last_sync_error': lastSyncError,
       if (claimIdempotencyKey != null)
         'claim_idempotency_key': claimIdempotencyKey,
@@ -1221,6 +1277,7 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
     Value<int>? lastPulledRev,
     Value<int>? lastPulseRev,
     Value<String?>? lastSyncedAt,
+    Value<String?>? lastGroupsPulledAt,
     Value<String?>? lastSyncError,
     Value<String?>? claimIdempotencyKey,
     Value<String>? createdAt,
@@ -1236,6 +1293,7 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
       lastPulledRev: lastPulledRev ?? this.lastPulledRev,
       lastPulseRev: lastPulseRev ?? this.lastPulseRev,
       lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
+      lastGroupsPulledAt: lastGroupsPulledAt ?? this.lastGroupsPulledAt,
       lastSyncError: lastSyncError ?? this.lastSyncError,
       claimIdempotencyKey: claimIdempotencyKey ?? this.claimIdempotencyKey,
       createdAt: createdAt ?? this.createdAt,
@@ -1271,6 +1329,9 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
     if (lastSyncedAt.present) {
       map['last_synced_at'] = Variable<String>(lastSyncedAt.value);
     }
+    if (lastGroupsPulledAt.present) {
+      map['last_groups_pulled_at'] = Variable<String>(lastGroupsPulledAt.value);
+    }
     if (lastSyncError.present) {
       map['last_sync_error'] = Variable<String>(lastSyncError.value);
     }
@@ -1302,6 +1363,7 @@ class CloudAccountCompanion extends UpdateCompanion<CloudAccountRow> {
           ..write('lastPulledRev: $lastPulledRev, ')
           ..write('lastPulseRev: $lastPulseRev, ')
           ..write('lastSyncedAt: $lastSyncedAt, ')
+          ..write('lastGroupsPulledAt: $lastGroupsPulledAt, ')
           ..write('lastSyncError: $lastSyncError, ')
           ..write('claimIdempotencyKey: $claimIdempotencyKey, ')
           ..write('createdAt: $createdAt, ')
@@ -7206,6 +7268,2302 @@ class ReflectionActivityDaysCompanion
   }
 }
 
+class $HabitGroupsTable extends HabitGroups
+    with TableInfo<$HabitGroupsTable, HabitGroupRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HabitGroupsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sharedHabitTitleMeta = const VerificationMeta(
+    'sharedHabitTitle',
+  );
+  @override
+  late final GeneratedColumn<String> sharedHabitTitle = GeneratedColumn<String>(
+    'shared_habit_title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _frequencyMeta = const VerificationMeta(
+    'frequency',
+  );
+  @override
+  late final GeneratedColumn<String> frequency = GeneratedColumn<String>(
+    'frequency',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _weeklyTargetMeta = const VerificationMeta(
+    'weeklyTarget',
+  );
+  @override
+  late final GeneratedColumn<int> weeklyTarget = GeneratedColumn<int>(
+    'weekly_target',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _maxMembersMeta = const VerificationMeta(
+    'maxMembers',
+  );
+  @override
+  late final GeneratedColumn<int> maxMembers = GeneratedColumn<int>(
+    'max_members',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(8),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<String> createdAt = GeneratedColumn<String>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<String> updatedAt = GeneratedColumn<String>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<String> deletedAt = GeneratedColumn<String>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    sharedHabitTitle,
+    frequency,
+    weeklyTarget,
+    maxMembers,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'habit_groups';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HabitGroupRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('shared_habit_title')) {
+      context.handle(
+        _sharedHabitTitleMeta,
+        sharedHabitTitle.isAcceptableOrUnknown(
+          data['shared_habit_title']!,
+          _sharedHabitTitleMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_sharedHabitTitleMeta);
+    }
+    if (data.containsKey('frequency')) {
+      context.handle(
+        _frequencyMeta,
+        frequency.isAcceptableOrUnknown(data['frequency']!, _frequencyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_frequencyMeta);
+    }
+    if (data.containsKey('weekly_target')) {
+      context.handle(
+        _weeklyTargetMeta,
+        weeklyTarget.isAcceptableOrUnknown(
+          data['weekly_target']!,
+          _weeklyTargetMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_weeklyTargetMeta);
+    }
+    if (data.containsKey('max_members')) {
+      context.handle(
+        _maxMembersMeta,
+        maxMembers.isAcceptableOrUnknown(data['max_members']!, _maxMembersMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  HabitGroupRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HabitGroupRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      sharedHabitTitle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}shared_habit_title'],
+      )!,
+      frequency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}frequency'],
+      )!,
+      weeklyTarget: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}weekly_target'],
+      )!,
+      maxMembers: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}max_members'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}deleted_at'],
+      ),
+    );
+  }
+
+  @override
+  $HabitGroupsTable createAlias(String alias) {
+    return $HabitGroupsTable(attachedDatabase, alias);
+  }
+}
+
+class HabitGroupRow extends DataClass implements Insertable<HabitGroupRow> {
+  final String id;
+  final String name;
+  final String sharedHabitTitle;
+  final String frequency;
+  final int weeklyTarget;
+  final int maxMembers;
+  final String createdAt;
+  final String updatedAt;
+  final String? deletedAt;
+  const HabitGroupRow({
+    required this.id,
+    required this.name,
+    required this.sharedHabitTitle,
+    required this.frequency,
+    required this.weeklyTarget,
+    required this.maxMembers,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['shared_habit_title'] = Variable<String>(sharedHabitTitle);
+    map['frequency'] = Variable<String>(frequency);
+    map['weekly_target'] = Variable<int>(weeklyTarget);
+    map['max_members'] = Variable<int>(maxMembers);
+    map['created_at'] = Variable<String>(createdAt);
+    map['updated_at'] = Variable<String>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<String>(deletedAt);
+    }
+    return map;
+  }
+
+  HabitGroupsCompanion toCompanion(bool nullToAbsent) {
+    return HabitGroupsCompanion(
+      id: Value(id),
+      name: Value(name),
+      sharedHabitTitle: Value(sharedHabitTitle),
+      frequency: Value(frequency),
+      weeklyTarget: Value(weeklyTarget),
+      maxMembers: Value(maxMembers),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory HabitGroupRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HabitGroupRow(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      sharedHabitTitle: serializer.fromJson<String>(json['sharedHabitTitle']),
+      frequency: serializer.fromJson<String>(json['frequency']),
+      weeklyTarget: serializer.fromJson<int>(json['weeklyTarget']),
+      maxMembers: serializer.fromJson<int>(json['maxMembers']),
+      createdAt: serializer.fromJson<String>(json['createdAt']),
+      updatedAt: serializer.fromJson<String>(json['updatedAt']),
+      deletedAt: serializer.fromJson<String?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'sharedHabitTitle': serializer.toJson<String>(sharedHabitTitle),
+      'frequency': serializer.toJson<String>(frequency),
+      'weeklyTarget': serializer.toJson<int>(weeklyTarget),
+      'maxMembers': serializer.toJson<int>(maxMembers),
+      'createdAt': serializer.toJson<String>(createdAt),
+      'updatedAt': serializer.toJson<String>(updatedAt),
+      'deletedAt': serializer.toJson<String?>(deletedAt),
+    };
+  }
+
+  HabitGroupRow copyWith({
+    String? id,
+    String? name,
+    String? sharedHabitTitle,
+    String? frequency,
+    int? weeklyTarget,
+    int? maxMembers,
+    String? createdAt,
+    String? updatedAt,
+    Value<String?> deletedAt = const Value.absent(),
+  }) => HabitGroupRow(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    sharedHabitTitle: sharedHabitTitle ?? this.sharedHabitTitle,
+    frequency: frequency ?? this.frequency,
+    weeklyTarget: weeklyTarget ?? this.weeklyTarget,
+    maxMembers: maxMembers ?? this.maxMembers,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+  );
+  HabitGroupRow copyWithCompanion(HabitGroupsCompanion data) {
+    return HabitGroupRow(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      sharedHabitTitle: data.sharedHabitTitle.present
+          ? data.sharedHabitTitle.value
+          : this.sharedHabitTitle,
+      frequency: data.frequency.present ? data.frequency.value : this.frequency,
+      weeklyTarget: data.weeklyTarget.present
+          ? data.weeklyTarget.value
+          : this.weeklyTarget,
+      maxMembers: data.maxMembers.present
+          ? data.maxMembers.value
+          : this.maxMembers,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HabitGroupRow(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('sharedHabitTitle: $sharedHabitTitle, ')
+          ..write('frequency: $frequency, ')
+          ..write('weeklyTarget: $weeklyTarget, ')
+          ..write('maxMembers: $maxMembers, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    sharedHabitTitle,
+    frequency,
+    weeklyTarget,
+    maxMembers,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HabitGroupRow &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.sharedHabitTitle == this.sharedHabitTitle &&
+          other.frequency == this.frequency &&
+          other.weeklyTarget == this.weeklyTarget &&
+          other.maxMembers == this.maxMembers &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class HabitGroupsCompanion extends UpdateCompanion<HabitGroupRow> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String> sharedHabitTitle;
+  final Value<String> frequency;
+  final Value<int> weeklyTarget;
+  final Value<int> maxMembers;
+  final Value<String> createdAt;
+  final Value<String> updatedAt;
+  final Value<String?> deletedAt;
+  final Value<int> rowid;
+  const HabitGroupsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.sharedHabitTitle = const Value.absent(),
+    this.frequency = const Value.absent(),
+    this.weeklyTarget = const Value.absent(),
+    this.maxMembers = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  HabitGroupsCompanion.insert({
+    required String id,
+    required String name,
+    required String sharedHabitTitle,
+    required String frequency,
+    required int weeklyTarget,
+    this.maxMembers = const Value.absent(),
+    required String createdAt,
+    required String updatedAt,
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       sharedHabitTitle = Value(sharedHabitTitle),
+       frequency = Value(frequency),
+       weeklyTarget = Value(weeklyTarget),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<HabitGroupRow> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? sharedHabitTitle,
+    Expression<String>? frequency,
+    Expression<int>? weeklyTarget,
+    Expression<int>? maxMembers,
+    Expression<String>? createdAt,
+    Expression<String>? updatedAt,
+    Expression<String>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (sharedHabitTitle != null) 'shared_habit_title': sharedHabitTitle,
+      if (frequency != null) 'frequency': frequency,
+      if (weeklyTarget != null) 'weekly_target': weeklyTarget,
+      if (maxMembers != null) 'max_members': maxMembers,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  HabitGroupsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<String>? sharedHabitTitle,
+    Value<String>? frequency,
+    Value<int>? weeklyTarget,
+    Value<int>? maxMembers,
+    Value<String>? createdAt,
+    Value<String>? updatedAt,
+    Value<String?>? deletedAt,
+    Value<int>? rowid,
+  }) {
+    return HabitGroupsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      sharedHabitTitle: sharedHabitTitle ?? this.sharedHabitTitle,
+      frequency: frequency ?? this.frequency,
+      weeklyTarget: weeklyTarget ?? this.weeklyTarget,
+      maxMembers: maxMembers ?? this.maxMembers,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (sharedHabitTitle.present) {
+      map['shared_habit_title'] = Variable<String>(sharedHabitTitle.value);
+    }
+    if (frequency.present) {
+      map['frequency'] = Variable<String>(frequency.value);
+    }
+    if (weeklyTarget.present) {
+      map['weekly_target'] = Variable<int>(weeklyTarget.value);
+    }
+    if (maxMembers.present) {
+      map['max_members'] = Variable<int>(maxMembers.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<String>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<String>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<String>(deletedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HabitGroupsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('sharedHabitTitle: $sharedHabitTitle, ')
+          ..write('frequency: $frequency, ')
+          ..write('weeklyTarget: $weeklyTarget, ')
+          ..write('maxMembers: $maxMembers, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $HabitGroupMembersTable extends HabitGroupMembers
+    with TableInfo<$HabitGroupMembersTable, HabitGroupMemberRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HabitGroupMembersTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _groupIdMeta = const VerificationMeta(
+    'groupId',
+  );
+  @override
+  late final GeneratedColumn<String> groupId = GeneratedColumn<String>(
+    'group_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES habit_groups (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _displayHandleMeta = const VerificationMeta(
+    'displayHandle',
+  );
+  @override
+  late final GeneratedColumn<String> displayHandle = GeneratedColumn<String>(
+    'display_handle',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _roleMeta = const VerificationMeta('role');
+  @override
+  late final GeneratedColumn<String> role = GeneratedColumn<String>(
+    'role',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _joinedAtMeta = const VerificationMeta(
+    'joinedAt',
+  );
+  @override
+  late final GeneratedColumn<String> joinedAt = GeneratedColumn<String>(
+    'joined_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _joinedDateMeta = const VerificationMeta(
+    'joinedDate',
+  );
+  @override
+  late final GeneratedColumn<String> joinedDate = GeneratedColumn<String>(
+    'joined_date',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _leftAtMeta = const VerificationMeta('leftAt');
+  @override
+  late final GeneratedColumn<String> leftAt = GeneratedColumn<String>(
+    'left_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _leftDateMeta = const VerificationMeta(
+    'leftDate',
+  );
+  @override
+  late final GeneratedColumn<String> leftDate = GeneratedColumn<String>(
+    'left_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    groupId,
+    userId,
+    displayHandle,
+    role,
+    joinedAt,
+    joinedDate,
+    leftAt,
+    leftDate,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'habit_group_members';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HabitGroupMemberRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('group_id')) {
+      context.handle(
+        _groupIdMeta,
+        groupId.isAcceptableOrUnknown(data['group_id']!, _groupIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_groupIdMeta);
+    }
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_userIdMeta);
+    }
+    if (data.containsKey('display_handle')) {
+      context.handle(
+        _displayHandleMeta,
+        displayHandle.isAcceptableOrUnknown(
+          data['display_handle']!,
+          _displayHandleMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_displayHandleMeta);
+    }
+    if (data.containsKey('role')) {
+      context.handle(
+        _roleMeta,
+        role.isAcceptableOrUnknown(data['role']!, _roleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_roleMeta);
+    }
+    if (data.containsKey('joined_at')) {
+      context.handle(
+        _joinedAtMeta,
+        joinedAt.isAcceptableOrUnknown(data['joined_at']!, _joinedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_joinedAtMeta);
+    }
+    if (data.containsKey('joined_date')) {
+      context.handle(
+        _joinedDateMeta,
+        joinedDate.isAcceptableOrUnknown(data['joined_date']!, _joinedDateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_joinedDateMeta);
+    }
+    if (data.containsKey('left_at')) {
+      context.handle(
+        _leftAtMeta,
+        leftAt.isAcceptableOrUnknown(data['left_at']!, _leftAtMeta),
+      );
+    }
+    if (data.containsKey('left_date')) {
+      context.handle(
+        _leftDateMeta,
+        leftDate.isAcceptableOrUnknown(data['left_date']!, _leftDateMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  HabitGroupMemberRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HabitGroupMemberRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      groupId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}group_id'],
+      )!,
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_id'],
+      )!,
+      displayHandle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}display_handle'],
+      )!,
+      role: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}role'],
+      )!,
+      joinedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}joined_at'],
+      )!,
+      joinedDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}joined_date'],
+      )!,
+      leftAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}left_at'],
+      ),
+      leftDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}left_date'],
+      ),
+    );
+  }
+
+  @override
+  $HabitGroupMembersTable createAlias(String alias) {
+    return $HabitGroupMembersTable(attachedDatabase, alias);
+  }
+}
+
+class HabitGroupMemberRow extends DataClass
+    implements Insertable<HabitGroupMemberRow> {
+  final String id;
+  final String groupId;
+  final String userId;
+  final String displayHandle;
+  final String role;
+  final String joinedAt;
+  final String joinedDate;
+  final String? leftAt;
+  final String? leftDate;
+  const HabitGroupMemberRow({
+    required this.id,
+    required this.groupId,
+    required this.userId,
+    required this.displayHandle,
+    required this.role,
+    required this.joinedAt,
+    required this.joinedDate,
+    this.leftAt,
+    this.leftDate,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['group_id'] = Variable<String>(groupId);
+    map['user_id'] = Variable<String>(userId);
+    map['display_handle'] = Variable<String>(displayHandle);
+    map['role'] = Variable<String>(role);
+    map['joined_at'] = Variable<String>(joinedAt);
+    map['joined_date'] = Variable<String>(joinedDate);
+    if (!nullToAbsent || leftAt != null) {
+      map['left_at'] = Variable<String>(leftAt);
+    }
+    if (!nullToAbsent || leftDate != null) {
+      map['left_date'] = Variable<String>(leftDate);
+    }
+    return map;
+  }
+
+  HabitGroupMembersCompanion toCompanion(bool nullToAbsent) {
+    return HabitGroupMembersCompanion(
+      id: Value(id),
+      groupId: Value(groupId),
+      userId: Value(userId),
+      displayHandle: Value(displayHandle),
+      role: Value(role),
+      joinedAt: Value(joinedAt),
+      joinedDate: Value(joinedDate),
+      leftAt: leftAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(leftAt),
+      leftDate: leftDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(leftDate),
+    );
+  }
+
+  factory HabitGroupMemberRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HabitGroupMemberRow(
+      id: serializer.fromJson<String>(json['id']),
+      groupId: serializer.fromJson<String>(json['groupId']),
+      userId: serializer.fromJson<String>(json['userId']),
+      displayHandle: serializer.fromJson<String>(json['displayHandle']),
+      role: serializer.fromJson<String>(json['role']),
+      joinedAt: serializer.fromJson<String>(json['joinedAt']),
+      joinedDate: serializer.fromJson<String>(json['joinedDate']),
+      leftAt: serializer.fromJson<String?>(json['leftAt']),
+      leftDate: serializer.fromJson<String?>(json['leftDate']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'groupId': serializer.toJson<String>(groupId),
+      'userId': serializer.toJson<String>(userId),
+      'displayHandle': serializer.toJson<String>(displayHandle),
+      'role': serializer.toJson<String>(role),
+      'joinedAt': serializer.toJson<String>(joinedAt),
+      'joinedDate': serializer.toJson<String>(joinedDate),
+      'leftAt': serializer.toJson<String?>(leftAt),
+      'leftDate': serializer.toJson<String?>(leftDate),
+    };
+  }
+
+  HabitGroupMemberRow copyWith({
+    String? id,
+    String? groupId,
+    String? userId,
+    String? displayHandle,
+    String? role,
+    String? joinedAt,
+    String? joinedDate,
+    Value<String?> leftAt = const Value.absent(),
+    Value<String?> leftDate = const Value.absent(),
+  }) => HabitGroupMemberRow(
+    id: id ?? this.id,
+    groupId: groupId ?? this.groupId,
+    userId: userId ?? this.userId,
+    displayHandle: displayHandle ?? this.displayHandle,
+    role: role ?? this.role,
+    joinedAt: joinedAt ?? this.joinedAt,
+    joinedDate: joinedDate ?? this.joinedDate,
+    leftAt: leftAt.present ? leftAt.value : this.leftAt,
+    leftDate: leftDate.present ? leftDate.value : this.leftDate,
+  );
+  HabitGroupMemberRow copyWithCompanion(HabitGroupMembersCompanion data) {
+    return HabitGroupMemberRow(
+      id: data.id.present ? data.id.value : this.id,
+      groupId: data.groupId.present ? data.groupId.value : this.groupId,
+      userId: data.userId.present ? data.userId.value : this.userId,
+      displayHandle: data.displayHandle.present
+          ? data.displayHandle.value
+          : this.displayHandle,
+      role: data.role.present ? data.role.value : this.role,
+      joinedAt: data.joinedAt.present ? data.joinedAt.value : this.joinedAt,
+      joinedDate: data.joinedDate.present
+          ? data.joinedDate.value
+          : this.joinedDate,
+      leftAt: data.leftAt.present ? data.leftAt.value : this.leftAt,
+      leftDate: data.leftDate.present ? data.leftDate.value : this.leftDate,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HabitGroupMemberRow(')
+          ..write('id: $id, ')
+          ..write('groupId: $groupId, ')
+          ..write('userId: $userId, ')
+          ..write('displayHandle: $displayHandle, ')
+          ..write('role: $role, ')
+          ..write('joinedAt: $joinedAt, ')
+          ..write('joinedDate: $joinedDate, ')
+          ..write('leftAt: $leftAt, ')
+          ..write('leftDate: $leftDate')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    groupId,
+    userId,
+    displayHandle,
+    role,
+    joinedAt,
+    joinedDate,
+    leftAt,
+    leftDate,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HabitGroupMemberRow &&
+          other.id == this.id &&
+          other.groupId == this.groupId &&
+          other.userId == this.userId &&
+          other.displayHandle == this.displayHandle &&
+          other.role == this.role &&
+          other.joinedAt == this.joinedAt &&
+          other.joinedDate == this.joinedDate &&
+          other.leftAt == this.leftAt &&
+          other.leftDate == this.leftDate);
+}
+
+class HabitGroupMembersCompanion extends UpdateCompanion<HabitGroupMemberRow> {
+  final Value<String> id;
+  final Value<String> groupId;
+  final Value<String> userId;
+  final Value<String> displayHandle;
+  final Value<String> role;
+  final Value<String> joinedAt;
+  final Value<String> joinedDate;
+  final Value<String?> leftAt;
+  final Value<String?> leftDate;
+  final Value<int> rowid;
+  const HabitGroupMembersCompanion({
+    this.id = const Value.absent(),
+    this.groupId = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.displayHandle = const Value.absent(),
+    this.role = const Value.absent(),
+    this.joinedAt = const Value.absent(),
+    this.joinedDate = const Value.absent(),
+    this.leftAt = const Value.absent(),
+    this.leftDate = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  HabitGroupMembersCompanion.insert({
+    required String id,
+    required String groupId,
+    required String userId,
+    required String displayHandle,
+    required String role,
+    required String joinedAt,
+    required String joinedDate,
+    this.leftAt = const Value.absent(),
+    this.leftDate = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       groupId = Value(groupId),
+       userId = Value(userId),
+       displayHandle = Value(displayHandle),
+       role = Value(role),
+       joinedAt = Value(joinedAt),
+       joinedDate = Value(joinedDate);
+  static Insertable<HabitGroupMemberRow> custom({
+    Expression<String>? id,
+    Expression<String>? groupId,
+    Expression<String>? userId,
+    Expression<String>? displayHandle,
+    Expression<String>? role,
+    Expression<String>? joinedAt,
+    Expression<String>? joinedDate,
+    Expression<String>? leftAt,
+    Expression<String>? leftDate,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (groupId != null) 'group_id': groupId,
+      if (userId != null) 'user_id': userId,
+      if (displayHandle != null) 'display_handle': displayHandle,
+      if (role != null) 'role': role,
+      if (joinedAt != null) 'joined_at': joinedAt,
+      if (joinedDate != null) 'joined_date': joinedDate,
+      if (leftAt != null) 'left_at': leftAt,
+      if (leftDate != null) 'left_date': leftDate,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  HabitGroupMembersCompanion copyWith({
+    Value<String>? id,
+    Value<String>? groupId,
+    Value<String>? userId,
+    Value<String>? displayHandle,
+    Value<String>? role,
+    Value<String>? joinedAt,
+    Value<String>? joinedDate,
+    Value<String?>? leftAt,
+    Value<String?>? leftDate,
+    Value<int>? rowid,
+  }) {
+    return HabitGroupMembersCompanion(
+      id: id ?? this.id,
+      groupId: groupId ?? this.groupId,
+      userId: userId ?? this.userId,
+      displayHandle: displayHandle ?? this.displayHandle,
+      role: role ?? this.role,
+      joinedAt: joinedAt ?? this.joinedAt,
+      joinedDate: joinedDate ?? this.joinedDate,
+      leftAt: leftAt ?? this.leftAt,
+      leftDate: leftDate ?? this.leftDate,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (groupId.present) {
+      map['group_id'] = Variable<String>(groupId.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
+    if (displayHandle.present) {
+      map['display_handle'] = Variable<String>(displayHandle.value);
+    }
+    if (role.present) {
+      map['role'] = Variable<String>(role.value);
+    }
+    if (joinedAt.present) {
+      map['joined_at'] = Variable<String>(joinedAt.value);
+    }
+    if (joinedDate.present) {
+      map['joined_date'] = Variable<String>(joinedDate.value);
+    }
+    if (leftAt.present) {
+      map['left_at'] = Variable<String>(leftAt.value);
+    }
+    if (leftDate.present) {
+      map['left_date'] = Variable<String>(leftDate.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HabitGroupMembersCompanion(')
+          ..write('id: $id, ')
+          ..write('groupId: $groupId, ')
+          ..write('userId: $userId, ')
+          ..write('displayHandle: $displayHandle, ')
+          ..write('role: $role, ')
+          ..write('joinedAt: $joinedAt, ')
+          ..write('joinedDate: $joinedDate, ')
+          ..write('leftAt: $leftAt, ')
+          ..write('leftDate: $leftDate, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $HabitGroupLinksTable extends HabitGroupLinks
+    with TableInfo<$HabitGroupLinksTable, HabitGroupLinkRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HabitGroupLinksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _groupIdMeta = const VerificationMeta(
+    'groupId',
+  );
+  @override
+  late final GeneratedColumn<String> groupId = GeneratedColumn<String>(
+    'group_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES habit_groups (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _habitIdMeta = const VerificationMeta(
+    'habitId',
+  );
+  @override
+  late final GeneratedColumn<String> habitId = GeneratedColumn<String>(
+    'habit_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<String> createdAt = GeneratedColumn<String>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<String> updatedAt = GeneratedColumn<String>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    groupId,
+    userId,
+    habitId,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'habit_group_links';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HabitGroupLinkRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('group_id')) {
+      context.handle(
+        _groupIdMeta,
+        groupId.isAcceptableOrUnknown(data['group_id']!, _groupIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_groupIdMeta);
+    }
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_userIdMeta);
+    }
+    if (data.containsKey('habit_id')) {
+      context.handle(
+        _habitIdMeta,
+        habitId.isAcceptableOrUnknown(data['habit_id']!, _habitIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_habitIdMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {groupId, userId};
+  @override
+  HabitGroupLinkRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HabitGroupLinkRow(
+      groupId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}group_id'],
+      )!,
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_id'],
+      )!,
+      habitId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}habit_id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $HabitGroupLinksTable createAlias(String alias) {
+    return $HabitGroupLinksTable(attachedDatabase, alias);
+  }
+}
+
+class HabitGroupLinkRow extends DataClass
+    implements Insertable<HabitGroupLinkRow> {
+  final String groupId;
+  final String userId;
+  final String habitId;
+  final String createdAt;
+  final String updatedAt;
+  const HabitGroupLinkRow({
+    required this.groupId,
+    required this.userId,
+    required this.habitId,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['group_id'] = Variable<String>(groupId);
+    map['user_id'] = Variable<String>(userId);
+    map['habit_id'] = Variable<String>(habitId);
+    map['created_at'] = Variable<String>(createdAt);
+    map['updated_at'] = Variable<String>(updatedAt);
+    return map;
+  }
+
+  HabitGroupLinksCompanion toCompanion(bool nullToAbsent) {
+    return HabitGroupLinksCompanion(
+      groupId: Value(groupId),
+      userId: Value(userId),
+      habitId: Value(habitId),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory HabitGroupLinkRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HabitGroupLinkRow(
+      groupId: serializer.fromJson<String>(json['groupId']),
+      userId: serializer.fromJson<String>(json['userId']),
+      habitId: serializer.fromJson<String>(json['habitId']),
+      createdAt: serializer.fromJson<String>(json['createdAt']),
+      updatedAt: serializer.fromJson<String>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'groupId': serializer.toJson<String>(groupId),
+      'userId': serializer.toJson<String>(userId),
+      'habitId': serializer.toJson<String>(habitId),
+      'createdAt': serializer.toJson<String>(createdAt),
+      'updatedAt': serializer.toJson<String>(updatedAt),
+    };
+  }
+
+  HabitGroupLinkRow copyWith({
+    String? groupId,
+    String? userId,
+    String? habitId,
+    String? createdAt,
+    String? updatedAt,
+  }) => HabitGroupLinkRow(
+    groupId: groupId ?? this.groupId,
+    userId: userId ?? this.userId,
+    habitId: habitId ?? this.habitId,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  HabitGroupLinkRow copyWithCompanion(HabitGroupLinksCompanion data) {
+    return HabitGroupLinkRow(
+      groupId: data.groupId.present ? data.groupId.value : this.groupId,
+      userId: data.userId.present ? data.userId.value : this.userId,
+      habitId: data.habitId.present ? data.habitId.value : this.habitId,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HabitGroupLinkRow(')
+          ..write('groupId: $groupId, ')
+          ..write('userId: $userId, ')
+          ..write('habitId: $habitId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(groupId, userId, habitId, createdAt, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HabitGroupLinkRow &&
+          other.groupId == this.groupId &&
+          other.userId == this.userId &&
+          other.habitId == this.habitId &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class HabitGroupLinksCompanion extends UpdateCompanion<HabitGroupLinkRow> {
+  final Value<String> groupId;
+  final Value<String> userId;
+  final Value<String> habitId;
+  final Value<String> createdAt;
+  final Value<String> updatedAt;
+  final Value<int> rowid;
+  const HabitGroupLinksCompanion({
+    this.groupId = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.habitId = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  HabitGroupLinksCompanion.insert({
+    required String groupId,
+    required String userId,
+    required String habitId,
+    required String createdAt,
+    required String updatedAt,
+    this.rowid = const Value.absent(),
+  }) : groupId = Value(groupId),
+       userId = Value(userId),
+       habitId = Value(habitId),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<HabitGroupLinkRow> custom({
+    Expression<String>? groupId,
+    Expression<String>? userId,
+    Expression<String>? habitId,
+    Expression<String>? createdAt,
+    Expression<String>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (groupId != null) 'group_id': groupId,
+      if (userId != null) 'user_id': userId,
+      if (habitId != null) 'habit_id': habitId,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  HabitGroupLinksCompanion copyWith({
+    Value<String>? groupId,
+    Value<String>? userId,
+    Value<String>? habitId,
+    Value<String>? createdAt,
+    Value<String>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return HabitGroupLinksCompanion(
+      groupId: groupId ?? this.groupId,
+      userId: userId ?? this.userId,
+      habitId: habitId ?? this.habitId,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (groupId.present) {
+      map['group_id'] = Variable<String>(groupId.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
+    if (habitId.present) {
+      map['habit_id'] = Variable<String>(habitId.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<String>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<String>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HabitGroupLinksCompanion(')
+          ..write('groupId: $groupId, ')
+          ..write('userId: $userId, ')
+          ..write('habitId: $habitId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $HabitGroupCheckinsTable extends HabitGroupCheckins
+    with TableInfo<$HabitGroupCheckinsTable, HabitGroupCheckInRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HabitGroupCheckinsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _groupIdMeta = const VerificationMeta(
+    'groupId',
+  );
+  @override
+  late final GeneratedColumn<String> groupId = GeneratedColumn<String>(
+    'group_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES habit_groups (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _localDateMeta = const VerificationMeta(
+    'localDate',
+  );
+  @override
+  late final GeneratedColumn<String> localDate = GeneratedColumn<String>(
+    'local_date',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<String> updatedAt = GeneratedColumn<String>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<String> deletedAt = GeneratedColumn<String>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    groupId,
+    userId,
+    localDate,
+    updatedAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'habit_group_checkins';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HabitGroupCheckInRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('group_id')) {
+      context.handle(
+        _groupIdMeta,
+        groupId.isAcceptableOrUnknown(data['group_id']!, _groupIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_groupIdMeta);
+    }
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_userIdMeta);
+    }
+    if (data.containsKey('local_date')) {
+      context.handle(
+        _localDateMeta,
+        localDate.isAcceptableOrUnknown(data['local_date']!, _localDateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_localDateMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {groupId, userId, localDate};
+  @override
+  HabitGroupCheckInRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HabitGroupCheckInRow(
+      groupId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}group_id'],
+      )!,
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_id'],
+      )!,
+      localDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}local_date'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}deleted_at'],
+      ),
+    );
+  }
+
+  @override
+  $HabitGroupCheckinsTable createAlias(String alias) {
+    return $HabitGroupCheckinsTable(attachedDatabase, alias);
+  }
+}
+
+class HabitGroupCheckInRow extends DataClass
+    implements Insertable<HabitGroupCheckInRow> {
+  final String groupId;
+  final String userId;
+  final String localDate;
+  final String updatedAt;
+  final String? deletedAt;
+  const HabitGroupCheckInRow({
+    required this.groupId,
+    required this.userId,
+    required this.localDate,
+    required this.updatedAt,
+    this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['group_id'] = Variable<String>(groupId);
+    map['user_id'] = Variable<String>(userId);
+    map['local_date'] = Variable<String>(localDate);
+    map['updated_at'] = Variable<String>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<String>(deletedAt);
+    }
+    return map;
+  }
+
+  HabitGroupCheckinsCompanion toCompanion(bool nullToAbsent) {
+    return HabitGroupCheckinsCompanion(
+      groupId: Value(groupId),
+      userId: Value(userId),
+      localDate: Value(localDate),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory HabitGroupCheckInRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HabitGroupCheckInRow(
+      groupId: serializer.fromJson<String>(json['groupId']),
+      userId: serializer.fromJson<String>(json['userId']),
+      localDate: serializer.fromJson<String>(json['localDate']),
+      updatedAt: serializer.fromJson<String>(json['updatedAt']),
+      deletedAt: serializer.fromJson<String?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'groupId': serializer.toJson<String>(groupId),
+      'userId': serializer.toJson<String>(userId),
+      'localDate': serializer.toJson<String>(localDate),
+      'updatedAt': serializer.toJson<String>(updatedAt),
+      'deletedAt': serializer.toJson<String?>(deletedAt),
+    };
+  }
+
+  HabitGroupCheckInRow copyWith({
+    String? groupId,
+    String? userId,
+    String? localDate,
+    String? updatedAt,
+    Value<String?> deletedAt = const Value.absent(),
+  }) => HabitGroupCheckInRow(
+    groupId: groupId ?? this.groupId,
+    userId: userId ?? this.userId,
+    localDate: localDate ?? this.localDate,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+  );
+  HabitGroupCheckInRow copyWithCompanion(HabitGroupCheckinsCompanion data) {
+    return HabitGroupCheckInRow(
+      groupId: data.groupId.present ? data.groupId.value : this.groupId,
+      userId: data.userId.present ? data.userId.value : this.userId,
+      localDate: data.localDate.present ? data.localDate.value : this.localDate,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HabitGroupCheckInRow(')
+          ..write('groupId: $groupId, ')
+          ..write('userId: $userId, ')
+          ..write('localDate: $localDate, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(groupId, userId, localDate, updatedAt, deletedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HabitGroupCheckInRow &&
+          other.groupId == this.groupId &&
+          other.userId == this.userId &&
+          other.localDate == this.localDate &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class HabitGroupCheckinsCompanion
+    extends UpdateCompanion<HabitGroupCheckInRow> {
+  final Value<String> groupId;
+  final Value<String> userId;
+  final Value<String> localDate;
+  final Value<String> updatedAt;
+  final Value<String?> deletedAt;
+  final Value<int> rowid;
+  const HabitGroupCheckinsCompanion({
+    this.groupId = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.localDate = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  HabitGroupCheckinsCompanion.insert({
+    required String groupId,
+    required String userId,
+    required String localDate,
+    required String updatedAt,
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : groupId = Value(groupId),
+       userId = Value(userId),
+       localDate = Value(localDate),
+       updatedAt = Value(updatedAt);
+  static Insertable<HabitGroupCheckInRow> custom({
+    Expression<String>? groupId,
+    Expression<String>? userId,
+    Expression<String>? localDate,
+    Expression<String>? updatedAt,
+    Expression<String>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (groupId != null) 'group_id': groupId,
+      if (userId != null) 'user_id': userId,
+      if (localDate != null) 'local_date': localDate,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  HabitGroupCheckinsCompanion copyWith({
+    Value<String>? groupId,
+    Value<String>? userId,
+    Value<String>? localDate,
+    Value<String>? updatedAt,
+    Value<String?>? deletedAt,
+    Value<int>? rowid,
+  }) {
+    return HabitGroupCheckinsCompanion(
+      groupId: groupId ?? this.groupId,
+      userId: userId ?? this.userId,
+      localDate: localDate ?? this.localDate,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (groupId.present) {
+      map['group_id'] = Variable<String>(groupId.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
+    if (localDate.present) {
+      map['local_date'] = Variable<String>(localDate.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<String>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<String>(deletedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HabitGroupCheckinsCompanion(')
+          ..write('groupId: $groupId, ')
+          ..write('userId: $userId, ')
+          ..write('localDate: $localDate, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $HabitGroupInvitesTable extends HabitGroupInvites
+    with TableInfo<$HabitGroupInvitesTable, HabitGroupInviteRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HabitGroupInvitesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _codeMeta = const VerificationMeta('code');
+  @override
+  late final GeneratedColumn<String> code = GeneratedColumn<String>(
+    'code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _groupIdMeta = const VerificationMeta(
+    'groupId',
+  );
+  @override
+  late final GeneratedColumn<String> groupId = GeneratedColumn<String>(
+    'group_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES habit_groups (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _createdByMeta = const VerificationMeta(
+    'createdBy',
+  );
+  @override
+  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
+    'created_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _expiresAtMeta = const VerificationMeta(
+    'expiresAt',
+  );
+  @override
+  late final GeneratedColumn<String> expiresAt = GeneratedColumn<String>(
+    'expires_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _revokedAtMeta = const VerificationMeta(
+    'revokedAt',
+  );
+  @override
+  late final GeneratedColumn<String> revokedAt = GeneratedColumn<String>(
+    'revoked_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<String> createdAt = GeneratedColumn<String>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    code,
+    groupId,
+    createdBy,
+    expiresAt,
+    revokedAt,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'habit_group_invites';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HabitGroupInviteRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('code')) {
+      context.handle(
+        _codeMeta,
+        code.isAcceptableOrUnknown(data['code']!, _codeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_codeMeta);
+    }
+    if (data.containsKey('group_id')) {
+      context.handle(
+        _groupIdMeta,
+        groupId.isAcceptableOrUnknown(data['group_id']!, _groupIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_groupIdMeta);
+    }
+    if (data.containsKey('created_by')) {
+      context.handle(
+        _createdByMeta,
+        createdBy.isAcceptableOrUnknown(data['created_by']!, _createdByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdByMeta);
+    }
+    if (data.containsKey('expires_at')) {
+      context.handle(
+        _expiresAtMeta,
+        expiresAt.isAcceptableOrUnknown(data['expires_at']!, _expiresAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_expiresAtMeta);
+    }
+    if (data.containsKey('revoked_at')) {
+      context.handle(
+        _revokedAtMeta,
+        revokedAt.isAcceptableOrUnknown(data['revoked_at']!, _revokedAtMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {code};
+  @override
+  HabitGroupInviteRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HabitGroupInviteRow(
+      code: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}code'],
+      )!,
+      groupId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}group_id'],
+      )!,
+      createdBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_by'],
+      )!,
+      expiresAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}expires_at'],
+      )!,
+      revokedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}revoked_at'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $HabitGroupInvitesTable createAlias(String alias) {
+    return $HabitGroupInvitesTable(attachedDatabase, alias);
+  }
+}
+
+class HabitGroupInviteRow extends DataClass
+    implements Insertable<HabitGroupInviteRow> {
+  final String code;
+  final String groupId;
+  final String createdBy;
+  final String expiresAt;
+  final String? revokedAt;
+  final String createdAt;
+  const HabitGroupInviteRow({
+    required this.code,
+    required this.groupId,
+    required this.createdBy,
+    required this.expiresAt,
+    this.revokedAt,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['code'] = Variable<String>(code);
+    map['group_id'] = Variable<String>(groupId);
+    map['created_by'] = Variable<String>(createdBy);
+    map['expires_at'] = Variable<String>(expiresAt);
+    if (!nullToAbsent || revokedAt != null) {
+      map['revoked_at'] = Variable<String>(revokedAt);
+    }
+    map['created_at'] = Variable<String>(createdAt);
+    return map;
+  }
+
+  HabitGroupInvitesCompanion toCompanion(bool nullToAbsent) {
+    return HabitGroupInvitesCompanion(
+      code: Value(code),
+      groupId: Value(groupId),
+      createdBy: Value(createdBy),
+      expiresAt: Value(expiresAt),
+      revokedAt: revokedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(revokedAt),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory HabitGroupInviteRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HabitGroupInviteRow(
+      code: serializer.fromJson<String>(json['code']),
+      groupId: serializer.fromJson<String>(json['groupId']),
+      createdBy: serializer.fromJson<String>(json['createdBy']),
+      expiresAt: serializer.fromJson<String>(json['expiresAt']),
+      revokedAt: serializer.fromJson<String?>(json['revokedAt']),
+      createdAt: serializer.fromJson<String>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'code': serializer.toJson<String>(code),
+      'groupId': serializer.toJson<String>(groupId),
+      'createdBy': serializer.toJson<String>(createdBy),
+      'expiresAt': serializer.toJson<String>(expiresAt),
+      'revokedAt': serializer.toJson<String?>(revokedAt),
+      'createdAt': serializer.toJson<String>(createdAt),
+    };
+  }
+
+  HabitGroupInviteRow copyWith({
+    String? code,
+    String? groupId,
+    String? createdBy,
+    String? expiresAt,
+    Value<String?> revokedAt = const Value.absent(),
+    String? createdAt,
+  }) => HabitGroupInviteRow(
+    code: code ?? this.code,
+    groupId: groupId ?? this.groupId,
+    createdBy: createdBy ?? this.createdBy,
+    expiresAt: expiresAt ?? this.expiresAt,
+    revokedAt: revokedAt.present ? revokedAt.value : this.revokedAt,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  HabitGroupInviteRow copyWithCompanion(HabitGroupInvitesCompanion data) {
+    return HabitGroupInviteRow(
+      code: data.code.present ? data.code.value : this.code,
+      groupId: data.groupId.present ? data.groupId.value : this.groupId,
+      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+      expiresAt: data.expiresAt.present ? data.expiresAt.value : this.expiresAt,
+      revokedAt: data.revokedAt.present ? data.revokedAt.value : this.revokedAt,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HabitGroupInviteRow(')
+          ..write('code: $code, ')
+          ..write('groupId: $groupId, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('revokedAt: $revokedAt, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(code, groupId, createdBy, expiresAt, revokedAt, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HabitGroupInviteRow &&
+          other.code == this.code &&
+          other.groupId == this.groupId &&
+          other.createdBy == this.createdBy &&
+          other.expiresAt == this.expiresAt &&
+          other.revokedAt == this.revokedAt &&
+          other.createdAt == this.createdAt);
+}
+
+class HabitGroupInvitesCompanion extends UpdateCompanion<HabitGroupInviteRow> {
+  final Value<String> code;
+  final Value<String> groupId;
+  final Value<String> createdBy;
+  final Value<String> expiresAt;
+  final Value<String?> revokedAt;
+  final Value<String> createdAt;
+  final Value<int> rowid;
+  const HabitGroupInvitesCompanion({
+    this.code = const Value.absent(),
+    this.groupId = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.expiresAt = const Value.absent(),
+    this.revokedAt = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  HabitGroupInvitesCompanion.insert({
+    required String code,
+    required String groupId,
+    required String createdBy,
+    required String expiresAt,
+    this.revokedAt = const Value.absent(),
+    required String createdAt,
+    this.rowid = const Value.absent(),
+  }) : code = Value(code),
+       groupId = Value(groupId),
+       createdBy = Value(createdBy),
+       expiresAt = Value(expiresAt),
+       createdAt = Value(createdAt);
+  static Insertable<HabitGroupInviteRow> custom({
+    Expression<String>? code,
+    Expression<String>? groupId,
+    Expression<String>? createdBy,
+    Expression<String>? expiresAt,
+    Expression<String>? revokedAt,
+    Expression<String>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (code != null) 'code': code,
+      if (groupId != null) 'group_id': groupId,
+      if (createdBy != null) 'created_by': createdBy,
+      if (expiresAt != null) 'expires_at': expiresAt,
+      if (revokedAt != null) 'revoked_at': revokedAt,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  HabitGroupInvitesCompanion copyWith({
+    Value<String>? code,
+    Value<String>? groupId,
+    Value<String>? createdBy,
+    Value<String>? expiresAt,
+    Value<String?>? revokedAt,
+    Value<String>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return HabitGroupInvitesCompanion(
+      code: code ?? this.code,
+      groupId: groupId ?? this.groupId,
+      createdBy: createdBy ?? this.createdBy,
+      expiresAt: expiresAt ?? this.expiresAt,
+      revokedAt: revokedAt ?? this.revokedAt,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (code.present) {
+      map['code'] = Variable<String>(code.value);
+    }
+    if (groupId.present) {
+      map['group_id'] = Variable<String>(groupId.value);
+    }
+    if (createdBy.present) {
+      map['created_by'] = Variable<String>(createdBy.value);
+    }
+    if (expiresAt.present) {
+      map['expires_at'] = Variable<String>(expiresAt.value);
+    }
+    if (revokedAt.present) {
+      map['revoked_at'] = Variable<String>(revokedAt.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<String>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HabitGroupInvitesCompanion(')
+          ..write('code: $code, ')
+          ..write('groupId: $groupId, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('revokedAt: $revokedAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -7228,6 +9586,16 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $PulseKeyEnvelopeMetaTable(this);
   late final $ReflectionActivityDaysTable reflectionActivityDays =
       $ReflectionActivityDaysTable(this);
+  late final $HabitGroupsTable habitGroups = $HabitGroupsTable(this);
+  late final $HabitGroupMembersTable habitGroupMembers =
+      $HabitGroupMembersTable(this);
+  late final $HabitGroupLinksTable habitGroupLinks = $HabitGroupLinksTable(
+    this,
+  );
+  late final $HabitGroupCheckinsTable habitGroupCheckins =
+      $HabitGroupCheckinsTable(this);
+  late final $HabitGroupInvitesTable habitGroupInvites =
+      $HabitGroupInvitesTable(this);
   late final Index idxCheckInsHabitDate = Index(
     'idx_check_ins_habit_date',
     'CREATE INDEX idx_check_ins_habit_date ON check_ins (habit_id, local_date)',
@@ -7239,6 +9607,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Index idxPulseWritingsWeekActive = Index(
     'idx_pulse_writings_week_active',
     'CREATE INDEX idx_pulse_writings_week_active ON pulse_writings (week_key, deleted_at)',
+  );
+  late final Index idxHabitGroupMembersGroupJoined = Index(
+    'idx_habit_group_members_group_joined',
+    'CREATE INDEX idx_habit_group_members_group_joined ON habit_group_members (group_id, joined_at, id)',
+  );
+  late final Index idxHabitGroupCheckinsGroupDate = Index(
+    'idx_habit_group_checkins_group_date',
+    'CREATE INDEX idx_habit_group_checkins_group_date ON habit_group_checkins (group_id, local_date)',
   );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -7259,10 +9635,48 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     pulseDrafts,
     pulseKeyEnvelopeMeta,
     reflectionActivityDays,
+    habitGroups,
+    habitGroupMembers,
+    habitGroupLinks,
+    habitGroupCheckins,
+    habitGroupInvites,
     idxCheckInsHabitDate,
     idxSyncOutboxDrain,
     idxPulseWritingsWeekActive,
+    idxHabitGroupMembersGroupJoined,
+    idxHabitGroupCheckinsGroupDate,
   ];
+  @override
+  StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'habit_groups',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('habit_group_members', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'habit_groups',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('habit_group_links', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'habit_groups',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('habit_group_checkins', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'habit_groups',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('habit_group_invites', kind: UpdateKind.delete)],
+    ),
+  ]);
 }
 
 typedef $$IdentityProfilesTableCreateCompanionBuilder =
@@ -7563,6 +9977,7 @@ typedef $$CloudAccountTableCreateCompanionBuilder =
       Value<int> lastPulledRev,
       Value<int> lastPulseRev,
       Value<String?> lastSyncedAt,
+      Value<String?> lastGroupsPulledAt,
       Value<String?> lastSyncError,
       Value<String?> claimIdempotencyKey,
       required String createdAt,
@@ -7579,6 +9994,7 @@ typedef $$CloudAccountTableUpdateCompanionBuilder =
       Value<int> lastPulledRev,
       Value<int> lastPulseRev,
       Value<String?> lastSyncedAt,
+      Value<String?> lastGroupsPulledAt,
       Value<String?> lastSyncError,
       Value<String?> claimIdempotencyKey,
       Value<String> createdAt,
@@ -7632,6 +10048,11 @@ class $$CloudAccountTableFilterComposer
 
   ColumnFilters<String> get lastSyncedAt => $composableBuilder(
     column: $table.lastSyncedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastGroupsPulledAt => $composableBuilder(
+    column: $table.lastGroupsPulledAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7705,6 +10126,11 @@ class $$CloudAccountTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get lastGroupsPulledAt => $composableBuilder(
+    column: $table.lastGroupsPulledAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get lastSyncError => $composableBuilder(
     column: $table.lastSyncError,
     builder: (column) => ColumnOrderings(column),
@@ -7771,6 +10197,11 @@ class $$CloudAccountTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get lastGroupsPulledAt => $composableBuilder(
+    column: $table.lastGroupsPulledAt,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get lastSyncError => $composableBuilder(
     column: $table.lastSyncError,
     builder: (column) => column,
@@ -7827,6 +10258,7 @@ class $$CloudAccountTableTableManager
                 Value<int> lastPulledRev = const Value.absent(),
                 Value<int> lastPulseRev = const Value.absent(),
                 Value<String?> lastSyncedAt = const Value.absent(),
+                Value<String?> lastGroupsPulledAt = const Value.absent(),
                 Value<String?> lastSyncError = const Value.absent(),
                 Value<String?> claimIdempotencyKey = const Value.absent(),
                 Value<String> createdAt = const Value.absent(),
@@ -7841,6 +10273,7 @@ class $$CloudAccountTableTableManager
                 lastPulledRev: lastPulledRev,
                 lastPulseRev: lastPulseRev,
                 lastSyncedAt: lastSyncedAt,
+                lastGroupsPulledAt: lastGroupsPulledAt,
                 lastSyncError: lastSyncError,
                 claimIdempotencyKey: claimIdempotencyKey,
                 createdAt: createdAt,
@@ -7857,6 +10290,7 @@ class $$CloudAccountTableTableManager
                 Value<int> lastPulledRev = const Value.absent(),
                 Value<int> lastPulseRev = const Value.absent(),
                 Value<String?> lastSyncedAt = const Value.absent(),
+                Value<String?> lastGroupsPulledAt = const Value.absent(),
                 Value<String?> lastSyncError = const Value.absent(),
                 Value<String?> claimIdempotencyKey = const Value.absent(),
                 required String createdAt,
@@ -7871,6 +10305,7 @@ class $$CloudAccountTableTableManager
                 lastPulledRev: lastPulledRev,
                 lastPulseRev: lastPulseRev,
                 lastSyncedAt: lastSyncedAt,
+                lastGroupsPulledAt: lastGroupsPulledAt,
                 lastSyncError: lastSyncError,
                 claimIdempotencyKey: claimIdempotencyKey,
                 createdAt: createdAt,
@@ -11860,6 +14295,2110 @@ typedef $$ReflectionActivityDaysTableProcessedTableManager =
       ReflectionActivityDayRow,
       PrefetchHooks Function()
     >;
+typedef $$HabitGroupsTableCreateCompanionBuilder =
+    HabitGroupsCompanion Function({
+      required String id,
+      required String name,
+      required String sharedHabitTitle,
+      required String frequency,
+      required int weeklyTarget,
+      Value<int> maxMembers,
+      required String createdAt,
+      required String updatedAt,
+      Value<String?> deletedAt,
+      Value<int> rowid,
+    });
+typedef $$HabitGroupsTableUpdateCompanionBuilder =
+    HabitGroupsCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<String> sharedHabitTitle,
+      Value<String> frequency,
+      Value<int> weeklyTarget,
+      Value<int> maxMembers,
+      Value<String> createdAt,
+      Value<String> updatedAt,
+      Value<String?> deletedAt,
+      Value<int> rowid,
+    });
+
+final class $$HabitGroupsTableReferences
+    extends BaseReferences<_$AppDatabase, $HabitGroupsTable, HabitGroupRow> {
+  $$HabitGroupsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$HabitGroupMembersTable, List<HabitGroupMemberRow>>
+  _habitGroupMembersRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.habitGroupMembers,
+        aliasName: 'habit_groups__id__habit_group_members__group_id',
+      );
+
+  $$HabitGroupMembersTableProcessedTableManager get habitGroupMembersRefs {
+    final manager = $$HabitGroupMembersTableTableManager(
+      $_db,
+      $_db.habitGroupMembers,
+    ).filter((f) => f.groupId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _habitGroupMembersRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$HabitGroupLinksTable, List<HabitGroupLinkRow>>
+  _habitGroupLinksRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.habitGroupLinks,
+    aliasName: 'habit_groups__id__habit_group_links__group_id',
+  );
+
+  $$HabitGroupLinksTableProcessedTableManager get habitGroupLinksRefs {
+    final manager = $$HabitGroupLinksTableTableManager(
+      $_db,
+      $_db.habitGroupLinks,
+    ).filter((f) => f.groupId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _habitGroupLinksRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<
+    $HabitGroupCheckinsTable,
+    List<HabitGroupCheckInRow>
+  >
+  _habitGroupCheckinsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.habitGroupCheckins,
+        aliasName: 'habit_groups__id__habit_group_checkins__group_id',
+      );
+
+  $$HabitGroupCheckinsTableProcessedTableManager get habitGroupCheckinsRefs {
+    final manager = $$HabitGroupCheckinsTableTableManager(
+      $_db,
+      $_db.habitGroupCheckins,
+    ).filter((f) => f.groupId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _habitGroupCheckinsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$HabitGroupInvitesTable, List<HabitGroupInviteRow>>
+  _habitGroupInvitesRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.habitGroupInvites,
+        aliasName: 'habit_groups__id__habit_group_invites__group_id',
+      );
+
+  $$HabitGroupInvitesTableProcessedTableManager get habitGroupInvitesRefs {
+    final manager = $$HabitGroupInvitesTableTableManager(
+      $_db,
+      $_db.habitGroupInvites,
+    ).filter((f) => f.groupId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _habitGroupInvitesRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$HabitGroupsTableFilterComposer
+    extends Composer<_$AppDatabase, $HabitGroupsTable> {
+  $$HabitGroupsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sharedHabitTitle => $composableBuilder(
+    column: $table.sharedHabitTitle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get frequency => $composableBuilder(
+    column: $table.frequency,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get weeklyTarget => $composableBuilder(
+    column: $table.weeklyTarget,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get maxMembers => $composableBuilder(
+    column: $table.maxMembers,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> habitGroupMembersRefs(
+    Expression<bool> Function($$HabitGroupMembersTableFilterComposer f) f,
+  ) {
+    final $$HabitGroupMembersTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.habitGroupMembers,
+      getReferencedColumn: (t) => t.groupId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HabitGroupMembersTableFilterComposer(
+            $db: $db,
+            $table: $db.habitGroupMembers,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> habitGroupLinksRefs(
+    Expression<bool> Function($$HabitGroupLinksTableFilterComposer f) f,
+  ) {
+    final $$HabitGroupLinksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.habitGroupLinks,
+      getReferencedColumn: (t) => t.groupId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HabitGroupLinksTableFilterComposer(
+            $db: $db,
+            $table: $db.habitGroupLinks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> habitGroupCheckinsRefs(
+    Expression<bool> Function($$HabitGroupCheckinsTableFilterComposer f) f,
+  ) {
+    final $$HabitGroupCheckinsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.habitGroupCheckins,
+      getReferencedColumn: (t) => t.groupId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HabitGroupCheckinsTableFilterComposer(
+            $db: $db,
+            $table: $db.habitGroupCheckins,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> habitGroupInvitesRefs(
+    Expression<bool> Function($$HabitGroupInvitesTableFilterComposer f) f,
+  ) {
+    final $$HabitGroupInvitesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.habitGroupInvites,
+      getReferencedColumn: (t) => t.groupId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HabitGroupInvitesTableFilterComposer(
+            $db: $db,
+            $table: $db.habitGroupInvites,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$HabitGroupsTableOrderingComposer
+    extends Composer<_$AppDatabase, $HabitGroupsTable> {
+  $$HabitGroupsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sharedHabitTitle => $composableBuilder(
+    column: $table.sharedHabitTitle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get frequency => $composableBuilder(
+    column: $table.frequency,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get weeklyTarget => $composableBuilder(
+    column: $table.weeklyTarget,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get maxMembers => $composableBuilder(
+    column: $table.maxMembers,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$HabitGroupsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HabitGroupsTable> {
+  $$HabitGroupsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get sharedHabitTitle => $composableBuilder(
+    column: $table.sharedHabitTitle,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get frequency =>
+      $composableBuilder(column: $table.frequency, builder: (column) => column);
+
+  GeneratedColumn<int> get weeklyTarget => $composableBuilder(
+    column: $table.weeklyTarget,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get maxMembers => $composableBuilder(
+    column: $table.maxMembers,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  Expression<T> habitGroupMembersRefs<T extends Object>(
+    Expression<T> Function($$HabitGroupMembersTableAnnotationComposer a) f,
+  ) {
+    final $$HabitGroupMembersTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.habitGroupMembers,
+          getReferencedColumn: (t) => t.groupId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$HabitGroupMembersTableAnnotationComposer(
+                $db: $db,
+                $table: $db.habitGroupMembers,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  Expression<T> habitGroupLinksRefs<T extends Object>(
+    Expression<T> Function($$HabitGroupLinksTableAnnotationComposer a) f,
+  ) {
+    final $$HabitGroupLinksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.habitGroupLinks,
+      getReferencedColumn: (t) => t.groupId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HabitGroupLinksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.habitGroupLinks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> habitGroupCheckinsRefs<T extends Object>(
+    Expression<T> Function($$HabitGroupCheckinsTableAnnotationComposer a) f,
+  ) {
+    final $$HabitGroupCheckinsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.habitGroupCheckins,
+          getReferencedColumn: (t) => t.groupId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$HabitGroupCheckinsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.habitGroupCheckins,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  Expression<T> habitGroupInvitesRefs<T extends Object>(
+    Expression<T> Function($$HabitGroupInvitesTableAnnotationComposer a) f,
+  ) {
+    final $$HabitGroupInvitesTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.habitGroupInvites,
+          getReferencedColumn: (t) => t.groupId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$HabitGroupInvitesTableAnnotationComposer(
+                $db: $db,
+                $table: $db.habitGroupInvites,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+}
+
+class $$HabitGroupsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $HabitGroupsTable,
+          HabitGroupRow,
+          $$HabitGroupsTableFilterComposer,
+          $$HabitGroupsTableOrderingComposer,
+          $$HabitGroupsTableAnnotationComposer,
+          $$HabitGroupsTableCreateCompanionBuilder,
+          $$HabitGroupsTableUpdateCompanionBuilder,
+          (HabitGroupRow, $$HabitGroupsTableReferences),
+          HabitGroupRow,
+          PrefetchHooks Function({
+            bool habitGroupMembersRefs,
+            bool habitGroupLinksRefs,
+            bool habitGroupCheckinsRefs,
+            bool habitGroupInvitesRefs,
+          })
+        > {
+  $$HabitGroupsTableTableManager(_$AppDatabase db, $HabitGroupsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HabitGroupsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HabitGroupsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$HabitGroupsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> sharedHabitTitle = const Value.absent(),
+                Value<String> frequency = const Value.absent(),
+                Value<int> weeklyTarget = const Value.absent(),
+                Value<int> maxMembers = const Value.absent(),
+                Value<String> createdAt = const Value.absent(),
+                Value<String> updatedAt = const Value.absent(),
+                Value<String?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HabitGroupsCompanion(
+                id: id,
+                name: name,
+                sharedHabitTitle: sharedHabitTitle,
+                frequency: frequency,
+                weeklyTarget: weeklyTarget,
+                maxMembers: maxMembers,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                required String sharedHabitTitle,
+                required String frequency,
+                required int weeklyTarget,
+                Value<int> maxMembers = const Value.absent(),
+                required String createdAt,
+                required String updatedAt,
+                Value<String?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HabitGroupsCompanion.insert(
+                id: id,
+                name: name,
+                sharedHabitTitle: sharedHabitTitle,
+                frequency: frequency,
+                weeklyTarget: weeklyTarget,
+                maxMembers: maxMembers,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$HabitGroupsTable, HabitGroupRow>(table),
+                  $$HabitGroupsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({
+                habitGroupMembersRefs = false,
+                habitGroupLinksRefs = false,
+                habitGroupCheckinsRefs = false,
+                habitGroupInvitesRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (habitGroupMembersRefs) db.habitGroupMembers,
+                    if (habitGroupLinksRefs) db.habitGroupLinks,
+                    if (habitGroupCheckinsRefs) db.habitGroupCheckins,
+                    if (habitGroupInvitesRefs) db.habitGroupInvites,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (habitGroupMembersRefs)
+                        await $_getPrefetchedDataByColumns<
+                          HabitGroupRow,
+                          $HabitGroupsTable,
+                          HabitGroupMemberRow,
+                          $HabitGroupMembersTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$HabitGroupsTableReferences
+                              ._habitGroupMembersRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$HabitGroupsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).habitGroupMembersRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'group_id',
+                          typedResults: items,
+                        ),
+                      if (habitGroupLinksRefs)
+                        await $_getPrefetchedDataByColumns<
+                          HabitGroupRow,
+                          $HabitGroupsTable,
+                          HabitGroupLinkRow,
+                          $HabitGroupLinksTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$HabitGroupsTableReferences
+                              ._habitGroupLinksRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$HabitGroupsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).habitGroupLinksRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'group_id',
+                          typedResults: items,
+                        ),
+                      if (habitGroupCheckinsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          HabitGroupRow,
+                          $HabitGroupsTable,
+                          HabitGroupCheckInRow,
+                          $HabitGroupCheckinsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$HabitGroupsTableReferences
+                              ._habitGroupCheckinsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$HabitGroupsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).habitGroupCheckinsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'group_id',
+                          typedResults: items,
+                        ),
+                      if (habitGroupInvitesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          HabitGroupRow,
+                          $HabitGroupsTable,
+                          HabitGroupInviteRow,
+                          $HabitGroupInvitesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$HabitGroupsTableReferences
+                              ._habitGroupInvitesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$HabitGroupsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).habitGroupInvitesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'group_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$HabitGroupsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $HabitGroupsTable,
+      HabitGroupRow,
+      $$HabitGroupsTableFilterComposer,
+      $$HabitGroupsTableOrderingComposer,
+      $$HabitGroupsTableAnnotationComposer,
+      $$HabitGroupsTableCreateCompanionBuilder,
+      $$HabitGroupsTableUpdateCompanionBuilder,
+      (HabitGroupRow, $$HabitGroupsTableReferences),
+      HabitGroupRow,
+      PrefetchHooks Function({
+        bool habitGroupMembersRefs,
+        bool habitGroupLinksRefs,
+        bool habitGroupCheckinsRefs,
+        bool habitGroupInvitesRefs,
+      })
+    >;
+typedef $$HabitGroupMembersTableCreateCompanionBuilder =
+    HabitGroupMembersCompanion Function({
+      required String id,
+      required String groupId,
+      required String userId,
+      required String displayHandle,
+      required String role,
+      required String joinedAt,
+      required String joinedDate,
+      Value<String?> leftAt,
+      Value<String?> leftDate,
+      Value<int> rowid,
+    });
+typedef $$HabitGroupMembersTableUpdateCompanionBuilder =
+    HabitGroupMembersCompanion Function({
+      Value<String> id,
+      Value<String> groupId,
+      Value<String> userId,
+      Value<String> displayHandle,
+      Value<String> role,
+      Value<String> joinedAt,
+      Value<String> joinedDate,
+      Value<String?> leftAt,
+      Value<String?> leftDate,
+      Value<int> rowid,
+    });
+
+final class $$HabitGroupMembersTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $HabitGroupMembersTable,
+          HabitGroupMemberRow
+        > {
+  $$HabitGroupMembersTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $HabitGroupsTable _groupIdTable(_$AppDatabase db) => db.habitGroups
+      .createAlias('habit_group_members__group_id__habit_groups__id');
+
+  $$HabitGroupsTableProcessedTableManager get groupId {
+    final $_column = $_itemColumn<String>('group_id')!;
+
+    final manager = $$HabitGroupsTableTableManager(
+      $_db,
+      $_db.habitGroups,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_groupIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$HabitGroupMembersTableFilterComposer
+    extends Composer<_$AppDatabase, $HabitGroupMembersTable> {
+  $$HabitGroupMembersTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get displayHandle => $composableBuilder(
+    column: $table.displayHandle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get role => $composableBuilder(
+    column: $table.role,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get joinedAt => $composableBuilder(
+    column: $table.joinedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get joinedDate => $composableBuilder(
+    column: $table.joinedDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get leftAt => $composableBuilder(
+    column: $table.leftAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get leftDate => $composableBuilder(
+    column: $table.leftDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$HabitGroupsTableFilterComposer get groupId {
+    final $$HabitGroupsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.habitGroups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HabitGroupsTableFilterComposer(
+            $db: $db,
+            $table: $db.habitGroups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$HabitGroupMembersTableOrderingComposer
+    extends Composer<_$AppDatabase, $HabitGroupMembersTable> {
+  $$HabitGroupMembersTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get displayHandle => $composableBuilder(
+    column: $table.displayHandle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get role => $composableBuilder(
+    column: $table.role,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get joinedAt => $composableBuilder(
+    column: $table.joinedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get joinedDate => $composableBuilder(
+    column: $table.joinedDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get leftAt => $composableBuilder(
+    column: $table.leftAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get leftDate => $composableBuilder(
+    column: $table.leftDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$HabitGroupsTableOrderingComposer get groupId {
+    final $$HabitGroupsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.habitGroups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HabitGroupsTableOrderingComposer(
+            $db: $db,
+            $table: $db.habitGroups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$HabitGroupMembersTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HabitGroupMembersTable> {
+  $$HabitGroupMembersTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<String> get displayHandle => $composableBuilder(
+    column: $table.displayHandle,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get role =>
+      $composableBuilder(column: $table.role, builder: (column) => column);
+
+  GeneratedColumn<String> get joinedAt =>
+      $composableBuilder(column: $table.joinedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get joinedDate => $composableBuilder(
+    column: $table.joinedDate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get leftAt =>
+      $composableBuilder(column: $table.leftAt, builder: (column) => column);
+
+  GeneratedColumn<String> get leftDate =>
+      $composableBuilder(column: $table.leftDate, builder: (column) => column);
+
+  $$HabitGroupsTableAnnotationComposer get groupId {
+    final $$HabitGroupsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.habitGroups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HabitGroupsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.habitGroups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$HabitGroupMembersTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $HabitGroupMembersTable,
+          HabitGroupMemberRow,
+          $$HabitGroupMembersTableFilterComposer,
+          $$HabitGroupMembersTableOrderingComposer,
+          $$HabitGroupMembersTableAnnotationComposer,
+          $$HabitGroupMembersTableCreateCompanionBuilder,
+          $$HabitGroupMembersTableUpdateCompanionBuilder,
+          (HabitGroupMemberRow, $$HabitGroupMembersTableReferences),
+          HabitGroupMemberRow,
+          PrefetchHooks Function({bool groupId})
+        > {
+  $$HabitGroupMembersTableTableManager(
+    _$AppDatabase db,
+    $HabitGroupMembersTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HabitGroupMembersTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HabitGroupMembersTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$HabitGroupMembersTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> groupId = const Value.absent(),
+                Value<String> userId = const Value.absent(),
+                Value<String> displayHandle = const Value.absent(),
+                Value<String> role = const Value.absent(),
+                Value<String> joinedAt = const Value.absent(),
+                Value<String> joinedDate = const Value.absent(),
+                Value<String?> leftAt = const Value.absent(),
+                Value<String?> leftDate = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HabitGroupMembersCompanion(
+                id: id,
+                groupId: groupId,
+                userId: userId,
+                displayHandle: displayHandle,
+                role: role,
+                joinedAt: joinedAt,
+                joinedDate: joinedDate,
+                leftAt: leftAt,
+                leftDate: leftDate,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String groupId,
+                required String userId,
+                required String displayHandle,
+                required String role,
+                required String joinedAt,
+                required String joinedDate,
+                Value<String?> leftAt = const Value.absent(),
+                Value<String?> leftDate = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HabitGroupMembersCompanion.insert(
+                id: id,
+                groupId: groupId,
+                userId: userId,
+                displayHandle: displayHandle,
+                role: role,
+                joinedAt: joinedAt,
+                joinedDate: joinedDate,
+                leftAt: leftAt,
+                leftDate: leftDate,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$HabitGroupMembersTable, HabitGroupMemberRow>(
+                    table,
+                  ),
+                  $$HabitGroupMembersTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({groupId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (groupId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.groupId,
+                        referencedTable: $$HabitGroupMembersTableReferences
+                            ._groupIdTable(db),
+                        referencedColumn: $$HabitGroupMembersTableReferences
+                            ._groupIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$HabitGroupMembersTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $HabitGroupMembersTable,
+      HabitGroupMemberRow,
+      $$HabitGroupMembersTableFilterComposer,
+      $$HabitGroupMembersTableOrderingComposer,
+      $$HabitGroupMembersTableAnnotationComposer,
+      $$HabitGroupMembersTableCreateCompanionBuilder,
+      $$HabitGroupMembersTableUpdateCompanionBuilder,
+      (HabitGroupMemberRow, $$HabitGroupMembersTableReferences),
+      HabitGroupMemberRow,
+      PrefetchHooks Function({bool groupId})
+    >;
+typedef $$HabitGroupLinksTableCreateCompanionBuilder =
+    HabitGroupLinksCompanion Function({
+      required String groupId,
+      required String userId,
+      required String habitId,
+      required String createdAt,
+      required String updatedAt,
+      Value<int> rowid,
+    });
+typedef $$HabitGroupLinksTableUpdateCompanionBuilder =
+    HabitGroupLinksCompanion Function({
+      Value<String> groupId,
+      Value<String> userId,
+      Value<String> habitId,
+      Value<String> createdAt,
+      Value<String> updatedAt,
+      Value<int> rowid,
+    });
+
+final class $$HabitGroupLinksTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $HabitGroupLinksTable,
+          HabitGroupLinkRow
+        > {
+  $$HabitGroupLinksTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $HabitGroupsTable _groupIdTable(_$AppDatabase db) => db.habitGroups
+      .createAlias('habit_group_links__group_id__habit_groups__id');
+
+  $$HabitGroupsTableProcessedTableManager get groupId {
+    final $_column = $_itemColumn<String>('group_id')!;
+
+    final manager = $$HabitGroupsTableTableManager(
+      $_db,
+      $_db.habitGroups,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_groupIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$HabitGroupLinksTableFilterComposer
+    extends Composer<_$AppDatabase, $HabitGroupLinksTable> {
+  $$HabitGroupLinksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get habitId => $composableBuilder(
+    column: $table.habitId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$HabitGroupsTableFilterComposer get groupId {
+    final $$HabitGroupsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.habitGroups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HabitGroupsTableFilterComposer(
+            $db: $db,
+            $table: $db.habitGroups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$HabitGroupLinksTableOrderingComposer
+    extends Composer<_$AppDatabase, $HabitGroupLinksTable> {
+  $$HabitGroupLinksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get habitId => $composableBuilder(
+    column: $table.habitId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$HabitGroupsTableOrderingComposer get groupId {
+    final $$HabitGroupsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.habitGroups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HabitGroupsTableOrderingComposer(
+            $db: $db,
+            $table: $db.habitGroups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$HabitGroupLinksTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HabitGroupLinksTable> {
+  $$HabitGroupLinksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<String> get habitId =>
+      $composableBuilder(column: $table.habitId, builder: (column) => column);
+
+  GeneratedColumn<String> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  $$HabitGroupsTableAnnotationComposer get groupId {
+    final $$HabitGroupsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.habitGroups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HabitGroupsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.habitGroups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$HabitGroupLinksTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $HabitGroupLinksTable,
+          HabitGroupLinkRow,
+          $$HabitGroupLinksTableFilterComposer,
+          $$HabitGroupLinksTableOrderingComposer,
+          $$HabitGroupLinksTableAnnotationComposer,
+          $$HabitGroupLinksTableCreateCompanionBuilder,
+          $$HabitGroupLinksTableUpdateCompanionBuilder,
+          (HabitGroupLinkRow, $$HabitGroupLinksTableReferences),
+          HabitGroupLinkRow,
+          PrefetchHooks Function({bool groupId})
+        > {
+  $$HabitGroupLinksTableTableManager(
+    _$AppDatabase db,
+    $HabitGroupLinksTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HabitGroupLinksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HabitGroupLinksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$HabitGroupLinksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> groupId = const Value.absent(),
+                Value<String> userId = const Value.absent(),
+                Value<String> habitId = const Value.absent(),
+                Value<String> createdAt = const Value.absent(),
+                Value<String> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HabitGroupLinksCompanion(
+                groupId: groupId,
+                userId: userId,
+                habitId: habitId,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String groupId,
+                required String userId,
+                required String habitId,
+                required String createdAt,
+                required String updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => HabitGroupLinksCompanion.insert(
+                groupId: groupId,
+                userId: userId,
+                habitId: habitId,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$HabitGroupLinksTable, HabitGroupLinkRow>(table),
+                  $$HabitGroupLinksTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({groupId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (groupId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.groupId,
+                        referencedTable: $$HabitGroupLinksTableReferences
+                            ._groupIdTable(db),
+                        referencedColumn: $$HabitGroupLinksTableReferences
+                            ._groupIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$HabitGroupLinksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $HabitGroupLinksTable,
+      HabitGroupLinkRow,
+      $$HabitGroupLinksTableFilterComposer,
+      $$HabitGroupLinksTableOrderingComposer,
+      $$HabitGroupLinksTableAnnotationComposer,
+      $$HabitGroupLinksTableCreateCompanionBuilder,
+      $$HabitGroupLinksTableUpdateCompanionBuilder,
+      (HabitGroupLinkRow, $$HabitGroupLinksTableReferences),
+      HabitGroupLinkRow,
+      PrefetchHooks Function({bool groupId})
+    >;
+typedef $$HabitGroupCheckinsTableCreateCompanionBuilder =
+    HabitGroupCheckinsCompanion Function({
+      required String groupId,
+      required String userId,
+      required String localDate,
+      required String updatedAt,
+      Value<String?> deletedAt,
+      Value<int> rowid,
+    });
+typedef $$HabitGroupCheckinsTableUpdateCompanionBuilder =
+    HabitGroupCheckinsCompanion Function({
+      Value<String> groupId,
+      Value<String> userId,
+      Value<String> localDate,
+      Value<String> updatedAt,
+      Value<String?> deletedAt,
+      Value<int> rowid,
+    });
+
+final class $$HabitGroupCheckinsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $HabitGroupCheckinsTable,
+          HabitGroupCheckInRow
+        > {
+  $$HabitGroupCheckinsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $HabitGroupsTable _groupIdTable(_$AppDatabase db) => db.habitGroups
+      .createAlias('habit_group_checkins__group_id__habit_groups__id');
+
+  $$HabitGroupsTableProcessedTableManager get groupId {
+    final $_column = $_itemColumn<String>('group_id')!;
+
+    final manager = $$HabitGroupsTableTableManager(
+      $_db,
+      $_db.habitGroups,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_groupIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$HabitGroupCheckinsTableFilterComposer
+    extends Composer<_$AppDatabase, $HabitGroupCheckinsTable> {
+  $$HabitGroupCheckinsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get localDate => $composableBuilder(
+    column: $table.localDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$HabitGroupsTableFilterComposer get groupId {
+    final $$HabitGroupsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.habitGroups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HabitGroupsTableFilterComposer(
+            $db: $db,
+            $table: $db.habitGroups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$HabitGroupCheckinsTableOrderingComposer
+    extends Composer<_$AppDatabase, $HabitGroupCheckinsTable> {
+  $$HabitGroupCheckinsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get localDate => $composableBuilder(
+    column: $table.localDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$HabitGroupsTableOrderingComposer get groupId {
+    final $$HabitGroupsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.habitGroups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HabitGroupsTableOrderingComposer(
+            $db: $db,
+            $table: $db.habitGroups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$HabitGroupCheckinsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HabitGroupCheckinsTable> {
+  $$HabitGroupCheckinsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<String> get localDate =>
+      $composableBuilder(column: $table.localDate, builder: (column) => column);
+
+  GeneratedColumn<String> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  $$HabitGroupsTableAnnotationComposer get groupId {
+    final $$HabitGroupsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.habitGroups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HabitGroupsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.habitGroups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$HabitGroupCheckinsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $HabitGroupCheckinsTable,
+          HabitGroupCheckInRow,
+          $$HabitGroupCheckinsTableFilterComposer,
+          $$HabitGroupCheckinsTableOrderingComposer,
+          $$HabitGroupCheckinsTableAnnotationComposer,
+          $$HabitGroupCheckinsTableCreateCompanionBuilder,
+          $$HabitGroupCheckinsTableUpdateCompanionBuilder,
+          (HabitGroupCheckInRow, $$HabitGroupCheckinsTableReferences),
+          HabitGroupCheckInRow,
+          PrefetchHooks Function({bool groupId})
+        > {
+  $$HabitGroupCheckinsTableTableManager(
+    _$AppDatabase db,
+    $HabitGroupCheckinsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HabitGroupCheckinsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HabitGroupCheckinsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$HabitGroupCheckinsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> groupId = const Value.absent(),
+                Value<String> userId = const Value.absent(),
+                Value<String> localDate = const Value.absent(),
+                Value<String> updatedAt = const Value.absent(),
+                Value<String?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HabitGroupCheckinsCompanion(
+                groupId: groupId,
+                userId: userId,
+                localDate: localDate,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String groupId,
+                required String userId,
+                required String localDate,
+                required String updatedAt,
+                Value<String?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HabitGroupCheckinsCompanion.insert(
+                groupId: groupId,
+                userId: userId,
+                localDate: localDate,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$HabitGroupCheckinsTable, HabitGroupCheckInRow>(
+                    table,
+                  ),
+                  $$HabitGroupCheckinsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({groupId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (groupId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.groupId,
+                        referencedTable: $$HabitGroupCheckinsTableReferences
+                            ._groupIdTable(db),
+                        referencedColumn: $$HabitGroupCheckinsTableReferences
+                            ._groupIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$HabitGroupCheckinsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $HabitGroupCheckinsTable,
+      HabitGroupCheckInRow,
+      $$HabitGroupCheckinsTableFilterComposer,
+      $$HabitGroupCheckinsTableOrderingComposer,
+      $$HabitGroupCheckinsTableAnnotationComposer,
+      $$HabitGroupCheckinsTableCreateCompanionBuilder,
+      $$HabitGroupCheckinsTableUpdateCompanionBuilder,
+      (HabitGroupCheckInRow, $$HabitGroupCheckinsTableReferences),
+      HabitGroupCheckInRow,
+      PrefetchHooks Function({bool groupId})
+    >;
+typedef $$HabitGroupInvitesTableCreateCompanionBuilder =
+    HabitGroupInvitesCompanion Function({
+      required String code,
+      required String groupId,
+      required String createdBy,
+      required String expiresAt,
+      Value<String?> revokedAt,
+      required String createdAt,
+      Value<int> rowid,
+    });
+typedef $$HabitGroupInvitesTableUpdateCompanionBuilder =
+    HabitGroupInvitesCompanion Function({
+      Value<String> code,
+      Value<String> groupId,
+      Value<String> createdBy,
+      Value<String> expiresAt,
+      Value<String?> revokedAt,
+      Value<String> createdAt,
+      Value<int> rowid,
+    });
+
+final class $$HabitGroupInvitesTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $HabitGroupInvitesTable,
+          HabitGroupInviteRow
+        > {
+  $$HabitGroupInvitesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $HabitGroupsTable _groupIdTable(_$AppDatabase db) => db.habitGroups
+      .createAlias('habit_group_invites__group_id__habit_groups__id');
+
+  $$HabitGroupsTableProcessedTableManager get groupId {
+    final $_column = $_itemColumn<String>('group_id')!;
+
+    final manager = $$HabitGroupsTableTableManager(
+      $_db,
+      $_db.habitGroups,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_groupIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$HabitGroupInvitesTableFilterComposer
+    extends Composer<_$AppDatabase, $HabitGroupInvitesTable> {
+  $$HabitGroupInvitesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get code => $composableBuilder(
+    column: $table.code,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get expiresAt => $composableBuilder(
+    column: $table.expiresAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get revokedAt => $composableBuilder(
+    column: $table.revokedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$HabitGroupsTableFilterComposer get groupId {
+    final $$HabitGroupsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.habitGroups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HabitGroupsTableFilterComposer(
+            $db: $db,
+            $table: $db.habitGroups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$HabitGroupInvitesTableOrderingComposer
+    extends Composer<_$AppDatabase, $HabitGroupInvitesTable> {
+  $$HabitGroupInvitesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get code => $composableBuilder(
+    column: $table.code,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get expiresAt => $composableBuilder(
+    column: $table.expiresAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get revokedAt => $composableBuilder(
+    column: $table.revokedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$HabitGroupsTableOrderingComposer get groupId {
+    final $$HabitGroupsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.habitGroups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HabitGroupsTableOrderingComposer(
+            $db: $db,
+            $table: $db.habitGroups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$HabitGroupInvitesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HabitGroupInvitesTable> {
+  $$HabitGroupInvitesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get code =>
+      $composableBuilder(column: $table.code, builder: (column) => column);
+
+  GeneratedColumn<String> get createdBy =>
+      $composableBuilder(column: $table.createdBy, builder: (column) => column);
+
+  GeneratedColumn<String> get expiresAt =>
+      $composableBuilder(column: $table.expiresAt, builder: (column) => column);
+
+  GeneratedColumn<String> get revokedAt =>
+      $composableBuilder(column: $table.revokedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$HabitGroupsTableAnnotationComposer get groupId {
+    final $$HabitGroupsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.habitGroups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HabitGroupsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.habitGroups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$HabitGroupInvitesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $HabitGroupInvitesTable,
+          HabitGroupInviteRow,
+          $$HabitGroupInvitesTableFilterComposer,
+          $$HabitGroupInvitesTableOrderingComposer,
+          $$HabitGroupInvitesTableAnnotationComposer,
+          $$HabitGroupInvitesTableCreateCompanionBuilder,
+          $$HabitGroupInvitesTableUpdateCompanionBuilder,
+          (HabitGroupInviteRow, $$HabitGroupInvitesTableReferences),
+          HabitGroupInviteRow,
+          PrefetchHooks Function({bool groupId})
+        > {
+  $$HabitGroupInvitesTableTableManager(
+    _$AppDatabase db,
+    $HabitGroupInvitesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HabitGroupInvitesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HabitGroupInvitesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$HabitGroupInvitesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> code = const Value.absent(),
+                Value<String> groupId = const Value.absent(),
+                Value<String> createdBy = const Value.absent(),
+                Value<String> expiresAt = const Value.absent(),
+                Value<String?> revokedAt = const Value.absent(),
+                Value<String> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HabitGroupInvitesCompanion(
+                code: code,
+                groupId: groupId,
+                createdBy: createdBy,
+                expiresAt: expiresAt,
+                revokedAt: revokedAt,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String code,
+                required String groupId,
+                required String createdBy,
+                required String expiresAt,
+                Value<String?> revokedAt = const Value.absent(),
+                required String createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => HabitGroupInvitesCompanion.insert(
+                code: code,
+                groupId: groupId,
+                createdBy: createdBy,
+                expiresAt: expiresAt,
+                revokedAt: revokedAt,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$HabitGroupInvitesTable, HabitGroupInviteRow>(
+                    table,
+                  ),
+                  $$HabitGroupInvitesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({groupId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (groupId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.groupId,
+                        referencedTable: $$HabitGroupInvitesTableReferences
+                            ._groupIdTable(db),
+                        referencedColumn: $$HabitGroupInvitesTableReferences
+                            ._groupIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$HabitGroupInvitesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $HabitGroupInvitesTable,
+      HabitGroupInviteRow,
+      $$HabitGroupInvitesTableFilterComposer,
+      $$HabitGroupInvitesTableOrderingComposer,
+      $$HabitGroupInvitesTableAnnotationComposer,
+      $$HabitGroupInvitesTableCreateCompanionBuilder,
+      $$HabitGroupInvitesTableUpdateCompanionBuilder,
+      (HabitGroupInviteRow, $$HabitGroupInvitesTableReferences),
+      HabitGroupInviteRow,
+      PrefetchHooks Function({bool groupId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -11895,4 +16434,14 @@ class $AppDatabaseManager {
         _db,
         _db.reflectionActivityDays,
       );
+  $$HabitGroupsTableTableManager get habitGroups =>
+      $$HabitGroupsTableTableManager(_db, _db.habitGroups);
+  $$HabitGroupMembersTableTableManager get habitGroupMembers =>
+      $$HabitGroupMembersTableTableManager(_db, _db.habitGroupMembers);
+  $$HabitGroupLinksTableTableManager get habitGroupLinks =>
+      $$HabitGroupLinksTableTableManager(_db, _db.habitGroupLinks);
+  $$HabitGroupCheckinsTableTableManager get habitGroupCheckins =>
+      $$HabitGroupCheckinsTableTableManager(_db, _db.habitGroupCheckins);
+  $$HabitGroupInvitesTableTableManager get habitGroupInvites =>
+      $$HabitGroupInvitesTableTableManager(_db, _db.habitGroupInvites);
 }

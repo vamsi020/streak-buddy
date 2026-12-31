@@ -383,6 +383,14 @@ export function createSupabaseServiceClient(config: SupabaseEnvConfig) {
       }
     },
 
+    async deleteUserGroupRows(userId: string): Promise<void> {
+      await requestJson<void>("/rest/v1/rpc/delete_user_group_rows", {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({ p_user_id: userId }),
+      });
+    },
+
     async deleteUserPulseRows(userId: string): Promise<void> {
       // pulse_writings uses author_id and cascades pulse_classifications via FK.
       // pulse_activity_days stores the date-only reflection activity log; only

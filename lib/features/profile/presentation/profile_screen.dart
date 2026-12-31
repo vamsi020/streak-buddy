@@ -95,11 +95,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final archivedAsync = ref.watch(archivedHabitsProvider);
     final themeMode = ref.watch(themeModeProvider);
     final config = ref.watch(supabaseConfigProvider);
-    final cloudAccountState =
-        config.cloudMode == CloudMode.available
-            ? ref.watch(cloudAccountStateProvider).asData?.value.accountState ??
-                  AccountState.localOnly
-            : AccountState.localOnly;
+    final cloudAccountState = config.cloudMode == CloudMode.available
+        ? ref.watch(cloudAccountStateProvider).asData?.value.accountState ??
+              AccountState.localOnly
+        : AccountState.localOnly;
     final spacing = context.sbSpacing;
 
     final colors = context.sbColors;
@@ -129,14 +128,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     'ANONYMOUS',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTheme.codeMono(
-                      textTheme,
-                      color: colors.textSecondary,
-                    ).copyWith(
-                      fontSize: textTheme.labelSmall?.fontSize,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.6,
-                    ),
+                    style:
+                        AppTheme.codeMono(
+                          textTheme,
+                          color: colors.textSecondary,
+                        ).copyWith(
+                          fontSize: textTheme.labelSmall?.fontSize,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.6,
+                        ),
                   ),
                 ),
               ),
@@ -183,6 +183,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
             final reflectionsSection = _PulseReflectionsCard(
               onTap: () => context.push(AppRoutes.pulseQuestions),
+            );
+            final groupsSection = _HabitGroupsCard(
+              onTap: () => context.push(AppRoutes.groups),
             );
 
             final appearanceSection = _AppearanceCard(
@@ -239,6 +242,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                   cloudSection,
                                   SizedBox(height: spacing.lg),
                                   reflectionsSection,
+                                  SizedBox(height: spacing.lg),
+                                  groupsSection,
                                 ],
                               ),
                             ),
@@ -283,6 +288,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       SizedBox(height: spacing.lg),
                       reflectionsSection,
                       SizedBox(height: spacing.lg),
+                      groupsSection,
+                      SizedBox(height: spacing.lg),
                       appearanceSection,
                       SizedBox(height: spacing.lg),
                       archivedSection,
@@ -320,14 +327,12 @@ class SbIdentityCard extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
 
     final initials = _handleInitials(identity.displayHandle);
-    final monoSectionStyle = AppTheme.codeMono(
-      textTheme,
-      color: colors.textSecondary,
-    ).copyWith(
-      fontSize: textTheme.labelSmall?.fontSize,
-      fontWeight: FontWeight.w600,
-      letterSpacing: 0.6,
-    );
+    final monoSectionStyle =
+        AppTheme.codeMono(textTheme, color: colors.textSecondary).copyWith(
+          fontSize: textTheme.labelSmall?.fontSize,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.6,
+        );
 
     return SbSurfaceCard(
       padding: EdgeInsets.all(spacing.lg),
@@ -392,13 +397,11 @@ class SbIdentityCard extends StatelessWidget {
             ),
             child: Text(
               identity.anonymousId,
-              style: AppTheme.codeMono(
-                textTheme,
-                color: colors.textPrimary,
-              ).copyWith(
-                fontWeight: FontWeight.w400,
-                fontFeatures: AppTheme.tabularFigures,
-              ),
+              style: AppTheme.codeMono(textTheme, color: colors.textPrimary)
+                  .copyWith(
+                    fontWeight: FontWeight.w400,
+                    fontFeatures: AppTheme.tabularFigures,
+                  ),
             ),
           ),
           SizedBox(height: spacing.md),
@@ -421,13 +424,14 @@ class SbIdentityCard extends StatelessWidget {
                   child: ExcludeSemantics(
                     child: Text(
                       identity.publicKeyFingerprint,
-                      style: AppTheme.codeMono(
-                        textTheme,
-                        color: colors.textPrimary,
-                      ).copyWith(
-                        fontWeight: FontWeight.w600,
-                        fontFeatures: AppTheme.tabularFigures,
-                      ),
+                      style:
+                          AppTheme.codeMono(
+                            textTheme,
+                            color: colors.textPrimary,
+                          ).copyWith(
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: AppTheme.tabularFigures,
+                          ),
                     ),
                   ),
                 ),
@@ -467,8 +471,7 @@ class _PulseReflectionsCard extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label:
-          'Private Reflections. Browse prompts and write encrypted reflections.',
+      label: 'Private Reflections. Browse prompts and write encrypted reflections.',
       child: SbSurfaceCard(
         onTap: onTap,
         padding: EdgeInsets.all(spacing.lg),
@@ -493,10 +496,7 @@ class _PulseReflectionsCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Private Reflections',
-                      style: textTheme.titleMedium,
-                    ),
+                    Text('Private Reflections', style: textTheme.titleMedium),
                     Text(
                       'Encrypted thoughts & weekly prompts',
                       style: textTheme.bodySmall?.copyWith(
@@ -507,10 +507,65 @@ class _PulseReflectionsCard extends StatelessWidget {
                 ),
               ),
               SizedBox(width: spacing.sm),
-              Icon(
-                Icons.chevron_right_rounded,
-                color: colors.textSecondary,
+              Icon(Icons.chevron_right_rounded, color: colors.textSecondary),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HabitGroupsCard extends StatelessWidget {
+  const _HabitGroupsCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.sbColors;
+    final spacing = context.sbSpacing;
+    final radii = context.sbRadii;
+    final textTheme = Theme.of(context).textTheme;
+    return Semantics(
+      button: true,
+      label: 'Habit Groups. Create or join a private habit-only squad.',
+      child: SbSurfaceCard(
+        onTap: onTap,
+        padding: EdgeInsets.all(spacing.lg),
+        child: ExcludeSemantics(
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: colors.brandPrimaryContainer,
+                  borderRadius: BorderRadius.circular(radii.iconBox),
+                ),
+                child: Icon(
+                  Icons.groups_2_outlined,
+                  color: colors.brandOnPrimaryContainer,
+                  size: 20,
+                ),
               ),
+              SizedBox(width: spacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Habit Groups', style: textTheme.titleMedium),
+                    Text(
+                      'Private, habit-only squads',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(width: spacing.sm),
+              Icon(Icons.chevron_right_rounded, color: colors.textSecondary),
             ],
           ),
         ),
@@ -543,14 +598,12 @@ class _AppearanceCard extends StatelessWidget {
             header: true,
             child: Text(
               'APPEARANCE',
-              style: AppTheme.codeMono(
-                textTheme,
-                color: colors.textSecondary,
-              ).copyWith(
-                fontSize: textTheme.labelSmall?.fontSize,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.6,
-              ),
+              style: AppTheme.codeMono(textTheme, color: colors.textSecondary)
+                  .copyWith(
+                    fontSize: textTheme.labelSmall?.fontSize,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.6,
+                  ),
             ),
           ),
           SizedBox(height: spacing.md),

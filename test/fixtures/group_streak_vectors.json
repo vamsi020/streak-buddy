@@ -1,0 +1,230 @@
+{
+  "spec": "005-habit-groups-opt-in-squads-shared-streak-team-shield",
+  "owner": "G2 (pure-Dart GroupStreakEngine.evaluate)",
+  "frozen_by": "G1",
+  "notes": [
+    "Daily periods are single local calendar dates; weekly periods are ISO Monday-Sunday.",
+    "A period is judged only at/after 12:00 UTC on the day after its last date; until then its status is open.",
+    "Required members: joined_date < period first date AND (left_date is null OR left_date >= period last date).",
+    "Daily completion: every required member has an active group check-in on that date.",
+    "Weekly completion: every required member has >= weekly_target distinct active group check-in dates in that week.",
+    "Shields start at 1, cap at 3, +1 per 7 consecutive completed daily or 2 consecutive completed weekly periods; shield_earned marks the period completing an earn interval.",
+    "A missed judged period consumes one shield ONLY when the current streak > 0 and a shield is available, and keeps the streak unchanged (never increments it); with none or a streak of 0 it is missed_reset and does NOT consume a shield.",
+    "Either kind of miss restarts earning_run_periods at 0; missed_shielded also restarts the consecutive completed earn run.",
+    "Periods with no required member are skipped and do not change streak, shields, or earning run."
+  ],
+  "vectors": [
+    {
+      "id": "daily_all_complete_and_shield_earn_run",
+      "group": {"frequency": "daily", "weekly_target": 7},
+      "today_local_date": "2026-12-30",
+      "now_utc": "2026-12-30T13:00:00Z",
+      "members": [
+        {"id": "alice", "joined_date": "2026-12-20", "left_date": null},
+        {"id": "bob", "joined_date": "2026-12-20", "left_date": null},
+        {"id": "carol", "joined_date": "2026-12-20", "left_date": null}
+      ],
+      "check_ins": [
+        {"user_id": "alice", "dates": ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29"]},
+        {"user_id": "bob", "dates": ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29"]},
+        {"user_id": "carol", "dates": ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29"]}
+      ],
+      "expected": {
+        "current_streak_periods": 9,
+        "shields_remaining": 2,
+        "earning_run_periods": 2,
+        "periods": [
+          {"start": "2026-12-21", "end": "2026-12-21", "status": "completed", "required": ["alice", "bob", "carol"], "completed": ["alice", "bob", "carol"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-22", "end": "2026-12-22", "status": "completed", "required": ["alice", "bob", "carol"], "completed": ["alice", "bob", "carol"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-23", "end": "2026-12-23", "status": "completed", "required": ["alice", "bob", "carol"], "completed": ["alice", "bob", "carol"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-24", "end": "2026-12-24", "status": "completed", "required": ["alice", "bob", "carol"], "completed": ["alice", "bob", "carol"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-25", "end": "2026-12-25", "status": "completed", "required": ["alice", "bob", "carol"], "completed": ["alice", "bob", "carol"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-26", "end": "2026-12-26", "status": "completed", "required": ["alice", "bob", "carol"], "completed": ["alice", "bob", "carol"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-27", "end": "2026-12-27", "status": "completed", "required": ["alice", "bob", "carol"], "completed": ["alice", "bob", "carol"], "shield_used": false, "shield_earned": true},
+          {"start": "2026-12-28", "end": "2026-12-28", "status": "completed", "required": ["alice", "bob", "carol"], "completed": ["alice", "bob", "carol"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-29", "end": "2026-12-29", "status": "completed", "required": ["alice", "bob", "carol"], "completed": ["alice", "bob", "carol"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-30", "end": "2026-12-30", "status": "open", "required": ["alice", "bob", "carol"], "completed": [], "shield_used": false, "shield_earned": false}
+        ]
+      }
+    },
+    {
+      "id": "daily_shield_then_reset",
+      "group": {"frequency": "daily", "weekly_target": 7},
+      "today_local_date": "2026-12-30",
+      "now_utc": "2026-12-30T13:00:00Z",
+      "members": [
+        {"id": "alice", "joined_date": "2026-12-20", "left_date": null},
+        {"id": "bob", "joined_date": "2026-12-20", "left_date": null},
+        {"id": "carol", "joined_date": "2026-12-20", "left_date": null}
+      ],
+      "check_ins": [
+        {"user_id": "alice", "dates": ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27", "2026-12-29"]},
+        {"user_id": "bob", "dates": ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-25", "2026-12-26", "2026-12-27", "2026-12-29"]},
+        {"user_id": "carol", "dates": ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27", "2026-12-29"]}
+      ],
+      "expected": {
+        "current_streak_periods": 1,
+        "shields_remaining": 0,
+        "earning_run_periods": 1,
+        "periods": [
+          {"start": "2026-12-21", "end": "2026-12-21", "status": "completed", "required": ["alice", "bob", "carol"], "completed": ["alice", "bob", "carol"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-22", "end": "2026-12-22", "status": "completed", "required": ["alice", "bob", "carol"], "completed": ["alice", "bob", "carol"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-23", "end": "2026-12-23", "status": "completed", "required": ["alice", "bob", "carol"], "completed": ["alice", "bob", "carol"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-24", "end": "2026-12-24", "status": "missed_shielded", "required": ["alice", "bob", "carol"], "completed": ["alice", "carol"], "shield_used": true, "shield_earned": false},
+          {"start": "2026-12-25", "end": "2026-12-25", "status": "completed", "required": ["alice", "bob", "carol"], "completed": ["alice", "bob", "carol"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-26", "end": "2026-12-26", "status": "completed", "required": ["alice", "bob", "carol"], "completed": ["alice", "bob", "carol"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-27", "end": "2026-12-27", "status": "completed", "required": ["alice", "bob", "carol"], "completed": ["alice", "bob", "carol"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-28", "end": "2026-12-28", "status": "missed_reset", "required": ["alice", "bob", "carol"], "completed": [], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-29", "end": "2026-12-29", "status": "completed", "required": ["alice", "bob", "carol"], "completed": ["alice", "bob", "carol"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-30", "end": "2026-12-30", "status": "open", "required": ["alice", "bob", "carol"], "completed": [], "shield_used": false, "shield_earned": false}
+        ]
+      }
+    },
+    {
+      "id": "joiner_mid_period_not_required_until_next_period",
+      "group": {"frequency": "daily", "weekly_target": 7},
+      "today_local_date": "2026-12-30",
+      "now_utc": "2026-12-30T13:00:00Z",
+      "members": [
+        {"id": "alice", "joined_date": "2026-12-20", "left_date": null},
+        {"id": "bob", "joined_date": "2026-12-25", "left_date": null}
+      ],
+      "check_ins": [
+        {"user_id": "alice", "dates": ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29"]},
+        {"user_id": "bob", "dates": ["2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29"]}
+      ],
+      "expected": {
+        "current_streak_periods": 9,
+        "shields_remaining": 2,
+        "earning_run_periods": 2,
+        "periods": [
+          {"start": "2026-12-21", "end": "2026-12-21", "status": "completed", "required": ["alice"], "completed": ["alice"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-22", "end": "2026-12-22", "status": "completed", "required": ["alice"], "completed": ["alice"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-23", "end": "2026-12-23", "status": "completed", "required": ["alice"], "completed": ["alice"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-24", "end": "2026-12-24", "status": "completed", "required": ["alice"], "completed": ["alice"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-25", "end": "2026-12-25", "status": "completed", "required": ["alice"], "completed": ["alice"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-26", "end": "2026-12-26", "status": "completed", "required": ["alice", "bob"], "completed": ["alice", "bob"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-27", "end": "2026-12-27", "status": "completed", "required": ["alice", "bob"], "completed": ["alice", "bob"], "shield_used": false, "shield_earned": true},
+          {"start": "2026-12-28", "end": "2026-12-28", "status": "completed", "required": ["alice", "bob"], "completed": ["alice", "bob"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-29", "end": "2026-12-29", "status": "completed", "required": ["alice", "bob"], "completed": ["alice", "bob"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-30", "end": "2026-12-30", "status": "open", "required": ["alice", "bob"], "completed": [], "shield_used": false, "shield_earned": false}
+        ]
+      }
+    },
+    {
+      "id": "weekly_target_and_open_current_week",
+      "group": {"frequency": "weekly", "weekly_target": 3},
+      "today_local_date": "2026-12-30",
+      "now_utc": "2026-12-30T13:00:00Z",
+      "members": [
+        {"id": "alice", "joined_date": "2026-12-13", "left_date": null},
+        {"id": "bob", "joined_date": "2026-12-13", "left_date": null}
+      ],
+      "check_ins": [
+        {"user_id": "alice", "dates": ["2026-12-14", "2026-12-16", "2026-12-18", "2026-12-21", "2026-12-23", "2026-12-25", "2026-12-28", "2026-12-29"]},
+        {"user_id": "bob", "dates": ["2026-12-15", "2026-12-17", "2026-12-19", "2026-12-22", "2026-12-24"]}
+      ],
+      "expected": {
+        "current_streak_periods": 1,
+        "shields_remaining": 0,
+        "earning_run_periods": 0,
+        "periods": [
+          {"start": "2026-12-14", "end": "2026-12-20", "status": "completed", "required": ["alice", "bob"], "completed": ["alice", "bob"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-21", "end": "2026-12-27", "status": "missed_shielded", "required": ["alice", "bob"], "completed": ["alice"], "shield_used": true, "shield_earned": false},
+          {"start": "2026-12-28", "end": "2027-01-03", "status": "open", "required": ["alice", "bob"], "completed": [], "shield_used": false, "shield_earned": false}
+        ]
+      }
+    },
+    {
+      "id": "open_period_not_judged_before_utc_noon",
+      "group": {"frequency": "daily", "weekly_target": 7},
+      "today_local_date": "2026-12-30",
+      "now_utc": "2026-12-30T11:59:59Z",
+      "members": [
+        {"id": "alice", "joined_date": "2026-12-20", "left_date": null},
+        {"id": "bob", "joined_date": "2026-12-20", "left_date": null}
+      ],
+      "check_ins": [
+        {"user_id": "alice", "dates": ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28"]},
+        {"user_id": "bob", "dates": ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28"]}
+      ],
+      "expected": {
+        "current_streak_periods": 8,
+        "shields_remaining": 2,
+        "earning_run_periods": 1,
+        "periods": [
+          {"start": "2026-12-21", "end": "2026-12-21", "status": "completed", "required": ["alice", "bob"], "completed": ["alice", "bob"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-22", "end": "2026-12-22", "status": "completed", "required": ["alice", "bob"], "completed": ["alice", "bob"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-23", "end": "2026-12-23", "status": "completed", "required": ["alice", "bob"], "completed": ["alice", "bob"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-24", "end": "2026-12-24", "status": "completed", "required": ["alice", "bob"], "completed": ["alice", "bob"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-25", "end": "2026-12-25", "status": "completed", "required": ["alice", "bob"], "completed": ["alice", "bob"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-26", "end": "2026-12-26", "status": "completed", "required": ["alice", "bob"], "completed": ["alice", "bob"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-27", "end": "2026-12-27", "status": "completed", "required": ["alice", "bob"], "completed": ["alice", "bob"], "shield_used": false, "shield_earned": true},
+          {"start": "2026-12-28", "end": "2026-12-28", "status": "completed", "required": ["alice", "bob"], "completed": ["alice", "bob"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-29", "end": "2026-12-29", "status": "open", "required": ["alice", "bob"], "completed": [], "shield_used": false, "shield_earned": false}
+        ]
+      }
+    },
+    {
+      "id": "late_sync_after_noon_corrects_streak",
+      "group": {"frequency": "daily", "weekly_target": 7},
+      "today_local_date": "2026-12-30",
+      "now_utc": "2026-12-30T12:00:00Z",
+      "members": [
+        {"id": "alice", "joined_date": "2026-12-20", "left_date": null},
+        {"id": "bob", "joined_date": "2026-12-20", "left_date": null}
+      ],
+      "check_ins": [
+        {"user_id": "alice", "dates": ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29"]},
+        {"user_id": "bob", "dates": ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28"]}
+      ],
+      "expected": {
+        "current_streak_periods": 8,
+        "shields_remaining": 1,
+        "earning_run_periods": 0,
+        "periods": [
+          {"start": "2026-12-21", "end": "2026-12-21", "status": "completed", "required": ["alice", "bob"], "completed": ["alice", "bob"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-22", "end": "2026-12-22", "status": "completed", "required": ["alice", "bob"], "completed": ["alice", "bob"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-23", "end": "2026-12-23", "status": "completed", "required": ["alice", "bob"], "completed": ["alice", "bob"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-24", "end": "2026-12-24", "status": "completed", "required": ["alice", "bob"], "completed": ["alice", "bob"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-25", "end": "2026-12-25", "status": "completed", "required": ["alice", "bob"], "completed": ["alice", "bob"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-26", "end": "2026-12-26", "status": "completed", "required": ["alice", "bob"], "completed": ["alice", "bob"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-27", "end": "2026-12-27", "status": "completed", "required": ["alice", "bob"], "completed": ["alice", "bob"], "shield_used": false, "shield_earned": true},
+          {"start": "2026-12-28", "end": "2026-12-28", "status": "completed", "required": ["alice", "bob"], "completed": ["alice", "bob"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-29", "end": "2026-12-29", "status": "missed_shielded", "required": ["alice", "bob"], "completed": ["alice"], "shield_used": true, "shield_earned": false},
+          {"start": "2026-12-30", "end": "2026-12-30", "status": "open", "required": ["alice", "bob"], "completed": [], "shield_used": false, "shield_earned": false}
+        ]
+      }
+    },
+    {
+      "id": "skipped_period_when_no_required_members_and_leaver",
+      "group": {"frequency": "daily", "weekly_target": 7},
+      "today_local_date": "2026-12-30",
+      "now_utc": "2026-12-30T13:00:00Z",
+      "members": [
+        {"id": "alice", "joined_date": "2026-12-20", "left_date": "2026-12-25"},
+        {"id": "bob", "joined_date": "2026-12-26", "left_date": null}
+      ],
+      "check_ins": [
+        {"user_id": "bob", "dates": ["2026-12-27", "2026-12-28", "2026-12-29"]}
+      ],
+      "expected": {
+        "current_streak_periods": 3,
+        "shields_remaining": 1,
+        "earning_run_periods": 3,
+        "periods": [
+          {"start": "2026-12-21", "end": "2026-12-21", "status": "missed_reset", "required": ["alice"], "completed": [], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-22", "end": "2026-12-22", "status": "missed_reset", "required": ["alice"], "completed": [], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-23", "end": "2026-12-23", "status": "missed_reset", "required": ["alice"], "completed": [], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-24", "end": "2026-12-24", "status": "missed_reset", "required": ["alice"], "completed": [], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-25", "end": "2026-12-25", "status": "missed_reset", "required": ["alice"], "completed": [], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-26", "end": "2026-12-26", "status": "skipped", "required": [], "completed": [], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-27", "end": "2026-12-27", "status": "completed", "required": ["bob"], "completed": ["bob"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-28", "end": "2026-12-28", "status": "completed", "required": ["bob"], "completed": ["bob"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-29", "end": "2026-12-29", "status": "completed", "required": ["bob"], "completed": ["bob"], "shield_used": false, "shield_earned": false},
+          {"start": "2026-12-30", "end": "2026-12-30", "status": "open", "required": ["bob"], "completed": [], "shield_used": false, "shield_earned": false}
+        ]
+      }
+    }
+  ]
+}

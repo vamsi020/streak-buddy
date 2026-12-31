@@ -759,6 +759,9 @@ Deno.test("delete-cloud-account: confirmation and scope validation", async () =>
     deleteUserSyncRows: async () => {
       throw new Error("must not mutate");
     },
+    deleteUserGroupRows: async () => {
+      throw new Error("must not mutate");
+    },
     deleteUserPulseRows: async () => {
       throw new Error("must not mutate");
     },
@@ -816,6 +819,9 @@ Deno.test("delete-cloud-account: anonymous vs claimed cloud_copy and account sco
         deleteUserSyncRows: async (uid) => {
           calls.push(`deleteRows:${uid}`);
         },
+        deleteUserGroupRows: async (uid) => {
+          calls.push(`deleteGroupRows:${uid}`);
+        },
         deleteUserPulseRows: async (uid) => {
           calls.push(`deletePulseRows:${uid}`);
         },
@@ -834,6 +840,7 @@ Deno.test("delete-cloud-account: anonymous vs claimed cloud_copy and account sco
       },
     );
     assertEq(res.status, 200, "status");
+    assertEq(calls[0], `deleteGroupRows:${userId}`, "groups deleted first");
     const json = await res.json();
     assertEq(json.deleted, true, "deleted");
     return calls;
@@ -870,6 +877,91 @@ Deno.test("delete-cloud-account: anonymous vs claimed cloud_copy and account sco
     true,
     "claimed account deletes auth",
   );
+});
+
+Deno.test("delete-cloud-account: row-deletion failures return 500 before auth deletion", async () => {
+  const userId = "11111111-1111-4111-8111-111111111111";
+  for (const failing of ["sync", "pulse", "group"] as const) {
+    let authDeleted = false;
+    const calls: string[] = [];
+    const fail = async (name: string) => {
+      calls.push(name);
+      if (name === failing) throw new Error(`simulated ${name} failure`);
+    };
+    const res = await handleDeleteCloudAccount(
+      makePost("delete-cloud-account", { scope: "account", confirm: true }, "user-jwt"),
+      {
+        verifyToken: async () => ({ id: userId, is_anonymous: false }),
+        deleteUserGroupRows: async () => await fail("group"),
+        deleteUserSyncRows: async () => await fail("sync"),
+        deleteUserPulseRows: async () => await fail("pulse"),
+        revokeUserDeviceIdentities: async () => {
+          calls.push("revoke");
+        },
+        updateProfilePrimary: async () => {
+          calls.push("profile");
+        },
+        deleteAuthUser: async () => {
+          authDeleted = true;
+        },
+        now: () => FIXED_NOW,
+      },
+    );
+    assertEq(res.status, 500, `${failing} status`);
+    assertEq((await res.json()).error.code, "internal_error", `${failing} code`);
+    assertEq(authDeleted, false, `${failing} must not delete auth user`);
+  }
+});
+
+Deno.test("createSupabaseServiceClient.deleteUserGroupRows invokes service RPC", async () => {
+  const userId = "11111111-1111-4111-8111-111111111111";
+  let method = "";
+  let url = "";
+  let body = "";
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    method = init?.method ?? "GET";
+    url = String(input);
+    body = String(init?.body ?? "");
+    return new Response(null, { status: 204 });
+  };
+  try {
+    const client = createSupabaseServiceClient({
+      supabaseUrl: "https://example.supabase.co",
+      serviceRoleKey: "service-role-key",
+    });
+    await client.deleteUserGroupRows(userId);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assertEq(method, "POST", "RPC method");
+  assertEq(url, "https://example.supabase.co/rest/v1/rpc/delete_user_group_rows", "RPC URL");
+  assertEq(body, JSON.stringify({ p_user_id: userId }), "RPC body");
+});
+
+Deno.test("createSupabaseServiceClient.deleteUserGroupRows propagates non-2xx", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () =>
+    new Response(JSON.stringify({ message: "database_failure" }), {
+      status: 500,
+      headers: { "content-type": "application/json" },
+    });
+  try {
+    const client = createSupabaseServiceClient({
+      supabaseUrl: "https://example.supabase.co",
+      serviceRoleKey: "service-role-key",
+    });
+    let propagated = false;
+    try {
+      await client.deleteUserGroupRows("11111111-1111-4111-8111-111111111111");
+    } catch (err) {
+      propagated = err instanceof RestError && err.status === 500 &&
+        err.code === "database_failure";
+    }
+    assertEq(propagated, true, "non-2xx RestError propagated");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 Deno.test("createSupabaseServiceClient.deleteUserPulseRows deletes all pulse tables cleanly", async () => {

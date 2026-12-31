@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/config/supabase_config.dart';
 import '../../../core/database/app_database.dart';
 import '../../../domain/sync/sync_contracts.dart';
+import '../../groups/data/group_cache_repository.dart';
 import '../../sync/data/outbox_store.dart';
 
 /// Immutable reactive snapshot of local cloud-account state, outbox counters,
@@ -250,6 +251,12 @@ class CloudAccountRepository {
   ///
   /// Never modifies or deletes any local habits, pause periods, check-ins,
   /// shield usages, badge unlocks, or `sync_outbox` rows.
+  /// Invalidates any snapshot pull before an account transition starts doing
+  /// asynchronous work. The transition commit invalidates again transactionally.
+  void invalidateGroupCacheGeneration() {
+    GroupCacheRepository.invalidateDatabase(_db);
+  }
+
   Future<void> commitAccountTransition({
     required AccountState accountState,
     required String? userId,
@@ -263,7 +270,9 @@ class CloudAccountRepository {
     bool clearPulseEnvelopeMeta = false,
     DateTime? lastSyncedAt,
     bool clearLastSyncedAt = false,
+    bool clearGroupCache = false,
   }) async {
+    if (clearGroupCache) invalidateGroupCacheGeneration();
     await _db.transaction(() async {
       await ensureAccountRow(nowUtc);
       final nowIso = nowUtc.toUtc().toIso8601String();
@@ -299,6 +308,9 @@ class CloudAccountRepository {
               : (lastSyncedAt != null
                     ? Value(lastSyncedAt.toUtc().toIso8601String())
                     : const Value.absent()),
+          lastGroupsPulledAt: clearGroupCache
+              ? const Value(null)
+              : const Value.absent(),
           updatedAt: Value(nowIso),
         ),
       );
@@ -307,6 +319,13 @@ class CloudAccountRepository {
         await (_db.delete(
           _db.pulseKeyEnvelopeMeta,
         )..where((t) => t.id.equals(localRowId))).go();
+      }
+      if (clearGroupCache) {
+        await _db.delete(_db.habitGroupInvites).go();
+        await _db.delete(_db.habitGroupCheckins).go();
+        await _db.delete(_db.habitGroupLinks).go();
+        await _db.delete(_db.habitGroupMembers).go();
+        await _db.delete(_db.habitGroups).go();
       }
     });
   }
@@ -422,9 +441,8 @@ class CloudAccountRepository {
     controller = StreamController<CloudAccountState>(
       onListen: () {
         accountSub =
-            (_db.select(
-                  _db.cloudAccount,
-                )..where((t) => t.id.equals(localRowId)))
+            (_db.select(_db.cloudAccount)
+                  ..where((t) => t.id.equals(localRowId)))
                 .watchSingleOrNull()
                 .listen((row) {
                   latestAccount = row;

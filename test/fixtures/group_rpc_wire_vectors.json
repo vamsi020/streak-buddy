@@ -1,0 +1,193 @@
+{
+  "spec": "005-habit-groups-opt-in-squads-shared-streak-team-shield",
+  "adr": "015-group-check-ins-are-derived-from-a-linked-personal-habit",
+  "scope": "G1 frozen contracts; G3 implements RPC bodies, G4 implements projection and pull",
+  "isolation": {
+    "pulse_table_references": 0,
+    "sync_outbox_entity_types_added": 0,
+    "rpc_requirements": {
+      "role": "authenticated",
+      "security_definer": true,
+      "search_path": "''",
+      "device_check": "public._sync_require_auth_context(key)",
+      "display_handle_source": "public.profiles.display_handle (server profile only)"
+    }
+  },
+  "limits": {
+    "suggested_min_members": 3,
+    "max_members": 8,
+    "invite_code_length": 8,
+    "invite_valid_days": 7,
+    "start_shields": 1,
+    "max_shields": 3,
+    "daily_periods_per_shield": 7,
+    "weekly_periods_per_shield": 2,
+    "max_join_attempts_per_window": 10,
+    "join_attempt_window_minutes": 10
+  },
+  "error_codes": [
+    "invite_not_found",
+    "invite_expired",
+    "group_full",
+    "habit_not_linkable",
+    "not_member",
+    "not_owner",
+    "rate_limited"
+  ],
+  "shared_error_codes": [
+    "auth_required",
+    "account_merged",
+    "device_key_not_bound",
+    "invalid_payload",
+    "internal_error"
+  ],
+  "rpcs": {
+    "create_habit_group": {
+      "params": ["key", "name", "title", "frequency", "target", "habit_id", "local_date"],
+      "effect": "Creates the group, owner membership and link"
+    },
+    "join_habit_group": {
+      "params": ["key", "code", "habit_id", "local_date"],
+      "effect": "Adds member and link; no-op if already active"
+    },
+    "set_habit_group_link": {
+      "params": ["key", "group_id", "habit_id"],
+      "effect": "Changes own link; past check-ins stay"
+    },
+    "leave_habit_group": {
+      "params": ["key", "group_id", "local_date"],
+      "effect": "Ends membership, passes ownership or deletes an empty group"
+    },
+    "update_habit_group": {
+      "params": ["key", "group_id", "name", "title"],
+      "effect": "Owner only; frequency and target are immutable"
+    },
+    "create_habit_group_invite": {
+      "params": ["key", "group_id"],
+      "effect": "Owner only; 8-char Crockford Base32 code expiring in +7 days"
+    },
+    "revoke_habit_group_invite": {
+      "params": ["key", "code"],
+      "effect": "Owner only; sets revoked_at"
+    },
+    "groups_pull": {
+      "params": ["key"],
+      "returns": {"groups": ["GroupSnapshot"]},
+      "effect": "Full snapshot of caller groups, members, check-ins and own links/invites"
+    }
+  },
+  "tables": {
+    "habit_groups": {
+      "pk": ["id"],
+      "columns": ["id", "name", "shared_habit_title", "frequency", "weekly_target", "max_members", "created_at", "updated_at", "deleted_at"],
+      "select": "active_members",
+      "writes": "rpc_or_trigger_only"
+    },
+    "habit_group_members": {
+      "pk": ["id"],
+      "columns": ["id", "group_id", "user_id", "display_handle", "role", "joined_at", "joined_date", "left_at", "left_date"],
+      "unique_partial": ["(group_id, user_id) WHERE left_at IS NULL", "(group_id) WHERE left_at IS NULL AND role = 'owner'"],
+      "select": "active_members",
+      "writes": "rpc_only"
+    },
+    "habit_group_checkins": {
+      "pk": ["group_id", "user_id", "local_date"],
+      "columns": ["group_id", "user_id", "local_date", "updated_at", "deleted_at"],
+      "select": "active_members",
+      "writes": "trigger_only"
+    },
+    "habit_group_links": {
+      "pk": ["group_id", "user_id"],
+      "columns": ["group_id", "user_id", "habit_id", "created_at", "updated_at"],
+      "select": "owner_only",
+      "writes": "rpc_only"
+    },
+    "habit_group_invites": {
+      "pk": ["code"],
+      "columns": ["code", "group_id", "created_by", "expires_at", "revoked_at", "created_at"],
+      "select": "group_owner_only",
+      "writes": "rpc_only"
+    },
+    "habit_group_join_attempts": {
+      "pk": ["user_id", "window_start"],
+      "columns": ["user_id", "window_start", "attempt_count"],
+      "select": "service_role_only",
+      "writes": "service_role_only"
+    }
+  },
+  "invite_code_vectors": [
+    {"code": "ABCD2345", "valid": true},
+    {"code": "JKMNPQR9", "valid": true},
+    {"code": "01234567", "valid": true},
+    {"code": "TVWXYZ89", "valid": true},
+    {"code": "ABCD123I", "valid": false, "reason": "I excluded from Crockford Base32"},
+    {"code": "ABCD123L", "valid": false, "reason": "L excluded"},
+    {"code": "ABCD123O", "valid": false, "reason": "O excluded"},
+    {"code": "ABCD123U", "valid": false, "reason": "U excluded"},
+    {"code": "abcd2345", "valid": false, "reason": "uppercase only"},
+    {"code": "ABC2345", "valid": false, "reason": "7 characters"},
+    {"code": "ABCD23456", "valid": false, "reason": "9 characters"}
+  ],
+  "privacy_allowlist": {
+    "member_visible_columns": ["display_handle", "joined_date", "left_date", "role", "group_checkin.local_date"],
+    "never_visible_to_other_members": ["personal_habit_id", "personal_habit_title", "personal_habit_notes", "pulse_writings", "pulse_classifications"]
+  },
+  "sample_snapshot": {
+    "groups": [
+      {
+        "group": {
+          "id": "10000000-0000-0000-0000-000000000001",
+          "name": "Morning Crew",
+          "shared_habit_title": "Morning Run",
+          "frequency": "daily",
+          "weekly_target": 7,
+          "max_members": 8,
+          "created_at": "2026-12-20T10:00:00.000Z",
+          "updated_at": "2026-12-20T10:00:00.000Z",
+          "deleted_at": null
+        },
+        "members": [
+          {
+            "id": "20000000-0000-0000-0000-000000000001",
+            "group_id": "10000000-0000-0000-0000-000000000001",
+            "user_id": "a1111111-1111-1111-1111-111111111111",
+            "display_handle": "Swift-Fox-A1B2",
+            "role": "owner",
+            "joined_at": "2026-12-20T10:00:00.000Z",
+            "joined_date": "2026-12-20",
+            "left_at": null,
+            "left_date": null
+          }
+        ],
+        "check_ins": [
+          {
+            "group_id": "10000000-0000-0000-0000-000000000001",
+            "user_id": "a1111111-1111-1111-1111-111111111111",
+            "local_date": "2026-12-24",
+            "updated_at": "2026-12-24T08:00:00.000Z",
+            "deleted_at": null
+          }
+        ],
+        "links": [
+          {
+            "group_id": "10000000-0000-0000-0000-000000000001",
+            "user_id": "a1111111-1111-1111-1111-111111111111",
+            "habit_id": "habit-alice-private",
+            "created_at": "2026-12-20T10:00:00.000Z",
+            "updated_at": "2026-12-20T10:00:00.000Z"
+          }
+        ],
+        "invites": [
+          {
+            "code": "ABCD2345",
+            "group_id": "10000000-0000-0000-0000-000000000001",
+            "created_by": "a1111111-1111-1111-1111-111111111111",
+            "expires_at": "2026-12-27T10:00:00.000Z",
+            "revoked_at": null,
+            "created_at": "2026-12-20T10:00:00.000Z"
+          }
+        ]
+      }
+    ]
+  }
+}

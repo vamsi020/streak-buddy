@@ -203,6 +203,7 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
   /// state stays `local_only`, and local data remains untouched.
   Future<void> enableAnonymousCloudSync() async {
     _requireCloudAvailable();
+    _repository.invalidateGroupCacheGeneration();
 
     final identity = await _identityService.ensureIdentity();
     final previousAccount = await _repository.readAccount();
@@ -245,6 +246,7 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
         lastPulseRev: switchingUser ? 0 : null,
         clearPulseEnvelopeMeta: switchingUser,
         clearLastSyncedAt: switchingUser,
+        clearGroupCache: switchingUser,
       );
 
       if (ref.mounted) {
@@ -316,12 +318,12 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
     required String otpCode,
   }) async {
     _requireCloudAvailable();
+    _repository.invalidateGroupCacheGeneration();
 
     final identity = await _identityService.ensureIdentity();
     final currentAccount = await _repository.readAccount();
     var previousSession = _authGateway.currentSession();
-    var previousSessionSnapshot =
-        await _authGateway.captureSessionSnapshot();
+    var previousSessionSnapshot = await _authGateway.captureSessionSnapshot();
 
     final isAnonymousCloudAccount =
         currentAccount != null &&
@@ -334,8 +336,7 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
         _cloudMode == CloudMode.available) {
       try {
         previousSession = await _authGateway.restoreSession();
-        previousSessionSnapshot =
-            await _authGateway.captureSessionSnapshot();
+        previousSessionSnapshot = await _authGateway.captureSessionSnapshot();
       } catch (_) {
         previousSession = null;
       }
@@ -408,6 +409,7 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
         lastPulseRev: switchingUser ? 0 : null,
         clearPulseEnvelopeMeta: switchingUser,
         clearLastSyncedAt: switchingUser,
+        clearGroupCache: switchingUser,
       );
     } catch (error) {
       await _restoreSessionBestEffort(previousSessionSnapshot);
@@ -445,6 +447,7 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
     required String otpCode,
   }) async {
     _requireCloudAvailable();
+    _repository.invalidateGroupCacheGeneration();
 
     final identity = await _identityService.ensureIdentity();
     final previousAccount = await _repository.readAccount();
@@ -491,6 +494,7 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
         lastPulseRev: switchingUser ? 0 : null,
         clearPulseEnvelopeMeta: switchingUser,
         clearLastSyncedAt: switchingUser,
+        clearGroupCache: switchingUser,
       );
     } catch (error) {
       await _restoreSessionBestEffort(previousSessionSnapshot);
@@ -538,6 +542,7 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
   ///
   /// Never deletes local SQLite data or `sync_outbox` rows.
   Future<void> disableCloudSync({required bool deleteRemote}) async {
+    _repository.invalidateGroupCacheGeneration();
     if (deleteRemote) {
       final account = await _repository.readAccount();
       final currentState = account == null
@@ -566,6 +571,7 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
       lastPulseRev: 0,
       clearPulseEnvelopeMeta: true,
       clearLastSyncedAt: true,
+      clearGroupCache: true,
     );
 
     if (ref.mounted) {
@@ -576,6 +582,7 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
   /// Signs out the local Supabase session and transitions to `local_only`
   /// without deleting remote cloud data or local SQLite rows/outbox.
   Future<void> signOut() async {
+    _repository.invalidateGroupCacheGeneration();
     await _signOutBestEffort();
     await _repository.commitAccountTransition(
       accountState: AccountState.localOnly,
@@ -588,6 +595,7 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
       lastPulseRev: 0,
       clearPulseEnvelopeMeta: true,
       clearLastSyncedAt: true,
+      clearGroupCache: true,
     );
 
     if (ref.mounted) {
@@ -618,6 +626,7 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
       );
     }
     _requireCloudAvailable();
+    _repository.invalidateGroupCacheGeneration();
 
     try {
       await _syncTransport.deleteCloudAccount(scope: scope, confirm: true);
@@ -649,6 +658,7 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
       lastPulseRev: 0,
       clearPulseEnvelopeMeta: true,
       clearLastSyncedAt: true,
+      clearGroupCache: true,
     );
 
     if (ref.mounted) {
@@ -664,7 +674,10 @@ class CloudAccountController extends Notifier<CloudAccountControllerState> {
     try {
       final result = await _syncEngine.syncNow(ignoreBackoff: true);
       if (ref.mounted) {
-        state = state.copyWith(isSyncing: false, lastErrorCode: result.errorCode);
+        state = state.copyWith(
+          isSyncing: false,
+          lastErrorCode: result.errorCode,
+        );
       }
       return result;
     } catch (error) {

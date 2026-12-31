@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the Slice 2 + Spec 004 + Spec 006 local-stack end-to-end integration
+# Runs the Slice 2 + Spec 004 + Spec 005 + Spec 006 local-stack end-to-end integration
 # test (including synthetic-data heatmap/index privacy checks via psql and
 # reflection habit/activity-date sync, claim, restore, and deletion checks).
 # Requires: local Supabase running (`supabase start`), seeded demo data

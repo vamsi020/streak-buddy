@@ -212,3 +212,49 @@ ADR 016), matching `supabase/tests/008_pulse_index.sql`:
 - **SQL black-box (QA):** `supabase/tests/013_qa_reflection_ritual.sql` (`./supabase/tests/run.sh`).
 - **Flutter black-box (QA):** `test/qa/reflection_ritual_domain_blackbox_test.dart`, `test/qa/reflection_ritual_persistence_blackbox_test.dart`, `test/qa/reflection_ritual_sync_lifecycle_blackbox_test.dart`, `test/qa/reflection_ritual_ui_blackbox_test.dart` (`flutter test test/qa`).
 - **Local-stack E2E:** `./scripts/run-local-e2e.sh` exercises live Spec 006 `habit_kind`, `pulse_activity_sync`, claim union, new-device restore, and cloud-deletion scenarios.
+
+## `group_rpc_wire_vectors.json`
+
+Frozen G1 schema, RPC signature, limit, error-code, Crockford Base32 invite
+code, and privacy-allowlist contract for Habit Groups (spec 005, ADR 015).
+Pins all 8 RPC names/parameter lists, the 6 server tables and their columns,
+zero Pulse table references, zero added `sync_outbox` types, and a sample
+`groups_pull` snapshot. G3 implements the RPC bodies against these names;
+G6 uses `lib/domain/groups/group_wire.dart` to encode requests and decode the
+snapshot.
+
+### Verification (Spec 005 G1)
+- **Dart:** `test/domain/groups/group_models_test.dart`
+- **SQL:** `supabase/tests/014_habit_groups_schema_rls.sql` (`./supabase/tests/run.sh`)
+
+## `group_streak_vectors.json`
+
+Shared deterministic streak and team-shield vectors frozen in G1 for G2's pure-Dart
+`GroupStreakEngine.evaluate` (spec 005). Each vector pins group frequency/target,
+member `joined_date`/`left_date`, active check-in dates, `today_local_date`,
+`now_utc` (for the 12:00 UTC next-day judgment gate), and expected
+`current_streak_periods`, `shields_remaining`, `earning_run_periods`, and
+per-period `status`/`required`/`completed`/`shield_used`/`shield_earned`:
+
+- 9 consecutive completed daily periods earning one shield (start 1 → 2, run 2).
+- One shielded miss (streak unchanged at 3, earning run restarts) followed by an
+  unshielded miss that resets the streak to 0, then one completed period
+  (streak 1, shields 0, earning 1).
+- A member joining mid-period not required until the next period.
+- Weekly `weekly_target = 3` with a shielded miss (streak stays 1, shields 0,
+  earning 0) and an open current week.
+- Open period before 12:00 UTC next day vs. late sync at 12:00 UTC correcting
+  it to a shielded miss (streak stays 8, shields 1, earning 0).
+- Leaver history plus a skipped period with no required members: Dec21–25 are
+  `missed_reset` at streak 0 and consume no shield (`shields_remaining = 1`),
+  followed by a skipped Dec26 and 3 completed periods (streak 3, earning 3).
+
+Canonical shield rule: a missed period consumes one shield **only when the
+current streak > 0 and a shield is available**, keeping the streak unchanged
+(never incrementing it); with no shield or a streak of 0 it is `missed_reset`
+and consumes no shield. Either kind of miss restarts `earning_run_periods` at 0.
+
+### Verification (Spec 005 G2)
+- **Dart:** `test/domain/groups/group_streak_engine_test.dart` (all shared
+  vectors plus judgment-gate, membership/rejoin, shield cap/consumption, weekly
+  target, duplicate/tombstone/future-date, and empty-member edge cases).

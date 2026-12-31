@@ -18,9 +18,8 @@ class CloudAccount extends Table {
   /// sign-in, persisted so it survives local reloads (never an email/token).
   TextColumn get primaryHandle => text().named('primary_handle').nullable()();
 
-  TextColumn get accountState => text()
-      .named('account_state')
-      .withDefault(const Constant('local_only'))();
+  TextColumn get accountState =>
+      text().named('account_state').withDefault(const Constant('local_only'))();
 
   TextColumn get visibilityTier => text()
       .named('visibility_tier')
@@ -34,6 +33,11 @@ class CloudAccount extends Table {
       integer().named('last_pulse_rev').withDefault(const Constant(0))();
 
   TextColumn get lastSyncedAt => text().named('last_synced_at').nullable()();
+
+  /// Timestamp of the last committed Habit Groups snapshot (independent of
+  /// Slice 2 incremental sync freshness).
+  TextColumn get lastGroupsPulledAt =>
+      text().named('last_groups_pulled_at').nullable()();
 
   TextColumn get lastSyncError => text().named('last_sync_error').nullable()();
 
