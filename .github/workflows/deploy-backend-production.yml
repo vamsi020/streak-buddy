@@ -42,7 +42,7 @@ jobs:
           fi
           ci_ok="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$TARGET_SHA&event=push&branch=main&per_page=20" \
             --jq '[.workflow_runs[] | select(.status == "completed" and .conclusion == "success")] | length')"
-          staging_ok="$(gh api "repos/$REPO/actions/workflows/deploy-backend-staging.yml/runs?head_sha=$TARGET_SHA&per_page=20" \
+          staging_ok="$(gh api "repos/$REPO/actions/workflows/deploy-backend-staging.yml/runs?head_sha=$TARGET_SHA&event=workflow_run&per_page=20" \
             --jq '[.workflow_runs[] | select(.status == "completed" and .conclusion == "success")] | length')"
           if [[ "${ci_ok:-0}" -lt 1 ]]; then
             echo "Commit $TARGET_SHA does not have a successful main-branch CI run." >&2

@@ -348,7 +348,7 @@ jobs:
           scan-ref: .
           scanners: secret
           format: json
-          output: /tmp/trivy-secret-results.json
+          output: ${{ runner.temp }}/trivy-secret-results.json
           exit-code: '1'
           hide-progress: true
           cache: false
@@ -362,14 +362,14 @@ jobs:
           scanners: vuln
           severity: HIGH,CRITICAL
           format: json
-          output: /tmp/trivy-vulnerability-results.json
+          output: ${{ runner.temp }}/trivy-vulnerability-results.json
           exit-code: '1'
           hide-progress: true
           cache: false
 
       - name: Remove ephemeral Trivy reports
         if: always()
-        run: rm -f /tmp/trivy-secret-results.json /tmp/trivy-vulnerability-results.json
+        run: rm -f "$RUNNER_TEMP/trivy-secret-results.json" "$RUNNER_TEMP/trivy-vulnerability-results.json"
 
       # This is the scanner action component, not its reusable workflow; it
       # consumes dependency/verification inputs without security-events: write.
