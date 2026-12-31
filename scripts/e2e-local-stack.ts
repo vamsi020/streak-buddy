@@ -2062,7 +2062,17 @@ interface HabitGroupE2EUser {
 }
 
 function rpcErrorCode(response: { data: any; text: string }) {
-  return response.data?.message ?? response.data?.error?.code ?? response.text;
+  return response.data?.error_code ?? response.data?.message ??
+    response.data?.error?.code ?? response.text;
+}
+
+function isRpcError(
+  response: { status: number; data: any; text: string },
+  code: string,
+) {
+  return rpcErrorCode(response) === code && (
+    response.status !== 200 || response.data?.ok === false
+  );
 }
 
 function publicGroupState(pull: any, groupId: string) {
@@ -2161,7 +2171,8 @@ async function runHabitGroupsSpec005Checks(
     local_date: localDate,
   });
   assert(
-    unknown.status !== 200 && rpcErrorCode(unknown) === "invite_not_found",
+    isRpcError(unknown, "invite_not_found") &&
+      rpcErrorCode(unknown) === "invite_not_found",
     "Habit Groups unknown invite returns invite_not_found",
   );
 
@@ -2211,8 +2222,10 @@ async function runHabitGroupsSpec005Checks(
     local_date: localDate,
   });
   assert(
-    revoked.status !== 200 && rpcErrorCode(revoked) === "invite_expired" &&
-      expired.status !== 200 && rpcErrorCode(expired) === "invite_expired",
+    isRpcError(revoked, "invite_expired") &&
+      rpcErrorCode(revoked) === "invite_expired" &&
+      isRpcError(expired, "invite_expired") &&
+      rpcErrorCode(expired) === "invite_expired",
     "Habit Groups revoked and expired invites return invite_expired",
   );
 
@@ -2235,7 +2248,7 @@ async function runHabitGroupsSpec005Checks(
     local_date: localDate,
   });
   assert(
-    ninth.status !== 200 && rpcErrorCode(ninth) === "group_full",
+    isRpcError(ninth, "group_full") && rpcErrorCode(ninth) === "group_full",
     "Habit Groups rejects the ninth member with group_full",
   );
 
@@ -2259,7 +2272,7 @@ async function runHabitGroupsSpec005Checks(
     local_date: localDate,
   });
   assert(
-    reflectionLink.status !== 200 &&
+    isRpcError(reflectionLink, "group_full") &&
       rpcErrorCode(reflectionLink) === "group_full",
     "Habit Groups reaches capacity before reflection link validation",
   );

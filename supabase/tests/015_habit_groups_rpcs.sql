@@ -69,6 +69,21 @@ EXCEPTION
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION pg_temp.assert_join_error(
+  p_label text,
+  p_result jsonb,
+  p_code text
+)
+RETURNS void
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF p_result IS DISTINCT FROM jsonb_build_object('ok', false, 'error_code', p_code) THEN
+    RAISE EXCEPTION 'FAIL [%]: expected join error %, got %', p_label, p_code, p_result;
+  END IF;
+END;
+$$;
+
 CREATE OR REPLACE FUNCTION pg_temp.assert_keys(
   p_label text,
   p_obj jsonb,
@@ -711,35 +726,35 @@ SELECT pg_temp.assert_fails_msg(
   format($q$SELECT public.join_habit_group(repeat('B',43), %L, 'habit-bob-1', '12/30/2026')$q$, :'code1'),
   'invalid_payload', 'P0001'
 );
-SELECT pg_temp.assert_fails_msg(
+SELECT pg_temp.assert_join_error(
   'join unknown valid code -> invite_not_found',
-  $q$SELECT public.join_habit_group(repeat('B',43), 'ZZZZZZZZ', 'habit-bob-1', '2026-12-30')$q$,
-  'invite_not_found', 'P0001'
+  public.join_habit_group(repeat('B',43), 'ZZZZZZZZ', 'habit-bob-1', '2026-12-30'),
+  'invite_not_found'
 );
-SELECT pg_temp.assert_fails_msg(
+SELECT pg_temp.assert_join_error(
   'join with another user''s habit -> habit_not_linkable',
-  format($q$SELECT public.join_habit_group(repeat('B',43), %L, 'habit-alice-1', '2026-12-30')$q$, :'code1'),
-  'habit_not_linkable', 'P0001'
+  public.join_habit_group(repeat('B',43), :'code1', 'habit-alice-1', '2026-12-30'),
+  'habit_not_linkable'
 );
-SELECT pg_temp.assert_fails_msg(
+SELECT pg_temp.assert_join_error(
   'join with archived habit -> habit_not_linkable',
-  format($q$SELECT public.join_habit_group(repeat('B',43), %L, 'habit-alice-archived', '2026-12-30')$q$, :'code1'),
-  'habit_not_linkable', 'P0001'
+  public.join_habit_group(repeat('B',43), :'code1', 'habit-alice-archived', '2026-12-30'),
+  'habit_not_linkable'
 );
-SELECT pg_temp.assert_fails_msg(
+SELECT pg_temp.assert_join_error(
   'join with deleted habit -> habit_not_linkable',
-  format($q$SELECT public.join_habit_group(repeat('B',43), %L, 'habit-alice-deleted', '2026-12-30')$q$, :'code1'),
-  'habit_not_linkable', 'P0001'
+  public.join_habit_group(repeat('B',43), :'code1', 'habit-alice-deleted', '2026-12-30'),
+  'habit_not_linkable'
 );
-SELECT pg_temp.assert_fails_msg(
+SELECT pg_temp.assert_join_error(
   'join with reflection habit -> habit_not_linkable',
-  format($q$SELECT public.join_habit_group(repeat('B',43), %L, 'habit-alice-reflection', '2026-12-30')$q$, :'code1'),
-  'habit_not_linkable', 'P0001'
+  public.join_habit_group(repeat('B',43), :'code1', 'habit-alice-reflection', '2026-12-30'),
+  'habit_not_linkable'
 );
-SELECT pg_temp.assert_fails_msg(
+SELECT pg_temp.assert_join_error(
   'join with unsynced habit -> habit_not_linkable',
-  format($q$SELECT public.join_habit_group(repeat('B',43), %L, 'habit-absent', '2026-12-30')$q$, :'code1'),
-  'habit_not_linkable', 'P0001'
+  public.join_habit_group(repeat('B',43), :'code1', 'habit-absent', '2026-12-30'),
+  'habit_not_linkable'
 );
 
 -- Happy join.
@@ -834,10 +849,10 @@ WHERE code = :'code_exp';
 
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.as_user(:'cara'::uuid);
-SELECT pg_temp.assert_fails_msg(
+SELECT pg_temp.assert_join_error(
   'expired invite -> invite_expired',
-  format($q$SELECT public.join_habit_group(repeat('C',43), %L, 'habit-cara-1', '2026-12-30')$q$, :'code_exp'),
-  'invite_expired', 'P0001'
+  public.join_habit_group(repeat('C',43), :'code_exp', 'habit-cara-1', '2026-12-30'),
+  'invite_expired'
 );
 
 SELECT pg_temp.as_user(:'alice'::uuid);
@@ -889,10 +904,10 @@ SELECT pg_temp.assert_true(
 
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.as_user(:'cara'::uuid);
-SELECT pg_temp.assert_fails_msg(
+SELECT pg_temp.assert_join_error(
   'revoked invite -> invite_expired',
-  format($q$SELECT public.join_habit_group(repeat('C',43), %L, 'habit-cara-1', '2026-12-30')$q$, :'code_rev'),
-  'invite_expired', 'P0001'
+  public.join_habit_group(repeat('C',43), :'code_rev', 'habit-cara-1', '2026-12-30'),
+  'invite_expired'
 );
 
 -- ---------------------------------------------------------------------------
@@ -1114,10 +1129,10 @@ SELECT pg_temp.assert_true(
   )
 );
 
-SELECT pg_temp.assert_fails_msg(
+SELECT pg_temp.assert_join_error(
   '11th join attempt within 10 minutes -> rate_limited',
-  format($q$SELECT public.join_habit_group(repeat('K',43), %L, 'habit-kai-1', '2026-12-30')$q$, :'code1'),
-  'rate_limited', 'P0001'
+  public.join_habit_group(repeat('K',43), :'code1', 'habit-kai-1', '2026-12-30'),
+  'rate_limited'
 );
 
 RESET ROLE;
@@ -1130,6 +1145,56 @@ SELECT pg_temp.assert_true(
       AND window_start > now() - INTERVAL '10 minutes'
   )
 );
+
+-- Unknown-invite failures are counted and persist rather than rolling back.
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user(:'lena'::uuid);
+SELECT pg_temp.assert_join_error(
+  'first unknown invite persists a counted failure',
+  public.join_habit_group(repeat('L',43), 'ZZZZZZZZ', 'habit-lena-1', '2026-12-30'),
+  'invite_not_found'
+);
+RESET ROLE;
+SELECT pg_temp.assert_true(
+  'unknown invite attempt remains in the counter table',
+  (
+    SELECT COALESCE(sum(attempt_count),0)=1
+    FROM public.habit_group_join_attempts
+    WHERE user_id=:'lena'::uuid AND window_start>now()-INTERVAL '10 minutes'
+  )
+);
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user(:'lena'::uuid);
+DO $$
+DECLARE
+  v_result jsonb;
+BEGIN
+  FOR i IN 1..9 LOOP
+    v_result := public.join_habit_group(
+      repeat('L',43),'ZZZZZZZZ','habit-lena-1','2026-12-30'
+    );
+    IF v_result IS DISTINCT FROM jsonb_build_object('ok',false,'error_code','invite_not_found') THEN
+      RAISE EXCEPTION 'FAIL [attempts 2..10]: unexpected result %', v_result;
+    END IF;
+  END LOOP;
+END;
+$$;
+SELECT pg_temp.assert_join_error(
+  '11th unknown invite is rate limited',
+  public.join_habit_group(repeat('L',43), 'ZZZZZZZZ', 'habit-lena-1', '2026-12-30'),
+  'rate_limited'
+);
+RESET ROLE;
+SELECT pg_temp.assert_true(
+  'ten unknown invites persist exactly ten attempts',
+  (
+    SELECT COALESCE(sum(attempt_count),0)=10
+    FROM public.habit_group_join_attempts
+    WHERE user_id=:'lena'::uuid AND window_start>now()-INTERVAL '10 minutes'
+  )
+);
+DELETE FROM public.habit_group_join_attempts WHERE user_id=:'lena'::uuid;
 
 -- Expire the caller's attempts: the next join is accepted again.
 UPDATE public.habit_group_join_attempts
@@ -1154,10 +1219,10 @@ VALUES (:'lena'::uuid, now() - INTERVAL '5 minutes', 10);
 
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.as_user(:'lena'::uuid);
-SELECT pg_temp.assert_fails_msg(
+SELECT pg_temp.assert_join_error(
   'pre-seeded 10 attempts -> rate_limited',
-  format($q$SELECT public.join_habit_group(repeat('L',43), %L, 'habit-lena-1', '2026-12-30')$q$, :'code1'),
-  'rate_limited', 'P0001'
+  public.join_habit_group(repeat('L',43), :'code1', 'habit-lena-1', '2026-12-30'),
+  'rate_limited'
 );
 RESET ROLE;
 SELECT pg_temp.assert_true(
@@ -1253,14 +1318,18 @@ SELECT pg_temp.assert_true(
 
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.as_user(:'ivan'::uuid);
-SELECT pg_temp.assert_fails_msg(
+SELECT pg_temp.assert_join_error(
   '9th member -> group_full',
-  format($q$SELECT public.join_habit_group(
-    repeat('I',43), %L, 'habit-ivan-1', '2026-12-30')$q$, :'code2'),
-  'group_full', 'P0001'
+  public.join_habit_group(
+    repeat('I',43), :'code2', 'habit-ivan-1', '2026-12-30'
+  ),
+  'group_full'
 );
 
 -- An existing member re-joining at capacity is an idempotent no-op, not full.
+RESET ROLE;
+DELETE FROM public.habit_group_join_attempts WHERE user_id=:'bob'::uuid;
+SET LOCAL ROLE authenticated;
 SELECT pg_temp.as_user(:'bob'::uuid);
 SELECT pg_temp.call(format($q$SELECT public.join_habit_group(
   repeat('B',43), %L, 'habit-bob-1', '2026-12-30')$q$, :'code2')) AS join_bob_g2_again

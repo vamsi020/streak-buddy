@@ -161,6 +161,60 @@ void main() {
     });
   }
 
+  test('join maps committed 200 error envelope to GroupException', () async {
+    final gateway = SupabaseGroupRemoteGateway(
+      _client(
+        MockClient(
+          (request) async => _response(<String, Object?>{
+            'ok': false,
+            'error_code': GroupErrorCode.inviteNotFound,
+          }, request: request),
+        ),
+      ),
+    );
+    await expectLater(
+      gateway.joinHabitGroup(requests[1] as JoinHabitGroupRequest),
+      throwsA(
+        isA<GroupException>()
+            .having(
+              (error) => error.code,
+              'code',
+              GroupErrorCode.inviteNotFound,
+            )
+            .having(
+              (error) => error.message,
+              'message',
+              'That invite could not be found.',
+            ),
+      ),
+    );
+  });
+
+  test('join rejects unknown committed error envelope safely', () async {
+    final gateway = SupabaseGroupRemoteGateway(
+      _client(
+        MockClient(
+          (request) async => _response(<String, Object?>{
+            'ok': false,
+            'error_code': 'sensitive_server_detail',
+          }, request: request),
+        ),
+      ),
+    );
+    await expectLater(
+      gateway.joinHabitGroup(requests[1] as JoinHabitGroupRequest),
+      throwsA(
+        isA<GroupException>()
+            .having((error) => error.code, 'code', SyncErrorCode.invalidPayload)
+            .having(
+              (error) => error.message,
+              'message',
+              'The group request could not be accepted.',
+            ),
+      ),
+    );
+  });
+
   test('malformed mutation response uses sanitized mapping', () async {
     final gateway = SupabaseGroupRemoteGateway(
       _client(

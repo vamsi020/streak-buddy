@@ -134,8 +134,14 @@ void main() {
       ));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      final overflowFinder = find.byWidgetPredicate((widget) => widget is RenderObjectWidget && false);
-      expect(overflowFinder, findsNothing);
+      final screen = tester.getSize(find.byType(MaterialApp));
+      for (final renderable in find.byWidgetPredicate(
+        (widget) => widget is Text || widget is IconButton,
+      ).evaluate()) {
+        final box = tester.getRect(find.byWidget(renderable.widget));
+        expect(box.left, greaterThanOrEqualTo(0));
+        expect(box.right, lessThanOrEqualTo(screen.width));
+      }
       for (final button in find.byType(IconButton).evaluate().map((e) => e.widget as IconButton)) {
         final box = tester.getSize(find.byWidget(button));
         expect(box.width, greaterThanOrEqualTo(48));

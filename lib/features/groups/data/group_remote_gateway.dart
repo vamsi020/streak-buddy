@@ -203,8 +203,22 @@ final class SupabaseGroupRemoteGateway implements GroupRemoteGateway {
   ) => _mutate(request);
 
   @override
-  Future<Map<String, Object?>> joinHabitGroup(JoinHabitGroupRequest request) =>
-      _mutate(request);
+  Future<Map<String, Object?>> joinHabitGroup(
+    JoinHabitGroupRequest request,
+  ) async {
+    final result = await _mutate(request);
+    if (result['ok'] == false) {
+      final code = result['error_code'];
+      if (code is String && _knownGroupErrorCodes.contains(code)) {
+        throw GroupException(code, _messageForCode(code));
+      }
+      throw GroupException(
+        SyncErrorCode.invalidPayload,
+        _messageForCode(SyncErrorCode.invalidPayload),
+      );
+    }
+    return result;
+  }
 
   @override
   Future<Map<String, Object?>> setHabitGroupLink(
