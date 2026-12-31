@@ -1,10 +1,17 @@
 ---
 id: 005-habit-groups-opt-in-squads-shared-streak-team-shield
 title: Habit Groups — Opt-In Squads, Shared Streak & Team Shield
-status: in_progress
+status: done
 created: 2026-12-29T23:47:11.245Z
-updated: 2026-12-30T22:26:24.763Z
+updated: 2026-12-31T01:20:00.000Z
 issue: 17
+promotion:
+  targets:
+    - .open-factory/context.md
+    - .open-factory/domains/cloud-sync.md
+    - .open-factory/domains/offline-core.md
+    - .open-factory/domains/design-system.md
+    - .open-factory/decisions/015-group-check-ins-are-derived-from-a-linked-personal-habit.md
 ---
 
 # Habit Groups — Opt-In Squads, Shared Streak & Team Shield
