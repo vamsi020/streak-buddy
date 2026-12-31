@@ -104,7 +104,7 @@ fi
 printf '%s\n' "$run_id:$run_attempt" > "$cleanup_marker"
 stack_may_be_running=1
 run_quietly 'Local Supabase startup' timeout --foreground 10m supabase start \
-  --exclude realtime,storage-api,imgproxy,postgres-meta,studio,logflare,vector,supavisor
+  --exclude realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
 
 printf '%s\n' 'Resetting the local database from committed migrations only.'
 run_quietly 'Local migration reset' timeout --foreground 10m supabase db reset --local --no-seed
