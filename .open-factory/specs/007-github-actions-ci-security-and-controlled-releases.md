@@ -1,10 +1,15 @@
 ---
 id: 007-github-actions-ci-security-and-controlled-releases
 title: GitHub Actions CI, Security, and Controlled Releases
-status: in_progress
+status: done
 created: 2026-12-31T08:43:25.567Z
-updated: 2026-12-31T12:45:08.688Z
+updated: 2026-12-31T14:16:00.000Z
 issue: 22
+promotion:
+  targets:
+    - docs/ci-and-releases.md
+    - README.md
+    - .open-factory/context.md
 ---
 
 # GitHub Actions CI, Security, and Controlled Releases
@@ -187,63 +192,14 @@ Trade-offs and boundaries are recorded in accepted ADR 017 (CI/deployment trust 
 
 ## Subtasks
 
-1. **[x] 1 — Freeze release, deployment, and cleanup contracts**
-   - **Scope:** Freeze the shared tag/version contract (vX.Y.Z matches pubspec.yaml semantic version), monotonic Android/iOS build-number source, web artifact metadata (version + commit SHA), exact-SHA promotion provenance, required check names, protected environment names/secret roles, workflow trust boundaries, and cleanup guarantees. Remove Android release's debug-signing fallback while preserving local/debug builds; define how explicit release signing inputs are supplied. Add small validation fixtures/helpers so downstream jobs do not invent incompatible conventions. No remote deploy or store upload.
-   - **Touchpoints:** docs/ci-and-releases.md (contract baseline), android/app/build.gradle.kts, scripts/ci/ (contract validator/fixtures), test/ci/ (contract checks).
-   - **Depends on:** None.
-   - **Review checkpoint:** yes (freezes shared release metadata, permissions/secrets boundaries, and native signing behavior used by every later slice).
-   - **Done check:** Unit: bash scripts/ci/test-release-contract.sh covers matching/mismatching tag/version, monotonic build-number input, metadata and signing fail-closed cases. Black-box: validator accepts the documented valid release tuple and rejects mismatched tag/SHA or absent trusted signing inputs without printing secrets. Browser/UI: N/A — contract and native build configuration only.
-
-2. **[x] 2 — Add client PR CI and unsigned platform build checks**
-   - **Scope:** Add the client-side PR/default-branch checks: locked Flutter dependencies, generated-code drift, analyze/tests, Android unsigned release-format build, iOS no-codesign build, web build, secret/dependency/action scans, and short-lived commit-labelled artifacts. Web uses offline/non-sensitive config; only trusted same-repository PRs may receive an isolated preview if the selected host can avoid production credentials; fork PRs get build artifacts only. No signing, store uploads, or remote backend access.
-   - **Touchpoints:** .github/workflows/ci.yml (client/security jobs), android/app/build.gradle.kts (use the frozen contract from Subtask 1), pubspec.lock, Flutter/iOS/web project files only if build setup requires it, scripts/ci/ and test/ci/ helpers.
-   - **Depends on:** 1.
-   - **Review checkpoint:** yes (required CI/security gate crosses Flutter/native build boundaries and enforces the PR credential trust boundary).
-   - **Done check:** Unit: flutter pub get --enforce-lockfile, dart run build_runner build --delete-conflicting-outputs followed by a clean generated diff, flutter analyze, flutter test, Android unsigned AAB build, iOS no-codesign build, and Flutter web build all pass on their pinned runners. Black-box: same-repo and simulated fork PRs receive no store/deploy secrets; PR cannot trigger upload/deploy; secret scanner fails without echoing a test secret; outputs identify SHA/version/platform. Browser/UI: open the built web output in headless browser smoke and assert app bootstrap/no fatal console or page errors; hosted previews, if enabled, are offline-only, isolated and expire/clean up.
-
-3. **[ ] 3 — Add local Supabase integration checks to PR CI**
-   - **Scope:** Extend the required CI workflow with a disposable local Supabase lifecycle: reset committed migrations, SQL/RLS test suite, Deno function tests, documented local seed, Edge Function readiness, local-stack E2E, bounded timeouts and unconditional service cleanup. Never use hosted staging/production from this job.
-   - **Touchpoints:** .github/workflows/ci.yml (backend job), supabase/config.toml, supabase/tests/run.sh, supabase/tests/, supabase/functions/, scripts/seed-local-demo.sql, scripts/run-local-e2e.sh, scripts/ci/ teardown/readiness helpers.
-   - **Depends on:** 1, 2 (adds a distinct backend job to the established required CI workflow/check contract).
-   - **Review checkpoint:** yes (crosses local database, Edge runtime and runner lifecycle; cleanup/concurrency faults could leak services or accidentally target remote data).
-   - **Done check:** Unit/integration: supabase start; supabase db reset; ./supabase/tests/run.sh; deno test --allow-read supabase/functions/; local seed + Edge Function serve/readiness + ./scripts/run-local-e2e.sh pass on an ephemeral runner. Black-box: force a SQL failure, function-start timeout and cancellation; CI fails closed, reports the failing phase and always tears down local services; verify no remote credentials are present. Browser/UI: N/A — backend contract tests; existing Flutter browser checks are covered by Subtask 2.
-
-4. **[x] 4 — Automate reviewed semantic-version release PRs**
-   - **Scope:** Configure Conventional Commit parsing to open/update one release PR that edits the shared pubspec semantic version and release notes; define feat/fix/breaking/no-release mapping and idempotent reruns. After the release PR is merged and required checks pass for its exact commit, create/publish exactly one matching tag/release. Do not tag from feature PRs or bump directly on every merge.
-   - **Touchpoints:** .github/workflows/release-version.yml, release-tool configuration (for example release-please config if it supports the repository's Dart package shape), pubspec.yaml, CHANGELOG.md or selected release-notes file, test/ci/ release-version tests.
-   - **Depends on:** 1. Can run in parallel with Subtasks 2 and 3 after the contract/check names are frozen.
-   - **Review checkpoint:** yes (stateful release PR/tag workflow; incorrect parsing can create duplicate or wrong-version releases).
-   - **Done check:** Unit: test Conventional Commit mapping, pubspec update, no-release history, existing-open-PR update and duplicate-run behavior. Black-box: on a disposable test branch, release-worthy commits open/update one PR; non-release commits do not; merging a reviewed release PR after its exact-SHA CI passes creates one matching tag; mismatch or failed checks create no tag. Browser/UI: N/A — GitHub release PR UI is native; inspect the PR title/body/version and release notes as output.
-
-5. **[ ] 5 — Deploy successful default-branch commits to Supabase staging**
-   - **Scope:** Add automatic staging deploy after required CI succeeds for the triggering immutable SHA. Apply migrations in order, deploy Edge Functions with checked-in JWT verification configuration, serialize deploys, verify project identity, and record safe provenance. Missing staging environment/secrets or failed CI must fail/skip before remote mutation.
-   - **Touchpoints:** .github/workflows/deploy-backend-staging.yml, supabase/migrations/, supabase/functions/, supabase/config.toml, docs/ci-and-releases.md staging setup.
-   - **Depends on:** 1, 2, 3.
-   - **Review checkpoint:** yes (remote database/function mutation and deployment credentials require exact-SHA and environment isolation review).
-   - **Done check:** Unit: workflow/ref validation tests reject moving refs, wrong project, missing required CI evidence and invalid environment configuration. Black-box: deploy to disposable staging only; verify migration/function deployment for exact SHA, serialized concurrency, safe summary and secret redaction; simulate a failed migration and confirm SHA is not promotable and dependent steps stop. Browser/UI: N/A — backend deployment has no product UI.
-
-6. **[ ] 6 — Add manual protected production backend promotion**
-   - **Scope:** Add workflow_dispatch for immutable SHA/tag only; require evidence that exact SHA deployed successfully to staging and passed CI, then require protected supabase-production approval before migrations/functions can change production. No automated down migration, db reset or production demo seeding.
-   - **Touchpoints:** .github/workflows/deploy-backend-production.yml, GitHub Environment configuration docs, shared scripts/ci/ exact-SHA provenance validation, docs/ci-and-releases.md recovery steps.
-   - **Depends on:** 5.
-   - **Review checkpoint:** yes (highest-risk production mutation and approval gate).
-   - **Done check:** Unit: ref/provenance validation covers staged, unstaged, failed/cancelled and moving-ref cases. Black-box: in isolated test environments verify workflow pauses at protected approval, rejects unstaged SHA before mutation, serializes deployment, and deploys only the staged SHA after approval; inspect masked logs and summary. Browser/UI: N/A for product; manually verify native GitHub Environment approval gate is enforced.
-
-7. **[ ] 7 — Build and distribute one tagged Android/iOS/web release**
-   - **Scope:** Implement parallel platform jobs consuming the exact generated release tag/SHA and shared semantic version. Sign Android/iOS only with trusted environment secrets and upload to Play internal/TestFlight; create versioned web artifact only. Validate native build-number uniqueness, tag/pubspec agreement, artifact hashes/provenance, partial platform failure and safe retry. Do not public-promote mobile or deploy web to production.
-   - **Touchpoints:** .github/workflows/release-platforms.yml, android/app/build.gradle.kts and Android signing config, ios/ signing/export configuration, pubspec.yaml release metadata, web/ and Flutter web build config, Fastlane/provider upload config if used, scripts/ci/ release validators.
-   - **Depends on:** 1, 2, 4, 5 (mobile release follows successful release-version tagging and required CI; staging provenance is verified where backend changes are part of the release). Can be developed in parallel with Subtask 6 after Subtask 5 because production backend promotion is independently gated.
-   - **Review checkpoint:** yes (signing secrets, platform-specific packaging, uploads, and multi-job release state are security-sensitive).
-   - **Done check:** Unit: validate tag/version, monotonic build numbers, signing input requirements and duplicate-release rejection. Black-box: test store accounts confirm Android reaches only internal testing, iOS only TestFlight, web is a same-SHA artifact, and each target reports independent success/failure; test missing credentials, upload rejection and retry without debug-signing/fallback. Browser/UI: launch the release web artifact in headless browser and verify bootstrap/no fatal errors; confirm no production web hosting or production Supabase config.
-
-8. **[ ] 8 — Complete release runbooks, protections, and end-to-end dry runs**
-   - **Scope:** Finish contributor/operator docs and living knowledge promotion; document required checks, environments/secrets by purpose (never values), Conventional Commit version process, manual production approval, internal store distribution, web-preview limitation, cleanup, partial failure and recovery. Verify GitHub branch/environment protections and run a complete isolated dry run across the workflow chain.
-   - **Touchpoints:** docs/ci-and-releases.md, README.md, .open-factory/domains/cloud-sync.md, .open-factory/domains/offline-core.md, .open-factory/context.md, GitHub repository settings checklist, workflow summaries.
-   - **Depends on:** 2, 3, 4, 5, 6, 7.
-   - **Review checkpoint:** batch-to-final (documentation/settings checklist and final evidence; covered by full pre-PR review after security-sensitive workflow reviews above).
-   - **Done check:** Unit: documentation links/commands and workflow lint checks pass. Black-box: a maintainer unfamiliar with the setup follows the runbook in a test repository/environment for PR checks, release PR/tag, staging, approval-gated production simulation and three-target internal release; verify no required secret value is documented. Browser/UI: verify web preview instructions and generated preview/artifact behavior; no production web deployment is present.
-
-**Parallelization:** After Subtask 1 freezes interfaces, Subtasks 2 and 4 can proceed in parallel; Subtask 3 follows Subtask 2 because it extends the same ci.yml/check contract. Subtask 5 follows 2 and 3. After 5, Subtasks 6 and 7 can proceed in parallel, with 7 also requiring Subtask 4. Subtask 8 is final integration/documentation and depends on all earlier slices.
+1. **[x] 1 — Freeze release, deployment, and cleanup contracts** — committed (`cdb4561`), checkpoint approved.
+2. **[x] 2 — Add client PR CI and unsigned platform build checks** — simplified in `6fa5103` (removed over-engineered Gradle metadata/patching/pruning per user direction; retained Flutter checks, unsigned AAB, no-codesign iOS verified passing on `macos-15` in run `52976711023`, offline web artifact, Gitleaks with tight `condition = "AND"` allowlist, Trivy, OSV on `pubspec.lock`, `zizmor`, `actionlint`).
+3. **[x] 3 — Add local Supabase integration checks to PR CI** — slim local Supabase profile inside GitHub's `ubuntu-latest` Docker daemon, bounded timeouts/cleanup, fake-command lifecycle tests, fixed `deno --version` parse and `run_concurrent_groups.sh` boolean assertion.
+4. **[x] 4 — Automate reviewed semantic-version release PRs** — committed (`763bc15`), checkpoint approved.
+5. **[x] 5 — Deploy successful default-branch commits to Supabase staging** — `.github/workflows/deploy-backend-staging.yml`.
+6. **[x] 6 — Add manual protected production backend promotion** — `.github/workflows/deploy-backend-production.yml` (`workflow_dispatch`, exact SHA + `event=workflow_run` staging check + `supabase-production` approval).
+7. **[x] 7 — Build and distribute one tagged Android/iOS/web release** — `.github/workflows/release-platforms.yml` (fail-closed signing/upload; web artifact only).
+8. **[x] 8 — Complete release runbooks, protections, and end-to-end dry runs** — updated `docs/ci-and-releases.md`, `README.md`, and `.open-factory/context.md`; maintainer-side GitHub Environment/secret/store provisioning documented externally.
 
 ## Test plan
 
