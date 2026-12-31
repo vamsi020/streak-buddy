@@ -1,0 +1,367 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+# PR code (including fork code) gets no repository write or deployment secrets.
+permissions:
+  contents: read
+
+# A newer commit for the same PR/ref supersedes its checks; this workflow has no
+# remote mutation to protect from cancellation.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  client-build:
+    name: client builds (Android and web)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    # upload-artifact uses the runner-scoped artifact token; repository access
+    # remains read-only and no Actions API write permission is granted.
+    steps:
+      - name: Check out source without a persisted token
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pinned Flutter SDK
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: 3.50.4
+          channel: stable
+          cache: false
+
+      - name: Verify pinned Flutter and Dart toolchains
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter_version="$(flutter --version --machine | python3 -c 'import json,sys; print(json.load(sys.stdin)["frameworkVersion"])')"
+          [[ "$flutter_version" == '3.50.4' ]]
+          dart_version="$(dart --version 2>&1)"
+          [[ "$dart_version" =~ ^Dart\ SDK\ version:\ 3\.14\.[0-9]+\ \(stable\) ]]
+          flutter --version
+          printf '%s\n' "$dart_version"
+
+      - name: Resolve locked Dart dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Read shared artifact version
+        id: artifact-version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(sed -nE 's/^version:[[:space:]]*([0-9]+\.[0-9]+\.[0-9]+)(\+[0-9]+)?[[:space:]]*$/\1/p' pubspec.yaml | head -n 1)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Check generated Dart code is current
+        shell: bash
+        run: |
+          set -euo pipefail
+          dart run build_runner build --delete-conflicting-outputs
+          if [[ -n "$(git status --porcelain --untracked-files=all -- lib/)" ]]; then
+            echo 'Generated Dart files are out of date; regenerate and commit them.' >&2
+            git status --short --untracked-files=all -- lib/
+            exit 1
+          fi
+
+      - name: Analyze Dart code
+        run: flutter analyze
+
+      - name: Run Flutter tests
+        run: flutter test
+
+      - name: Install pinned Java toolchain
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Gradle composite dependency security floors
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "GRADLE_USER_HOME=$RUNNER_TEMP/gradle-home" >> "$GITHUB_ENV"
+          GRADLE_USER_HOME="$RUNNER_TEMP/gradle-home" scripts/ci/install-gradle-security-init.sh
+
+      - name: Verify Android security dependency floors
+        run: cd android && ./gradlew --no-daemon :app:verifySecurityDependencyFloors
+
+      - name: Build unsigned Android release AAB
+        shell: bash
+        run: |
+          set -euo pipefail
+          env -u ORG_GRADLE_PROJECT_androidReleaseStoreFile \
+            -u ORG_GRADLE_PROJECT_androidReleaseStorePassword \
+            -u ORG_GRADLE_PROJECT_androidReleaseKeyAlias \
+            -u ORG_GRADLE_PROJECT_androidReleaseKeyPassword \
+            scripts/ci/release-contract.sh signing-mode | grep -Fx unsigned
+          env -u ORG_GRADLE_PROJECT_androidReleaseStoreFile \
+            -u ORG_GRADLE_PROJECT_androidReleaseStorePassword \
+            -u ORG_GRADLE_PROJECT_androidReleaseKeyAlias \
+            -u ORG_GRADLE_PROJECT_androidReleaseKeyPassword \
+            flutter build appbundle --release --no-pub
+          aab=build/app/outputs/bundle/release/app-release.aab
+          test -s "$aab"
+          if unzip -Z1 "$aab" | grep -Eiq '^META-INF/[^/]+\.(RSA|DSA|EC)$'; then
+            echo 'Android release AAB unexpectedly contains a signing certificate.' >&2
+            exit 1
+          fi
+
+      - name: Build offline Flutter web release
+        run: flutter build web --release --no-pub
+
+      - name: Add web version and source provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          scripts/ci/release-contract.sh web-metadata \
+            --sha "$GITHUB_SHA" --output build/web/release-metadata.json
+
+      - name: Upload unsigned Android diagnostic artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: client-${{ steps.artifact-version.outputs.version }}-android-${{ github.sha }}
+          path: build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload offline web diagnostic artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: client-${{ steps.artifact-version.outputs.version }}-web-${{ github.sha }}
+          path: build/web/
+          if-no-files-found: error
+          retention-days: 7
+
+  ios-build:
+    name: client build (iOS)
+    runs-on: macos-15
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    # The runner-scoped artifact token is sufficient for diagnostic uploads.
+    steps:
+      - name: Check out source without a persisted token
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pinned Flutter SDK
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: 3.50.4
+          channel: stable
+          cache: false
+
+      - name: Select and verify Xcode 16.4
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo xcode-select --switch /Applications/Xcode_16.4.app/Contents/Developer
+          xcode_version="$(xcodebuild -version)"
+          printf '%s\n' "$xcode_version"
+          [[ "${xcode_version%%$'\n'*}" == 'Xcode 16.4' ]]
+
+      - name: Verify pinned Flutter and Dart toolchains
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter_version="$(flutter --version --machine | python3 -c 'import json,sys; print(json.load(sys.stdin)["frameworkVersion"])')"
+          [[ "$flutter_version" == '3.50.4' ]]
+          dart_version="$(dart --version 2>&1)"
+          [[ "$dart_version" =~ ^Dart\ SDK\ version:\ 3\.14\.[0-9]+\ \(stable\) ]]
+          flutter --version
+          printf '%s\n' "$dart_version"
+
+      - name: Resolve locked Dart dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Read shared artifact version
+        id: artifact-version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(sed -nE 's/^version:[[:space:]]*([0-9]+\.[0-9]+\.[0-9]+)(\+[0-9]+)?[[:space:]]*$/\1/p' pubspec.yaml | head -n 1)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Build iOS release without codesigning
+        run: flutter build ios --release --no-codesign --no-pub
+
+      - name: Upload unsigned iOS diagnostic artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: client-${{ steps.artifact-version.outputs.version }}-ios-${{ github.sha }}
+          path: build/ios/iphoneos/Runner.app/
+          if-no-files-found: error
+          retention-days: 7
+
+  client:
+    name: client
+    if: always()
+    needs:
+      - client-build
+      - ios-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Require every client target to pass
+        env:
+          ANDROID_WEB_RESULT: ${{ needs.client-build.result }}
+          IOS_RESULT: ${{ needs.ios-build.result }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$ANDROID_WEB_RESULT" == success ]]
+          [[ "$IOS_RESULT" == success ]]
+
+  security:
+    name: security
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source without a persisted token
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Test dependency security scan contracts
+        run: |
+          python3 scripts/ci/test-summarize-osv-report.py
+          python3 scripts/ci/test-prune-unresolved-gradle-security-checksums.py
+
+      - name: Install pinned Go toolchain for history scanning
+        uses: actions/setup-go@7a3fe6cf4cb3a834922a1244abfce67bcef6a0c5 # v6.2.0
+        with:
+          go-version: 1.27.5
+          cache: false
+
+      - name: Test removed-secret history detection and redaction
+        run: scripts/ci/test-git-history-secret-scan.sh
+
+      - name: Scan event commit range for historical secrets
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_MERGE_SHA: ${{ github.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          PUSH_AFTER_SHA: ${{ github.event.after }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$EVENT_NAME" in
+            pull_request)
+              base_sha=$PR_BASE_SHA
+              head_sha=$PR_MERGE_SHA
+              ;;
+            push)
+              base_sha=$PUSH_BEFORE_SHA
+              head_sha=$PUSH_AFTER_SHA
+              ;;
+            *)
+              echo 'Unsupported event for history scanning.' >&2
+              exit 2
+              ;;
+          esac
+          scripts/ci/scan-git-history-secrets.sh \
+            --base "$base_sha" --head "$head_sha" \
+            --report "$RUNNER_TEMP/gitleaks-history.json"
+
+      - name: Remove ephemeral history scan report
+        if: always()
+        run: rm -f "$RUNNER_TEMP/gitleaks-history.json"
+
+      # Write structured findings only to ephemeral runner files: a secret
+      # match must fail the gate without echoing the matched value to logs.
+      - name: Scan repository for secrets
+        if: always()
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: secret
+          format: json
+          output: /tmp/trivy-secret-results.json
+          exit-code: '1'
+          hide-progress: true
+          cache: false
+
+      - name: Scan dependency locks for high and critical vulnerabilities
+        if: always()
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          format: json
+          output: /tmp/trivy-vulnerability-results.json
+          exit-code: '1'
+          hide-progress: true
+          cache: false
+
+      - name: Remove ephemeral Trivy reports
+        if: always()
+        run: rm -f /tmp/trivy-secret-results.json /tmp/trivy-vulnerability-results.json
+
+      # This is the scanner action component, not its reusable workflow; it
+      # consumes dependency/verification inputs without security-events: write.
+      - name: Scan Dart and Gradle dependency inputs with OSV-Scanner
+        id: osv-scan
+        if: always()
+        continue-on-error: true
+        uses: google/osv-scanner-action/osv-scanner-action@b7e784d42d6abb3382061ad6219ec31318d506ec # v2.8.1
+        with:
+          scan-args: |-
+            --format=json
+            --output-file=/github/workspace/osv-scan-results.json
+            --all-packages
+            --lockfile=pubspec.lock
+            --lockfile=android/app/gradle.lockfile
+            --lockfile=android/gradle/verification-metadata.xml
+
+      - name: Summarize OSV results and enforce HIGH/CRITICAL threshold
+        if: always()
+        env:
+          OSV_SCAN_OUTCOME: ${{ steps.osv-scan.outcome }}
+        run: >-
+          python3 scripts/ci/summarize-osv-report.py
+          --report "$GITHUB_WORKSPACE/osv-scan-results.json"
+          --scan-outcome "$OSV_SCAN_OUTCOME"
+          --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove ephemeral OSV report
+        if: always()
+        run: rm -f "$GITHUB_WORKSPACE/osv-scan-results.json"
+
+      # Trivy's filesystem scanners cover dependency and secret content;
+      # zizmor applies online workflow audits using only the read-only token.
+      - name: Audit GitHub Actions workflow security
+        if: always()
+        uses: zizmorcore/zizmor-action@1e39f8d373aa54ec2f761ee0c382a90848d21b38 # v0.10.0
+        with:
+          inputs: .github/workflows
+          collect: workflows
+          version: v1.34.0
+          online-audits: true
+          advanced-security: false
+          token: ${{ github.token }}
+
+      - name: Lint every workflow with actionlint at a pinned source revision
+        if: always()
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca .github/workflows/*.yml

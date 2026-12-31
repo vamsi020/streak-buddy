@@ -18,6 +18,7 @@ jobs:
   release-please:
     name: Open or update the reviewed release PR
     runs-on: ubuntu-latest
+    environment: release-automation
     timeout-minutes: 15
     permissions:
       contents: read

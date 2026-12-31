@@ -200,6 +200,20 @@ class ReleaseVersionContractTest(unittest.TestCase):
     def test_release_workflow_is_trusted_push_only_and_uses_frozen_app_token(self) -> None:
         assert_push_main_only(self, self.release_workflow_text)
         self.assertNotRegex(self.release_workflow_text, r"(?m)^\s+(?:pull_request|workflow_dispatch):")
+        self.assertIn(
+            "  release-please:\n"
+            "    name: Open or update the reviewed release PR\n"
+            "    runs-on: ubuntu-latest\n"
+            "    environment: release-automation\n",
+            self.release_workflow_text,
+        )
+        self.assertIn(
+            "  release-please:\n"
+            "    name: Open or update the reviewed release PR\n"
+            "    runs-on: ubuntu-latest\n"
+            "    environment: release-automation\n",
+            self.release_workflow_text,
+        )
         self.assertRegex(
             self.release_workflow_text,
             r"(?ms)^permissions:\s*\n\s+contents:\s*read(?:\s|$)",
@@ -230,6 +244,16 @@ class ReleaseVersionContractTest(unittest.TestCase):
         self.assertRegex(
             ci_text,
             r"(?ms)^on:\s*\n\s+pull_request:\s*\n\s+branches:\s*\n\s+- main(?:\s|$)",
+        )
+        self.assertNotRegex(
+            ci_text,
+            r"(?m)^\s*environment\s*:",
+            "PR/default-branch CI must not declare any privileged GitHub Environment",
+        )
+        self.assertNotRegex(
+            ci_text,
+            r"(?m)^\s*environment\s*:",
+            "PR/default-branch CI must not declare any privileged GitHub Environment",
         )
 
     def test_platform_tag_trigger_when_owned_workflow_is_present(self) -> None:

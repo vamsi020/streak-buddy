@@ -3,7 +3,7 @@ id: 007-github-actions-ci-security-and-controlled-releases
 title: GitHub Actions CI, Security, and Controlled Releases
 status: in_progress
 created: 2026-12-31T08:43:25.567Z
-updated: 2026-12-31T09:23:38.004Z
+updated: 2026-12-31T12:45:08.688Z
 issue: 22
 ---
 
@@ -187,14 +187,14 @@ Trade-offs and boundaries are recorded in accepted ADR 017 (CI/deployment trust 
 
 ## Subtasks
 
-1. **[ ] 1 — Freeze release, deployment, and cleanup contracts**
+1. **[x] 1 — Freeze release, deployment, and cleanup contracts**
    - **Scope:** Freeze the shared tag/version contract (vX.Y.Z matches pubspec.yaml semantic version), monotonic Android/iOS build-number source, web artifact metadata (version + commit SHA), exact-SHA promotion provenance, required check names, protected environment names/secret roles, workflow trust boundaries, and cleanup guarantees. Remove Android release's debug-signing fallback while preserving local/debug builds; define how explicit release signing inputs are supplied. Add small validation fixtures/helpers so downstream jobs do not invent incompatible conventions. No remote deploy or store upload.
    - **Touchpoints:** docs/ci-and-releases.md (contract baseline), android/app/build.gradle.kts, scripts/ci/ (contract validator/fixtures), test/ci/ (contract checks).
    - **Depends on:** None.
    - **Review checkpoint:** yes (freezes shared release metadata, permissions/secrets boundaries, and native signing behavior used by every later slice).
    - **Done check:** Unit: bash scripts/ci/test-release-contract.sh covers matching/mismatching tag/version, monotonic build-number input, metadata and signing fail-closed cases. Black-box: validator accepts the documented valid release tuple and rejects mismatched tag/SHA or absent trusted signing inputs without printing secrets. Browser/UI: N/A — contract and native build configuration only.
 
-2. **[ ] 2 — Add client PR CI and unsigned platform build checks**
+2. **[x] 2 — Add client PR CI and unsigned platform build checks**
    - **Scope:** Add the client-side PR/default-branch checks: locked Flutter dependencies, generated-code drift, analyze/tests, Android unsigned release-format build, iOS no-codesign build, web build, secret/dependency/action scans, and short-lived commit-labelled artifacts. Web uses offline/non-sensitive config; only trusted same-repository PRs may receive an isolated preview if the selected host can avoid production credentials; fork PRs get build artifacts only. No signing, store uploads, or remote backend access.
    - **Touchpoints:** .github/workflows/ci.yml (client/security jobs), android/app/build.gradle.kts (use the frozen contract from Subtask 1), pubspec.lock, Flutter/iOS/web project files only if build setup requires it, scripts/ci/ and test/ci/ helpers.
    - **Depends on:** 1.
@@ -208,7 +208,7 @@ Trade-offs and boundaries are recorded in accepted ADR 017 (CI/deployment trust 
    - **Review checkpoint:** yes (crosses local database, Edge runtime and runner lifecycle; cleanup/concurrency faults could leak services or accidentally target remote data).
    - **Done check:** Unit/integration: supabase start; supabase db reset; ./supabase/tests/run.sh; deno test --allow-read supabase/functions/; local seed + Edge Function serve/readiness + ./scripts/run-local-e2e.sh pass on an ephemeral runner. Black-box: force a SQL failure, function-start timeout and cancellation; CI fails closed, reports the failing phase and always tears down local services; verify no remote credentials are present. Browser/UI: N/A — backend contract tests; existing Flutter browser checks are covered by Subtask 2.
 
-4. **[ ] 4 — Automate reviewed semantic-version release PRs**
+4. **[x] 4 — Automate reviewed semantic-version release PRs**
    - **Scope:** Configure Conventional Commit parsing to open/update one release PR that edits the shared pubspec semantic version and release notes; define feat/fix/breaking/no-release mapping and idempotent reruns. After the release PR is merged and required checks pass for its exact commit, create/publish exactly one matching tag/release. Do not tag from feature PRs or bump directly on every merge.
    - **Touchpoints:** .github/workflows/release-version.yml, release-tool configuration (for example release-please config if it supports the repository's Dart package shape), pubspec.yaml, CHANGELOG.md or selected release-notes file, test/ci/ release-version tests.
    - **Depends on:** 1. Can run in parallel with Subtasks 2 and 3 after the contract/check names are frozen.
@@ -277,4 +277,22 @@ Trade-offs and boundaries are recorded in accepted ADR 017 (CI/deployment trust 
 
 ## Release automation identity
 
-Release-version automation uses a short-lived GitHub App installation token for release PR/tag writes. Events created by the built-in GITHUB_TOKEN do not trigger the downstream PR-check or tag-release workflows. The dedicated app is installed only on this repository and receives contents: write, issues: write, pull_requests: write, and metadata: read; no Actions write, deployment, or store permissions. The trusted default-branch version job creates the installation token just in time and uses it only for release-please PR/tag operations. Provision the app ID as RELEASE_APP_ID and private key as RELEASE_APP_PRIVATE_KEY in GitHub Actions secrets outside the repository. Never expose this identity to PR jobs, print or persist its token/key, or include it in caches/artifacts. If not provisioned, the version automation job fails with setup guidance while ordinary PR CI remains credential-free.
+Release-version automation uses a short-lived GitHub App installation token for release PR/tag writes. Events created by the built-in GITHUB_TOKEN do not trigger the downstream PR-check or tag-release workflows. The dedicated app is installed only on this repository and receives contents: write, issues: write, pull_requests: write, and metadata: read; no Actions, deployment, or store permissions.
+
+Store RELEASE_APP_ID and RELEASE_APP_PRIVATE_KEY only in a dedicated GitHub Environment named release-automation; do not create repository- or organization-wide copies. The release-version job declares this environment, runs only on pushes to the protected default branch, and accesses no app credentials from PR events. Configure release-automation to allow deployments only from the default branch (currently main) and require an authorized maintainer approval before the job receives the private key. Same-repository PR workflows must not receive this environment's secrets; a PR-authored workflow that attempts to reference it must be blocked by the environment's protected-ref rule.
+
+Keep all other private credentials exclusively in their named environments (supabase-staging, supabase-production, mobile-internal) with corresponding ref/approval policies; never store these secrets at repository/organization scope. Staging is default-branch-only, production is exact-SHA and protected-approval-gated, and mobile-internal accepts protected version tags only with maintainer approval before signing/upload.
+
+Mint the installation token just in time and use it only for Release Please PR/tag operations. Never print or persist the private key/token, expose this environment to PR jobs, or include it in caches/artifacts. The release-version job fails with setup guidance if the environment is not provisioned; ordinary PR CI remains credential-free.
+
+## Dependency and secret scan inputs
+
+Security scanning must cover both the checked-out tree and secrets that were introduced and later removed in commits under review. On pull requests, scan the complete PR commit range from base SHA through the workflow merge SHA; on pushes, scan the pushed commit range (or full history on an initial push). Fetch sufficient Git history, redact matches, and never publish raw secret matches in logs, annotations, artifacts, caches, or summaries. A Gitleaks CLI/action or equivalent is acceptable only if it is history-aware and can run without PR-write permissions or an unprovisioned commercial license.
+
+Vulnerability coverage must use the OSV database/compatible scanner over pubspec.lock, a resolved Gradle dependency lockfile (android/app/gradle.lockfile), and Gradle plugin/artifact metadata (android/gradle/verification-metadata.xml). Gradle dependency locking and verification metadata must be reproducible and checked in. The Gradle wrapper distribution must have a checked-in distributionSha256Sum; Dependabot monitors the wrapper release. Trivy or an equivalent severity-aware scanner must fail on confirmed HIGH/CRITICAL vulnerabilities. The OSV result gate blocks when CVSS is at least 7.0 or the advisory's explicit severity is HIGH/CRITICAL; lower and unscored findings are reported for triage/expiring exception rather than silently discarded. Keep a workflow-aware known-vulnerable GitHub Actions audit (for example zizmor online known-vulnerable-actions) with read-only token permissions. Do not grant security-events write to PR jobs merely to upload SARIF.
+
+## Security-sensitive GitHub Environment configuration
+
+Before enabling credentials, an authorized repository maintainer must configure the four GitHub Environments (release-automation, supabase-staging, supabase-production, and mobile-internal) with the ref restrictions and approval rules described in this spec. Store each credential only as a secret/variable in its corresponding environment, never at repository or organization scope. release-automation is restricted to the protected default branch and requires an authorized reviewer; mobile-internal is restricted to protected vX.Y.Z release tags and requires reviewer approval; supabase-staging is restricted to the default branch; supabase-production is restricted to the default branch and requires reviewers. CI jobs triggered by PRs must declare none of these environments. If environment setup is absent, sensitive jobs fail closed and the maintainer must not bypass the missing protection by copying credentials to repository-wide secrets.
+
+These provider-side settings are prerequisites and are not changed by workflow code. Document their setup and verify with a harmless test job before adding real credentials; never use production, signing, or store credentials in a pull-request test.
