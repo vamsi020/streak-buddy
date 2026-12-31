@@ -37,7 +37,7 @@ PR jobs (including fork PRs) have read-only repository access, no signing/store/
 
 ## Backend CI: disposable local Supabase
 
-`CI / backend` runs on pull requests and pushes to `main`. It uses the read-only checkout token, declares no GitHub Environment, and receives no PR secrets or hosted-project credentials. Deno `2.9.10` and Supabase CLI `2.72.7` are pinned in `.github/workflows/ci.yml`; their setup actions are pinned to immutable commit SHAs.
+`CI / backend` runs on pull requests and pushes to `main`. It uses the read-only checkout token, declares no GitHub Environment, and receives no PR secrets or hosted-project credentials. Deno `2.9.10` and Supabase CLI `3.8.0` are pinned in `.github/workflows/ci.yml`; their setup actions are pinned to immutable commit SHAs.
 
 The job runs `scripts/ci/run-local-supabase-ci.sh` on a fresh GitHub-hosted runner with a **slim local service profile**. Supabase still starts locally inside the runner; it does not connect to a developer workstation or hosted project. The CLI excludes Realtime, Storage API, Imgproxy, Postgres Meta, Studio, Logflare, Vector, and Supavisor, while retaining Postgres, PostgREST, Auth, Kong/API routing, Mailpit, and Edge Functions required by the SQL/RLS and E2E checks. Its order is intentional:
 

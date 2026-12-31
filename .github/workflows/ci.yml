@@ -238,14 +238,14 @@ jobs:
       - name: Install pinned Supabase CLI
         uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
-          version: 2.72.7
+          version: 3.8.0
 
       - name: Verify pinned backend toolchains
         shell: bash
         run: |
           set -euo pipefail
           [[ "$(deno --version | awk 'NR==1 {print $2}')" == '2.9.10' ]]
-          [[ "$(supabase --version)" == '2.72.7' ]]
+          [[ "$(supabase --version)" == '3.8.0' ]]
           command -v psql
           command -v curl
           command -v setsid

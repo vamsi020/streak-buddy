@@ -80,7 +80,9 @@ run_quietly() {
   local description="$1"
   shift
   if ! "$@" >"$work_dir/command.log" 2>&1; then
-    echo "$description failed; command output was withheld to keep generated local keys out of logs." >&2
+    echo "$description failed; printing redacted error lines only:" >&2
+    sed -E 's/eyJ[A-Za-z0-9._-]+/<redacted-jwt>/g; s/(sb_secret|sb_publishable|sbp)_[A-Za-z0-9_-]+/<redacted-key>/g' "$work_dir/command.log" \
+      | grep -iE 'error|unknown|invalid|flag|failed|cannot|no such|config\.toml' | tail -n 10 >&2 || true
     return 1
   fi
 }
