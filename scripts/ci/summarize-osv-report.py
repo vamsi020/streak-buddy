@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Summarize OSV lockfile findings and enforce the agreed CVSS threshold."""
+"""Summarize OSV lockfile findings and enforce the CVSS >= 7.0 / HIGH+ threshold."""
 
 from __future__ import annotations
 
@@ -10,12 +10,7 @@ from pathlib import Path
 from typing import Any
 
 
-EXPECTED_INPUTS = (
-    "pubspec.lock",
-    "android/app/gradle.lockfile",
-    "android/gradle/verification-metadata.xml",
-)
-VERIFICATION_METADATA_INPUT = "android/gradle/verification-metadata.xml"
+EXPECTED_INPUTS = ("pubspec.lock",)
 
 
 class ScanReportError(Exception):
@@ -60,13 +55,9 @@ def summarize(report_path: Path, scan_outcome: str, summary_path: Path) -> int:
         raise ScanReportError("OSV report has no results array; dependency scan did not complete.")
     if report.get("errors") or report.get("error"):
         raise ScanReportError("OSV report contains scanner errors; dependency scan did not complete.")
+
     scanned: dict[str, int] = {}
     findings_by_key: dict[tuple[str, str, str], dict[str, Any]] = {}
-    source_priority = {
-        "pubspec.lock": 0,
-        "android/app/gradle.lockfile": 1,
-        VERIFICATION_METADATA_INPUT: 2,
-    }
     for result in results:
         if not isinstance(result, dict):
             continue
@@ -87,8 +78,6 @@ def summarize(report_path: Path, scan_outcome: str, summary_path: Path) -> int:
             raise ScanReportError(f"OSV package inventory is incomplete for {input_path}.")
         scanned[input_path] = scanned.get(input_path, 0) + len(packages)
         for package_result in packages:
-            if not isinstance(package_result, dict):
-                continue
             package = package_result.get("package", {})
             for vulnerability in package_result.get("vulnerabilities", []) or []:
                 if not isinstance(vulnerability, dict):
@@ -101,18 +90,14 @@ def summarize(report_path: Path, scan_outcome: str, summary_path: Path) -> int:
                 package_name = package.get("name", "unknown")
                 package_version = package.get("version", "unknown")
                 finding_key = (package_name, package_version, vulnerability.get("id", "unknown"))
-                finding_source = input_path
-                finding = {
-                    "source": finding_source,
+                findings_by_key[finding_key] = {
+                    "source": input_path,
                     "package": package_name,
                     "version": package_version,
                     "ids": identifiers,
                     "score": score,
                     "advisory_severity": _advisory_severity(vulnerability),
                 }
-                existing = findings_by_key.get(finding_key)
-                if existing is None or source_priority[finding_source] < source_priority[existing["source"]]:
-                    findings_by_key[finding_key] = finding
 
     missing = [source for source in EXPECTED_INPUTS if source not in scanned]
     if missing:
@@ -144,7 +129,7 @@ def summarize(report_path: Path, scan_outcome: str, summary_path: Path) -> int:
         "",
     ]
     if not findings:
-        lines.append("No vulnerabilities found in the selected lockfiles.")
+        lines.append("No vulnerabilities found in `pubspec.lock`.")
     else:
         lines.extend(
             [

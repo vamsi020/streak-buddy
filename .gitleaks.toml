@@ -1,0 +1,23 @@
+# Allowlist only reviewed, non-secret test fixtures and key-name constants
+# flagged by gitleaks generic-api-key in repository history.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Reviewed non-secret test strings, Ed25519 test vectors, and storage key name constants"
+paths = [
+  '''^lib/features/pulse/data/pulse_key_store\.dart$''',
+  '''^supabase/functions/_tests/canonical_and_handle_test\.ts$''',
+  '''^supabase/functions/_tests/get_pulse_heatmap_test\.ts$''',
+  '''^test/features/pulse/pulse_encryption_service_test\.dart$''',
+  '''^test/features/pulse/pulse_sync_engine_test\.dart$''',
+  '''^test/features/sync/sync_transport_test\.dart$''',
+]
+regexes = [
+  '''streak_buddy\.pulse\.dek_v1''',
+  '''A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg''',
+  '''SECRET_RAW_COUNT_17''',
+  '''wrong-secret-attempt-999''',
+  '''eyJhbGciOiJIUzI1NiJ9\.secret\.sig''',
+  '''0\.92''',
+]

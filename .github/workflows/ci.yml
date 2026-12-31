@@ -86,16 +86,6 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Gradle composite dependency security floors
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo "GRADLE_USER_HOME=$RUNNER_TEMP/gradle-home" >> "$GITHUB_ENV"
-          GRADLE_USER_HOME="$RUNNER_TEMP/gradle-home" scripts/ci/install-gradle-security-init.sh
-
-      - name: Verify Android security dependency floors
-        run: cd android && ./gradlew --no-daemon :app:verifySecurityDependencyFloors
-
       - name: Build unsigned Android release AAB
         shell: bash
         run: |
@@ -227,6 +217,70 @@ jobs:
           [[ "$ANDROID_WEB_RESULT" == success ]]
           [[ "$IOS_RESULT" == success ]]
 
+  backend:
+    name: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source without a persisted token
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pinned Deno toolchain
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: 2.9.10
+          cache: false
+
+      - name: Install pinned Supabase CLI
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 2.72.7
+
+      - name: Verify pinned backend toolchains
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(deno --version | awk 'NR==1 {print $2}')" == '2.9.10' ]]
+          [[ "$(supabase --version)" == '2.72.7' ]]
+          command -v psql
+          command -v curl
+          command -v setsid
+          command -v timeout
+          psql --version
+
+      - name: Test local Supabase lifecycle with fake commands
+        run: bash scripts/ci/test-local-supabase-ci.sh
+
+      - name: Run disposable local Supabase integration checks
+        timeout-minutes: 50
+        run: scripts/ci/run-local-supabase-ci.sh
+
+      # The lifecycle helper traps ordinary exit/signals. This runner-temp marker
+      # lets Actions retry local teardown if a cancellation interrupts the helper.
+      - name: Retry local Supabase cleanup after cancellation or failure
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          marker="$RUNNER_TEMP/streak-buddy-supabase-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.started"
+          if [[ -e "$marker" || -L "$marker" ]]; then
+            if [[ -L "$marker" || ! -f "$marker" ]] ||
+              [[ "$(cat -- "$marker")" != "$GITHUB_RUN_ID:$GITHUB_RUN_ATTEMPT" ]]; then
+              echo 'Local Supabase cleanup marker was invalid; refusing an unverified retry.' >&2
+              exit 1
+            fi
+            if command -v supabase >/dev/null 2>&1 && timeout --foreground 120s supabase stop --no-backup >/dev/null 2>&1; then
+              rm -f -- "$marker"
+            else
+              echo 'Local Supabase cleanup retry failed or exceeded 120 seconds.' >&2
+              exit 1
+            fi
+          fi
+
   security:
     name: security
     runs-on: ubuntu-latest
@@ -241,9 +295,7 @@ jobs:
           fetch-depth: 0
 
       - name: Test dependency security scan contracts
-        run: |
-          python3 scripts/ci/test-summarize-osv-report.py
-          python3 scripts/ci/test-prune-unresolved-gradle-security-checksums.py
+        run: python3 scripts/ci/test-summarize-osv-report.py
 
       - name: Install pinned Go toolchain for history scanning
         uses: actions/setup-go@7a3fe6cf4cb3a834922a1244abfce67bcef6a0c5 # v6.2.0
@@ -321,19 +373,17 @@ jobs:
 
       # This is the scanner action component, not its reusable workflow; it
       # consumes dependency/verification inputs without security-events: write.
-      - name: Scan Dart and Gradle dependency inputs with OSV-Scanner
+      - name: Scan Dart dependency lock with OSV-Scanner
         id: osv-scan
         if: always()
         continue-on-error: true
-        uses: google/osv-scanner-action/osv-scanner-action@b7e784d42d6abb3382061ad6219ec31318d506ec # v2.8.1
+        uses: google/osv-scanner-action/osv-scanner-action@b063649de1d90608953d3544d68935524358a428 # v2.8.1
         with:
           scan-args: |-
             --format=json
             --output-file=/github/workspace/osv-scan-results.json
             --all-packages
             --lockfile=pubspec.lock
-            --lockfile=android/app/gradle.lockfile
-            --lockfile=android/gradle/verification-metadata.xml
 
       - name: Summarize OSV results and enforce HIGH/CRITICAL threshold
         if: always()

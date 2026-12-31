@@ -35,6 +35,20 @@ The protected default branch requires these stable check names:
 
 PR jobs (including fork PRs) have read-only repository access, no signing/store/deployment credentials, no remote Supabase side effects and no `pull_request_target` execution of PR code. A release upload or backend deployment is never a PR side effect. Deployment jobs check successful evidence for the exact SHA before remote mutation.
 
+## Backend CI: disposable local Supabase
+
+`CI / backend` runs on pull requests and pushes to `main`. It uses the read-only checkout token, declares no GitHub Environment, and receives no PR secrets or hosted-project credentials. Deno `2.9.10` and Supabase CLI `2.72.7` are pinned in `.github/workflows/ci.yml`; their setup actions are pinned to immutable commit SHAs.
+
+The job runs `scripts/ci/run-local-supabase-ci.sh` on a fresh GitHub-hosted runner with a **slim local service profile**. Supabase still starts locally inside the runner; it does not connect to a developer workstation or hosted project. The CLI excludes Realtime, Storage API, Imgproxy, Postgres Meta, Studio, Logflare, Vector, and Supavisor, while retaining Postgres, PostgREST, Auth, Kong/API routing, Mailpit, and Edge Functions required by the SQL/RLS and E2E checks. Its order is intentional:
+
+1. Start only the required local Supabase services and run `supabase db reset --local --no-seed` so only committed migrations are applied.
+2. Run `./supabase/tests/run.sh` against `127.0.0.1:54322`, followed by `deno test --allow-read supabase/functions/`.
+3. Verify the CLI-reported API, database, and Mailpit endpoints are loopback addresses before running the demo-only `scripts/seed-local-demo.sql` against local Postgres.
+4. Serve local Edge Functions and wait up to 120 seconds for `bind-device-identity` to return the function's JSON `invalid_token` response to a local anonymous JWT. This response proves the request reached the Edge Function handler rather than being rejected early by the gateway. Then run `./scripts/run-local-e2e.sh`.
+5. Stop the Edge Functions process group and local Supabase stack on normal exit, failures, and signals. Each stack-stop attempt is bounded to 120 seconds; if helper cleanup fails, the unique runner-temporary marker remains for the workflow's bounded unconditional retry. The marker is content-checked so cleanup only retries the current run's stack. Startup, migration reset, SQL, Deno, seed, Edge readiness, E2E, and cleanup all have bounds.
+
+Startup/function-server output is withheld because the local CLI can print generated credentials. Ambient `SUPABASE_*` variables are removed before any CLI/test process, and the runner verifies that `psql`, `curl`, `setsid`, and `timeout` exist before lifecycle work. SQL/Deno/E2E results are still visible. No `supabase link`, remote database reset, deployment action, protected environment, or deployment secret is used. Do not run this lifecycle helper against a developer's existing stack: its cleanup intentionally stops the local project on that runner. To test its failure and cancellation handling without Docker or Supabase state, run `scripts/ci/test-local-supabase-ci.sh`; it uses fake commands in a temporary directory.
+
 Release-version automation must create/update its reviewed PR and create the generated tag using a short-lived GitHub App installation token, not the built-in `GITHUB_TOKEN`: events authored with `GITHUB_TOKEN` do not start the subsequent PR-check or tag-release workflows. Install the dedicated app only on this repository with `contents: write` (version/release files and tag creation), `issues: write` (release PR labels/metadata), and `pull_requests: write` (open/update the release PR); repository metadata read is the only other required permission. Store `RELEASE_APP_ID` and `RELEASE_APP_PRIVATE_KEY` only in the `release-automation` GitHub Environment—not repository or organization secrets. The release-version job must declare that environment; restrict it to the protected default branch and require an authorized reviewer before the job gets the App key. A same-repository PR may edit workflow YAML, so environment ref restrictions—not the workflow's lack of a current secret reference—are the enforcement boundary. Mint the installation token just in time and pass it only to the PR/tag operation; never persist or log the private key or token. Other workflows retain their own least-privilege `GITHUB_TOKEN` permissions.
 
 Protected GitHub Environments and credential roles:
@@ -59,44 +73,38 @@ Values belong only in the matching protected environment and are provisioned by 
 
 In CI, Gradle maps `ORG_GRADLE_PROJECT_androidReleaseStoreFile`, `ORG_GRADLE_PROJECT_androidReleaseStorePassword`, `ORG_GRADLE_PROJECT_androidReleaseKeyAlias` and `ORG_GRADLE_PROJECT_androidReleaseKeyPassword` to these properties. Partial or invalid signing configuration fails without printing values. Trusted release jobs must materialize the keystore in a temporary runner path, disable shell tracing while handling secrets, and supply these inputs only in `mobile-internal`. Never use the debug keystore for release, commit a key, or cache/artifact signing material. Unsigned CI packages are diagnostics, not store-ready artifacts.
 
-## Gradle dependency and distribution verification
+## Dependency and secret scanning
 
-`android/app/gradle.lockfile` locks resolved Android dependencies, while `android/gradle/verification-metadata.xml` records SHA-256 verification metadata for Gradle plugins and artifacts. The Android lint/UTP declarations and plugin build scripts can request older versions that Gradle substitutes before resolution; the generated checksum catalog may contain those rejected requests even though the resolved graph contains only the patched versions. Regenerate and normalize reviewed metadata only after the floor task has emitted a successful resolved-version proof:
+- **Secret scanning:** `scripts/ci/scan-git-history-secrets.sh` runs Gitleaks across the event commit range (PR base..merge or push before..after, or full reachable history on branch creation) with `--redact`. Reviewed non-secret test fixtures and key-name constants are allowlisted in `.gitleaks.toml`.
+- **Vulnerability scanning:** OSV-Scanner checks `pubspec.lock` via `scripts/ci/summarize-osv-report.py`, failing when CVSS >= 7.0 or explicit advisory severity is `HIGH`/`CRITICAL`. Lower-severity and unscored findings stay visible in the job summary.
+- **Trivy, zizmor, and actionlint:** Trivy scans repository secrets and `HIGH`/`CRITICAL` lockfile vulnerabilities, `zizmor` runs online workflow security audits with a read-only token, and `actionlint` lints `.github/workflows/*.yml`.
+- **Gradle wrapper:** `android/gradle/wrapper/gradle-wrapper.properties` pins `distributionSha256Sum`, and `.github/dependabot.yml` monitors Pub, Gradle, and GitHub Actions updates.
 
-The security floor policy accepts stable versions only: numeric dotted versions for Bouncy Castle, jose4j and JDOM; numeric dotted `-jre` versions for Guava; and `x.y.z.Final` versions for Netty. Any qualifier or unrecognized spelling (including `-RC`, `-SNAPSHOT`, alpha/beta, and unknown suffixes) is replaced with that module's stable floor during dependency resolution. A versionless request for a floored module/group fails closed rather than bypassing the floor. Verification rejects a selected non-stable version, and metadata normalization removes non-stable checksum entries only after the resolution proof verifies stable selected versions. Numeric comparison preserves stable patched-floor and newer stable releases; malformed proof versions abort normalization.
+## Workflows and release flow
 
-```bash
-export GRADLE_USER_HOME="${GRADLE_USER_HOME:-$HOME/.gradle-streak-buddy}"
-scripts/ci/install-gradle-security-init.sh
-cd android
-./gradlew --no-daemon --write-verification-metadata sha256 \
-  :app:bundleRelease :app:verifySecurityDependencyFloors
-cd ..
-python3 scripts/ci/prune-unresolved-gradle-security-checksums.py \
-  android/gradle/verification-metadata.xml \
-  build/reports/security-dependency-floors.tsv
-cd android
-./gradlew --no-daemon :app:bundleRelease :app:verifySecurityDependencyFloors
-```
+| Workflow | Trigger | Purpose |
+| --- | --- | --- |
+| `.github/workflows/ci.yml` | PRs & pushes to `main` | `CI / client` (Flutter codegen/analyze/test, unsigned AAB, no-codesign iOS, offline web), `CI / backend` (slim runner-local Supabase + SQL/RLS + Deno + E2E), `CI / security` (Gitleaks, Trivy, OSV on `pubspec.lock`, `zizmor`, `actionlint`). |
+| `.github/workflows/release-version.yml` | Pushes to `main` | Runs Release Please using a short-lived GitHub App token from `release-automation` to open/update one reviewed release PR (`pubspec.yaml` + `CHANGELOG.md`). Merging creates the `vX.Y.Z` tag. |
+| `.github/workflows/deploy-backend-staging.yml` | Successful `CI` push on `main` | Serialized deploy of migrations and Edge Functions for the exact CI-verified SHA to `supabase-staging`. |
+| `.github/workflows/deploy-backend-production.yml` | Manual `workflow_dispatch` | Verifies exact 40-char SHA passed `main` CI and staging deploy, pauses for `supabase-production` approval, then deploys migrations and Edge Functions. |
+| `.github/workflows/release-platforms.yml` | Tag `vX.Y.Z` | Validates tag/pubspec/SHA/build-number tuple, then builds Android (Play internal), iOS (TestFlight), and web (offline artifact only) in parallel. Mobile upload steps fail closed until store signing/upload credentials and Fastlane/ExportOptions are provisioned. |
 
-The v2 cleanup proof records explicit coverage for Android lint/UTP/buildscript configurations and the Flutter included build; it includes every selected Netty module/version found in Android's scanned configurations and a count checked by the normalizer. The included-build verifier checks its project and buildscript configurations for every selected Netty module. The cleanup script requires this complete coverage proof, confirms patched components remain present, and removes below-floor or non-stable Netty checksum entries only when the module is enumerated in the proof. A Netty module absent from the proof is unproven and its checksum entries are preserved. Other floored modules retain the existing required-module proof contract. Malformed, incomplete, duplicate, or non-stable proof entries fail closed. The post-cleanup release build and floor task run with dependency verification enabled; they fail if a removed checksum is actually needed. Repeat the write-and-normalize steps and compare `android/gradle/verification-metadata.xml` byte-for-byte before accepting metadata changes. The OSV summarizer is not configured to ignore metadata matches and still fails for any HIGH/CRITICAL advisory in the resulting metadata or either lockfile. The Gradle 9.5.0 wrapper pins its distribution with `distributionSha256Sum` in `android/gradle/wrapper/gradle-wrapper.properties`. Dependabot's Gradle updates monitor the wrapper and Android build inputs; the wrapper checksum verifies the downloaded Gradle distribution itself, while verification metadata checks plugin and artifact contents. Review checksum/metadata changes together with dependency updates.
+## Backend runner note
 
-OSV scans `pubspec.lock`, `android/app/gradle.lockfile`, and every package/version in `android/gradle/verification-metadata.xml`. Verification metadata is a checksum catalog, not a resolved-version lock, but its findings are not suppressed: any HIGH/CRITICAL advisory (CVSS >= 7.0 or upstream HIGH/CRITICAL severity) in any scanned input fails the gate, including checksum-catalog-only matches. All lower-severity findings remain visible in the summary for triage. The scanner must report nonempty inventories for all three inputs, and missing, malformed, or errored coverage fails closed.
-
-Android's Gradle resolution floors cover lint and UTP configurations across Android subprojects, their buildscript classpaths, and Flutter's separately included Gradle plugin build. A local Maven POM routes the Android Gradle Plugin IDs used by this app and its Flutter plugins through one patched dependency graph; the init script enforces the same floors on Gradle project and buildscript configurations. Before invoking Gradle directly or through Flutter (which launches Gradle itself), install the repository init script into the active Gradle user home; the CI client-build job does this before verification and AAB packaging:
-
-```bash
-export GRADLE_USER_HOME="${GRADLE_USER_HOME:-$HOME/.gradle-streak-buddy}"
-scripts/ci/install-gradle-security-init.sh
-cd android
-./gradlew --no-daemon :app:verifySecurityDependencyFloors
-./gradlew --no-daemon :app:bundleRelease
-```
-
-The verified minimums are Guava `33.7.2-jre`, Netty `4.1.137.Final`, Bouncy Castle `1.85`, jose4j `0.9.6`, and JDOM `2.0.6.1`. `:app:verifySecurityDependencyFloors` checks all lint/UTP configurations, buildscript classpaths, and the Flutter included-build dependency configurations before writing the proof consumed by metadata normalization. The app's strict Gradle lock and dependency-verification checks remain enabled. `android/gradle.properties` aligns the Flutter included build's AGP input with the app's pinned AGP version.
+GitHub's `ubuntu-latest` runner already includes Docker. `CI / backend` uses it to run a disposable, slim local Supabase stack (Postgres, PostgREST, Auth, Kong, Mailpit, Edge Functions) inside that ephemeral VM — no hosted Supabase project and no Docker/Podman setup on developer machines is needed.
 
 ## Temporary material and cleanup
 
 Any downloaded/decode-to-disk signing asset or temporary keychain/profile exists only on its trusted ephemeral runner, with restrictive permissions. Cleanup runs on success, failure and cancellation (workflow `always()`/shell trap); secrets are masked and never printed, cached, summarized or uploaded as artifacts. Deploy jobs use only environment-scoped credentials and must not persist credentials in the workspace. CI artifacts contain public version/SHA/platform metadata only. Remote deployment is serialized per environment and must not be cancelled after migration mutation begins.
 
-This contract does not create workflows, provision GitHub protections/secrets, deploy remotely or upload store artifacts. Web remains build/artifact/isolated-preview only, not a production security boundary or production deployment target.
+## Maintainer provisioning checklist (external)
+
+Before enabling privileged jobs, configure these GitHub settings outside the repository:
+1. Branch protection on `main` requiring `CI / client`, `CI / backend`, and `CI / security`.
+2. Four protected GitHub Environments with **environment-scoped secrets only** (never repo/org-wide):
+   - `release-automation` (`RELEASE_APP_ID`, `RELEASE_APP_PRIVATE_KEY`) — restricted to `main`, required reviewer.
+   - `supabase-staging` (`SUPABASE_PROJECT_REF` var, `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`) — restricted to `main`.
+   - `supabase-production` (`SUPABASE_PROJECT_REF` var, `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`) — restricted to `main`, required reviewer.
+   - `mobile-internal` (Android keystore/passwords/alias, Google Play JSON; iOS cert/profile/ASC key) — restricted to protected `vX.Y.Z` tags, required reviewer.
+3. Web remains build/artifact/isolated-preview only — not a production security boundary or production deployment target.

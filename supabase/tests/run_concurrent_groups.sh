@@ -86,7 +86,7 @@ if grep -q 'invite_expired' "$TMP_DIR/join-revoke"; then
 else
   grep -q 'group_id' "$TMP_DIR/join-revoke"
   [[ "$(psql "$DB_URL" -X -Atq -c "SELECT count(*)=1 AND bool_and(revoked_at IS NOT NULL) FROM public.habit_group_invites WHERE code='RACE2346'")" == "t" ]]
-  [[ "$(psql "$DB_URL" -X -Atq -c "SELECT count(*)=1 FROM public.habit_group_members WHERE group_id='$GROUP_REVOKE' AND user_id='71000000-0000-4000-8000-000000000008' AND left_at IS NULL")" -eq 1 ]]
+  [[ "$(psql "$DB_URL" -X -Atq -c "SELECT count(*)=1 FROM public.habit_group_members WHERE group_id='$GROUP_REVOKE' AND user_id='71000000-0000-4000-8000-000000000008' AND left_at IS NULL")" == "t" ]]
 fi
 
 echo "PASS: concurrent habit-group last-place and revoke-vs-join races"

@@ -27,3 +27,8 @@ Cross-platform activity tracking and social streak application combining flexibl
 - Zero plaintext persistence/logging for Social Pulse writings; raw IP discarded at Edge Function boundary; Ed25519 seed stays strictly device-bound (ADR 005).
 - Habit streaks and reflection streaks stay strictly separate; no composite score and no cross-effect on shields (D10).
 - Repository conventions: Conventional Commits, branch-to-PR delivery via `gh`, spec-driven workflow.
+
+## CI, Security & Release Automation (Spec 007 / Issue #22)
+- **Five GitHub Actions workflows** (`docs/ci-and-releases.md`): `ci.yml` (`CI / client`, `CI / backend` slim local Supabase using GitHub's `ubuntu-latest` Docker daemon, `CI / security`), `release-version.yml` (Release Please PR automation via short-lived GitHub App token in `release-automation`), `deploy-backend-staging.yml` (exact CI-verified `main` SHA to `supabase-staging`), `deploy-backend-production.yml` (manual `workflow_dispatch`, exact staging-verified SHA behind `supabase-production` approval), and `release-platforms.yml` (parallel Android Play internal, iOS TestFlight, offline web artifact only).
+- **Credential isolation (ADR 019):** zero privileged credentials in PR jobs; all secrets scoped strictly to protected GitHub Environments (`release-automation`, `supabase-staging`, `supabase-production`, `mobile-internal`).
+- **Web posture:** build/artifact/preview-only; not production-hosted until browser key storage is redesigned and reviewed.
