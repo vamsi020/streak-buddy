@@ -83,6 +83,14 @@ run_quietly() {
     echo "$description failed; printing redacted error lines only:" >&2
     sed -E 's/eyJ[A-Za-z0-9._-]+/<redacted-jwt>/g; s/(sb_secret|sb_publishable|sbp)_[A-Za-z0-9_-]+/<redacted-key>/g' "$work_dir/command.log" \
       | grep -iE 'error|unknown|invalid|flag|failed|cannot|no such|config\.toml' | tail -n 10 >&2 || true
+    if command -v ss >/dev/null 2>&1; then
+      echo "Listening Supabase ports:" >&2
+      ss -H -ltn '( sport = :54321 or sport = :54322 or sport = :54324 )' >&2 || true
+    fi
+    if command -v docker >/dev/null 2>&1; then
+      echo "Docker containers:" >&2
+      docker ps -a --format '{{.Names}} {{.Status}} {{.Ports}}' >&2 || true
+    fi
     return 1
   fi
 }
