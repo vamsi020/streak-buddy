@@ -180,5 +180,10 @@ if (( ! ready )); then
 fi
 
 printf '%s\n' 'Running local-stack end-to-end checks.'
-timeout --foreground 20m ./scripts/run-local-e2e.sh
+if ! timeout --foreground 20m ./scripts/run-local-e2e.sh; then
+  echo 'E2E failed; printing redacted Edge Functions log lines:' >&2
+  sed -E 's/eyJ[A-Za-z0-9._-]+/<redacted-jwt>/g; s/(sb_secret|sb_publishable|sbp)_[A-Za-z0-9_-]+/<redacted-key>/g' "$work_dir/functions.log" 2>/dev/null \
+    | tail -n 20 >&2 || true
+  exit 1
+fi
 printf '%s\n' 'Disposable local Supabase integration checks passed.'

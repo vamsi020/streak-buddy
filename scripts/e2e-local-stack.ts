@@ -2551,7 +2551,7 @@ try {
   );
   assert(
     bystanderBind.status === 200,
-    "E2E bystander account is bound for deletion-isolation checks",
+    `E2E bystander account is bound for deletion-isolation checks (HTTP ${bystanderBind.status}: ${bystanderBind.data?.error?.code ?? bystanderBind.data?.code ?? "no-code"})`,
   );
 
   // 3. Bind source device key (primary on source).
