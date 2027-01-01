@@ -29,7 +29,7 @@ bash scripts/ci/test-release-contract.sh
 
 The protected default branch requires these stable check names:
 
-- `CI / client` — Flutter validation and unsigned Android/iOS plus web builds.
+- `CI / client` — Flutter validation and unsigned Android/iOS plus web builds when a PR changes client, platform, dependency, asset, test, or shared build-contract paths. Backend/workflow/docs-only PRs deterministically skip these expensive jobs and still require backend and security checks. Pushes to `main` always run the full client builds to establish exact-commit evidence.
 - `CI / backend` — disposable local Supabase, SQL/RLS, Deno and local integration checks.
 - `CI / security` — secret, dependency and workflow/action security checks.
 
