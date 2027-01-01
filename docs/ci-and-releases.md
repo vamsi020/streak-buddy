@@ -87,7 +87,7 @@ In CI, Gradle maps `ORG_GRADLE_PROJECT_androidReleaseStoreFile`, `ORG_GRADLE_PRO
 | --- | --- | --- |
 | `.github/workflows/ci.yml` | PRs & pushes to `main` | `CI / client` (Flutter codegen/analyze/test, unsigned AAB, no-codesign iOS, offline web), `CI / backend` (slim runner-local Supabase + SQL/RLS + Deno + E2E), `CI / security` (Gitleaks, Trivy, OSV on `pubspec.lock`, `zizmor`, `actionlint`). |
 | `.github/workflows/release-version.yml` | Pushes to `main` | Runs Release Please using a short-lived GitHub App token from `release-automation` to open/update one reviewed release PR (`pubspec.yaml` + `CHANGELOG.md`). Merging creates the `vX.Y.Z` tag. |
-| `.github/workflows/deploy-backend-staging.yml` | Successful `CI` push on `main` | Serialized deploy of migrations and Edge Functions for the exact CI-verified SHA to `supabase-staging`. |
+| `.github/workflows/deploy-backend-staging.yml` | Successful `CI` push on `main` or manual `main` run | Serialized deploy of migrations and Edge Functions to `supabase-staging`; both paths verify successful CI for the exact immutable `main` commit. |
 | `.github/workflows/deploy-backend-production.yml` | Manual `workflow_dispatch` | Verifies exact 40-char SHA passed `main` CI and staging deploy, pauses for `supabase-production` approval, then deploys migrations and Edge Functions. |
 | `.github/workflows/release-platforms.yml` | Tag `vX.Y.Z` | Validates tag/pubspec/SHA/build-number tuple, then builds Android (Play internal), iOS (TestFlight), and web (offline artifact only) in parallel. Mobile upload steps fail closed until store signing/upload credentials and Fastlane/ExportOptions are provisioned. |
 

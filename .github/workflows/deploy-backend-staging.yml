@@ -1,6 +1,7 @@
 name: Deploy backend staging
 
 on:
+  workflow_dispatch:
   workflow_run: # zizmor: ignore[dangerous-triggers] -- gated to same-repo main push success + protected supabase-staging env
     workflows:
       - CI
@@ -11,19 +12,65 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: supabase-staging
   cancel-in-progress: false
 
 jobs:
+  verify-ci:
+    name: verify CI evidence
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      target_sha: ${{ steps.verify.outputs.target_sha }}
+    steps:
+      - name: Verify immutable main-branch CI evidence
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          WORKFLOW_RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          WORKFLOW_DISPATCH_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == 'workflow_dispatch' ]]; then
+            target_sha="$WORKFLOW_DISPATCH_SHA"
+          elif [[ "$EVENT_NAME" == 'workflow_run' ]]; then
+            target_sha="$WORKFLOW_RUN_SHA"
+          else
+            echo 'Unsupported deployment trigger.' >&2
+            exit 1
+          fi
+          if [[ ! "$target_sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo 'Deployment SHA must be a full 40-character lowercase commit SHA.' >&2
+            exit 1
+          fi
+          ci_ok="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$target_sha&event=push&branch=main&per_page=20" \
+            --jq '[.workflow_runs[] | select(.status == "completed" and .conclusion == "success")] | length')"
+          if [[ "${ci_ok:-0}" -lt 1 ]]; then
+            echo "Commit $target_sha does not have a successful main-branch CI run." >&2
+            exit 1
+          fi
+          echo "target_sha=$target_sha" >> "$GITHUB_OUTPUT"
+
   deploy-staging:
     name: deploy staging
-    if: >-
-      github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_branch == 'main' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      github.event.workflow_run.conclusion == 'success'
+    needs:
+      - verify-ci
     runs-on: ubuntu-latest
     environment: supabase-staging
     timeout-minutes: 30
@@ -33,12 +80,12 @@ jobs:
       - name: Check out the exact CI-verified commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ needs.verify-ci.outputs.target_sha }}
           persist-credentials: false
 
       - name: Verify immutable commit SHA and required staging inputs
         env:
-          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+          TARGET_SHA: ${{ needs.verify-ci.outputs.target_sha }}
           SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
@@ -59,7 +106,7 @@ jobs:
 
       - name: Push migrations and deploy Edge Functions to staging
         env:
-          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+          TARGET_SHA: ${{ needs.verify-ci.outputs.target_sha }}
           SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
