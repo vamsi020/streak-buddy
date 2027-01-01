@@ -19,8 +19,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: detect client changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      client: ${{ steps.paths.outputs.client }}
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Classify changed paths
+        id: paths
+        uses: dorny/paths-filter@de90cc6fb38fc0963ad72b210f1f284cd68cea36 # v3.0.2
+        with:
+          predicate-quantifier: some
+          filters: |
+            client:
+              - 'lib/**'
+              - 'assets/**'
+              - 'test/**'
+              - 'integration_test/**'
+              - 'android/**'
+              - 'ios/**'
+              - 'web/**'
+              - 'pubspec.yaml'
+              - 'pubspec.lock'
+              - 'analysis_options.yaml'
+              - '.metadata'
+              - 'scripts/ci/release-contract.sh'
+
   client-build:
     name: client builds (Android and web)
+    needs: changes
+    if: >-
+      github.event_name == 'push' || needs.changes.outputs.client == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -135,9 +168,11 @@ jobs:
 
   ios-build:
     name: client build (iOS)
+    needs: changes
     if: >-
-      github.event_name != 'pull_request' ||
-      github.event.pull_request.user.login != 'dependabot[bot]'
+      github.event_name == 'push' ||
+      (needs.changes.outputs.client == 'true' &&
+       github.event.pull_request.user.login != 'dependabot[bot]')
     runs-on: macos-15
     timeout-minutes: 60
     permissions:
@@ -203,6 +238,7 @@ jobs:
     name: client
     if: always()
     needs:
+      - changes
       - client-build
       - ios-build
     runs-on: ubuntu-latest
@@ -219,6 +255,7 @@ jobs:
         env:
           ANDROID_WEB_RESULT: ${{ needs.client-build.result }}
           IOS_RESULT: ${{ needs.ios-build.result }}
+          CLIENT_CHANGED: ${{ needs.changes.outputs.client }}
           IS_DEPENDABOT_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]' }}
         shell: bash
         run: scripts/ci/require-client-checks.sh

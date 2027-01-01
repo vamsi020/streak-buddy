@@ -6,6 +6,16 @@ set -euo pipefail
 android_web_result="${ANDROID_WEB_RESULT:-}"
 ios_result="${IOS_RESULT:-}"
 is_dependabot_pr="${IS_DEPENDABOT_PR:-false}"
+client_changed="${CLIENT_CHANGED:-true}"
+
+# Backend/workflow/docs-only pull requests do not need full platform builds.
+if [[ "$client_changed" == false ]]; then
+  [[ "$android_web_result" == skipped && "$ios_result" == skipped ]] || {
+    echo 'Client jobs must be skipped when no client paths changed.' >&2
+    exit 1
+  }
+  exit 0
+fi
 
 [[ "$android_web_result" == success ]] || {
   echo "Android/web client check did not pass: $android_web_result" >&2
