@@ -15,6 +15,7 @@ This document freezes the shared metadata and trust contracts for the GitHub Act
 `scripts/ci/release-contract.sh` is the canonical local/CI interface:
 
 ```bash
+scripts/ci/release-contract.sh version
 scripts/ci/release-contract.sh validate-release \
   --tag "$GITHUB_REF_NAME" --tag-sha "$RESOLVED_TAG_SHA" \
   --sha "$GITHUB_SHA" --build-number "$GITHUB_RUN_NUMBER"
@@ -23,7 +24,9 @@ scripts/ci/release-contract.sh web-metadata --sha "$GITHUB_SHA" \
 bash scripts/ci/test-release-contract.sh
 ```
 
-`validate-release` reads `pubspec.yaml` by default, verifies the tag/version/SHA tuple and build number, and prints only validated public metadata. `web-metadata` emits (or writes) the two web provenance fields. Validation errors are static and never reproduce the rejected value. These helpers validate input consistency; workflow jobs remain responsible for resolving the tag to its actual commit and checking backend deployment evidence.
+`version` prints the validated semantic `X.Y.Z` version from `pubspec.yaml`. `validate-release` reads `pubspec.yaml` by default, verifies the tag/version/SHA tuple and build number, and prints only validated public metadata. `web-metadata` emits (or writes) the two web provenance fields. Validation errors are static and never reproduce the rejected value. These helpers validate input consistency; workflow jobs remain responsible for resolving the tag to its actual commit and checking backend deployment evidence.
+
+Shared Flutter/Dart/Xcode toolchain setup and version reading live in the local composite action `.github/actions/setup-flutter/action.yml`, reused across `ci.yml` and `release-platforms.yml`. Remote Supabase migration and Edge Function deployment logic lives in `scripts/ci/deploy-supabase.sh`, reused across staging and production deploy workflows.
 
 ## Required checks and trust boundaries
 
@@ -88,8 +91,8 @@ In CI, Gradle maps `ORG_GRADLE_PROJECT_androidReleaseStoreFile`, `ORG_GRADLE_PRO
 | `.github/workflows/ci.yml` | PRs & pushes to `main` | `CI / client` (Flutter codegen/analyze/test, unsigned AAB, no-codesign iOS, offline web), `CI / backend` (slim runner-local Supabase + SQL/RLS + Deno + E2E), `CI / security` (Gitleaks, Trivy, OSV on `pubspec.lock`, `zizmor`, `actionlint`). |
 | `.github/workflows/release-version.yml` | Pushes to `main` | Runs Release Please using a short-lived GitHub App token from `release-automation` to open/update one reviewed release PR (`pubspec.yaml` + `CHANGELOG.md`). Merging creates the `vX.Y.Z` tag. |
 | `.github/workflows/deploy-backend-staging.yml` | Successful `CI` push on `main` or manual `main` run | Serialized deploy of migrations and Edge Functions to `supabase-staging`; both paths verify successful CI for the exact immutable `main` commit. |
-| `.github/workflows/deploy-backend-production.yml` | Manual `workflow_dispatch` | Verifies exact 40-char SHA passed `main` CI and staging deploy, pauses for `supabase-production` approval, then deploys migrations and Edge Functions. |
-| `.github/workflows/release-platforms.yml` | Tag `vX.Y.Z` | Validates tag/pubspec/SHA/build-number tuple, then builds Android (Play internal), iOS (TestFlight), and web (offline artifact only) in parallel. Mobile upload steps fail closed until store signing/upload credentials and Fastlane/ExportOptions are provisioned. |
+| `.github/workflows/deploy-backend-production.yml` | Manual `workflow_dispatch` | Verifies exact 40-char SHA passed `main` CI and staging deploy (`workflow_run` or `workflow_dispatch`), pauses for `supabase-production` approval, then deploys migrations and Edge Functions via `scripts/ci/deploy-supabase.sh`. |
+| `.github/workflows/release-platforms.yml` | Tag `vX.Y.Z` | Validates tag/pubspec/SHA/build-number tuple and builds the offline web release artifact. Android (Play internal) and iOS (TestFlight) jobs are gated behind repository variable `ENABLE_MOBILE_STORE_UPLOADS=true` and fail closed until store signing/upload credentials and Fastlane/ExportOptions are provisioned. |
 
 ## Backend runner note
 

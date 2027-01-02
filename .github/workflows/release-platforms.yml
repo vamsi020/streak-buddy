@@ -56,6 +56,8 @@ jobs:
     name: android (Play internal)
     needs:
       - validate-release
+    # Enable this repository variable once Play/Fastlane upload and signing are provisioned.
+    if: vars.ENABLE_MOBILE_STORE_UPLOADS == 'true'
     runs-on: ubuntu-latest
     environment: mobile-internal
     timeout-minutes: 60
@@ -68,12 +70,8 @@ jobs:
           ref: ${{ needs.validate-release.outputs.commit_sha }}
           persist-credentials: false
 
-      - name: Install pinned Flutter SDK
-        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
-        with:
-          flutter-version: 3.50.4
-          channel: stable
-          cache: false
+      - name: Setup pinned Flutter toolchain
+        uses: ./.github/actions/setup-flutter
 
       - name: Install pinned Java toolchain
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -116,7 +114,6 @@ jobs:
           trap 'rm -f "$keystore" "$play_json"' EXIT
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
           printf '%s' "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" > "$play_json"
-          flutter pub get --enforce-lockfile
           ORG_GRADLE_PROJECT_androidReleaseStoreFile="$keystore" \
           ORG_GRADLE_PROJECT_androidReleaseStorePassword="$ANDROID_KEYSTORE_PASSWORD" \
           ORG_GRADLE_PROJECT_androidReleaseKeyAlias="$ANDROID_KEY_ALIAS" \
@@ -144,6 +141,8 @@ jobs:
     name: ios (TestFlight)
     needs:
       - validate-release
+    # Enable this repository variable once Apple signing and ExportOptions.plist are provisioned.
+    if: vars.ENABLE_MOBILE_STORE_UPLOADS == 'true'
     runs-on: macos-15
     environment: mobile-internal
     timeout-minutes: 60
@@ -156,19 +155,10 @@ jobs:
           ref: ${{ needs.validate-release.outputs.commit_sha }}
           persist-credentials: false
 
-      - name: Select and verify Xcode 16.4
-        shell: bash
-        run: |
-          set -euo pipefail
-          sudo xcode-select --switch /Applications/Xcode_16.4.app/Contents/Developer
-          xcodebuild -version
-
-      - name: Install pinned Flutter SDK
-        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+      - name: Setup pinned Flutter and Xcode toolchains
+        uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.4
-          channel: stable
-          cache: false
+          xcode-version: '16.4'
 
       - name: Verify iOS signing and App Store Connect inputs
         env:
@@ -224,12 +214,8 @@ jobs:
           ref: ${{ needs.validate-release.outputs.commit_sha }}
           persist-credentials: false
 
-      - name: Install pinned Flutter SDK
-        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
-        with:
-          flutter-version: 3.50.4
-          channel: stable
-          cache: false
+      - name: Setup pinned Flutter toolchain
+        uses: ./.github/actions/setup-flutter
 
       - name: Build offline Flutter web release artifact
         env:
@@ -238,7 +224,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          flutter pub get --enforce-lockfile
           flutter build web --release --no-pub --build-name="$RELEASE_VERSION"
           scripts/ci/release-contract.sh web-metadata \
             --sha "$COMMIT_SHA" --output build/web/release-metadata.json

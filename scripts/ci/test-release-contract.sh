@@ -21,6 +21,8 @@ sha='0123456789abcdef0123456789abcdef01234567'
 other_sha='1123456789abcdef0123456789abcdef01234567'
 
 # Matching tag, pubspec version, resolved tag commit and positive CI run number.
+[[ "$("$contract" version --pubspec "$fixture")" == '1.2.3' ]]
+reject "$contract" version --pubspec "$invalid_fixture"
 metadata=$("$contract" validate-release --pubspec "$fixture" --tag v1.2.3 \
   --tag-sha "$sha" --sha "$sha" --build-number 27)
 [[ "$metadata" == '{"version":"1.2.3","commit_sha":"0123456789abcdef0123456789abcdef01234567","native_build_number":27}' ]]
