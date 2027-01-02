@@ -3,7 +3,7 @@ id: 008-built-in-github-token-release-automation-and-manual-platform
 title: Built-in GITHUB_TOKEN Release Automation and Manual Platform Dispatch
 status: in_progress
 created: 2027-01-02T13:51:26.063Z
-updated: 2027-01-02T14:07:13.389Z
+updated: 2027-01-02T14:12:36.427Z
 issue: 35
 ---
 
@@ -167,9 +167,9 @@ Rejected:
 
 ## Documentation impact
 
-- ADR 021 records the built-in token decision and deferred provider idempotency; ADR 020 is superseded and ADR 019 remains accepted for environment isolation.
-- Update docs/ci-and-releases.md with implemented behavior, PR approval, manual dispatch, bootstrap caveats and external configuration checklist.
-- Update .open-factory/context.md once implementation is verified.
+- ADR 021 records the built-in token decision and deferred provider idempotency; ADR 020 is superseded and ADR 019 remains accepted for environment isolation. ADR 022 records the subsequent protection configuration and clarifies ADR 021’s historical context.
+- docs/ci-and-releases.md and README.md describe implemented behavior, PR approval, manual dispatch, bootstrap caveats and external configuration prerequisites.
+- .open-factory/context.md records delivered release behavior and mutable external trust boundaries.
 - No active product domain update is required: release infrastructure is outside cloud-sync and offline-core behavior.
 
 ## Rollout and rollback
