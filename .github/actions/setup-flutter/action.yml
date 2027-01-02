@@ -1,0 +1,78 @@
+name: Setup pinned Flutter toolchain
+description: >-
+  Install the pinned Flutter SDK, optionally select and verify Xcode, verify
+  exact Flutter/Dart versions, resolve locked dependencies, and output the
+  shared semantic version from pubspec.yaml.
+
+inputs:
+  flutter-version:
+    description: Exact Flutter SDK version to install and assert
+    required: false
+    default: '3.50.4'
+  dart-version-prefix:
+    description: Expected Dart stable major.minor prefix (for example 3.14)
+    required: false
+    default: '3.14'
+  xcode-version:
+    description: Optional exact Xcode version to select and assert on macOS (for example 16.4)
+    required: false
+    default: ''
+  pub-get:
+    description: Whether to run flutter pub get --enforce-lockfile
+    required: false
+    default: 'true'
+
+outputs:
+  version:
+    description: Semantic version X.Y.Z read from pubspec.yaml via scripts/ci/release-contract.sh
+    value: ${{ steps.artifact-version.outputs.version }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install pinned Flutter SDK
+      uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+      with:
+        flutter-version: ${{ inputs.flutter-version }}
+        channel: stable
+        cache: false
+
+    - name: Select and verify pinned Xcode
+      if: inputs.xcode-version != ''
+      env:
+        EXPECTED_XCODE_VERSION: ${{ inputs.xcode-version }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        sudo xcode-select --switch "/Applications/Xcode_${EXPECTED_XCODE_VERSION}.app/Contents/Developer"
+        xcode_version="$(xcodebuild -version)"
+        printf '%s\n' "$xcode_version"
+        [[ "${xcode_version%%$'\n'*}" == "Xcode ${EXPECTED_XCODE_VERSION}" ]]
+
+    - name: Verify pinned Flutter and Dart toolchains
+      env:
+        EXPECTED_FLUTTER_VERSION: ${{ inputs.flutter-version }}
+        EXPECTED_DART_PREFIX: ${{ inputs.dart-version-prefix }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        flutter_version="$(flutter --version --machine | python3 -c 'import json,sys; print(json.load(sys.stdin)["frameworkVersion"])')"
+        [[ "$flutter_version" == "$EXPECTED_FLUTTER_VERSION" ]]
+        dart_version="$(dart --version 2>&1)"
+        [[ "$dart_version" =~ ^Dart\ SDK\ version:\ ${EXPECTED_DART_PREFIX//./\\.}\.[0-9]+\ \(stable\) ]]
+        flutter --version
+        printf '%s\n' "$dart_version"
+
+    - name: Resolve locked Dart dependencies
+      if: inputs.pub-get == 'true'
+      shell: bash
+      run: flutter pub get --enforce-lockfile
+
+    - name: Read shared artifact version
+      id: artifact-version
+      shell: bash
+      run: |
+        set -euo pipefail
+        version="$(scripts/ci/release-contract.sh version)"
+        [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+        echo "version=$version" >> "$GITHUB_OUTPUT"

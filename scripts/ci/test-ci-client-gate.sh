@@ -37,6 +37,7 @@ expect_result fail cancelled skipped false false
 # The exemption must be implemented by skipping the entire macOS job for
 # Dependabot, rather than by downgrading a generic cancelled result.
 grep -Fq "github.event.pull_request.user.login != 'dependabot[bot]'" "$workflow"
+grep -Fq "CLIENT_CHANGED: \${{ github.event_name == 'push' || needs.changes.outputs.client == 'true' }}" "$workflow"
 grep -Fq 'run: scripts/ci/require-client-checks.sh' "$workflow"
 ! grep -Fq 'IOS_RESULT" == cancelled' "$workflow"
 

@@ -47,7 +47,10 @@ jobs:
               - 'pubspec.lock'
               - 'analysis_options.yaml'
               - '.metadata'
+              - '.github/actions/**'
+              - '.github/workflows/ci.yml'
               - 'scripts/ci/release-contract.sh'
+              - 'scripts/ci/require-client-checks.sh'
 
   client-build:
     name: client builds (Android and web)
@@ -66,35 +69,9 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install pinned Flutter SDK
-        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
-        with:
-          flutter-version: 3.50.4
-          channel: stable
-          cache: false
-
-      - name: Verify pinned Flutter and Dart toolchains
-        shell: bash
-        run: |
-          set -euo pipefail
-          flutter_version="$(flutter --version --machine | python3 -c 'import json,sys; print(json.load(sys.stdin)["frameworkVersion"])')"
-          [[ "$flutter_version" == '3.50.4' ]]
-          dart_version="$(dart --version 2>&1)"
-          [[ "$dart_version" =~ ^Dart\ SDK\ version:\ 3\.14\.[0-9]+\ \(stable\) ]]
-          flutter --version
-          printf '%s\n' "$dart_version"
-
-      - name: Resolve locked Dart dependencies
-        run: flutter pub get --enforce-lockfile
-
-      - name: Read shared artifact version
-        id: artifact-version
-        shell: bash
-        run: |
-          set -euo pipefail
-          version="$(sed -nE 's/^version:[[:space:]]*([0-9]+\.[0-9]+\.[0-9]+)(\+[0-9]+)?[[:space:]]*$/\1/p' pubspec.yaml | head -n 1)"
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Setup pinned Flutter toolchain
+        id: flutter
+        uses: ./.github/actions/setup-flutter # zizmor: ignore[self-repository] -- pinned actionlint does not yet accept $/... syntax
 
       - name: Check generated Dart code is current
         shell: bash
@@ -153,7 +130,7 @@ jobs:
       - name: Upload unsigned Android diagnostic artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: client-${{ steps.artifact-version.outputs.version }}-android-${{ github.sha }}
+          name: client-${{ steps.flutter.outputs.version }}-android-${{ github.sha }}
           path: build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 7
@@ -161,7 +138,7 @@ jobs:
       - name: Upload offline web diagnostic artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: client-${{ steps.artifact-version.outputs.version }}-web-${{ github.sha }}
+          name: client-${{ steps.flutter.outputs.version }}-web-${{ github.sha }}
           path: build/web/
           if-no-files-found: error
           retention-days: 7
@@ -184,44 +161,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install pinned Flutter SDK
-        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+      - name: Setup pinned Flutter and Xcode toolchains
+        id: flutter
+        uses: ./.github/actions/setup-flutter # zizmor: ignore[self-repository] -- pinned actionlint does not yet accept $/... syntax
         with:
-          flutter-version: 3.50.4
-          channel: stable
-          cache: false
-
-      - name: Select and verify Xcode 16.4
-        shell: bash
-        run: |
-          set -euo pipefail
-          sudo xcode-select --switch /Applications/Xcode_16.4.app/Contents/Developer
-          xcode_version="$(xcodebuild -version)"
-          printf '%s\n' "$xcode_version"
-          [[ "${xcode_version%%$'\n'*}" == 'Xcode 16.4' ]]
-
-      - name: Verify pinned Flutter and Dart toolchains
-        shell: bash
-        run: |
-          set -euo pipefail
-          flutter_version="$(flutter --version --machine | python3 -c 'import json,sys; print(json.load(sys.stdin)["frameworkVersion"])')"
-          [[ "$flutter_version" == '3.50.4' ]]
-          dart_version="$(dart --version 2>&1)"
-          [[ "$dart_version" =~ ^Dart\ SDK\ version:\ 3\.14\.[0-9]+\ \(stable\) ]]
-          flutter --version
-          printf '%s\n' "$dart_version"
-
-      - name: Resolve locked Dart dependencies
-        run: flutter pub get --enforce-lockfile
-
-      - name: Read shared artifact version
-        id: artifact-version
-        shell: bash
-        run: |
-          set -euo pipefail
-          version="$(sed -nE 's/^version:[[:space:]]*([0-9]+\.[0-9]+\.[0-9]+)(\+[0-9]+)?[[:space:]]*$/\1/p' pubspec.yaml | head -n 1)"
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          xcode-version: '16.4'
 
       - name: Build iOS release without codesigning
         run: flutter build ios --release --no-codesign --no-pub
@@ -229,7 +173,7 @@ jobs:
       - name: Upload unsigned iOS diagnostic artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: client-${{ steps.artifact-version.outputs.version }}-ios-${{ github.sha }}
+          name: client-${{ steps.flutter.outputs.version }}-ios-${{ github.sha }}
           path: build/ios/iphoneos/Runner.app/
           if-no-files-found: error
           retention-days: 7
@@ -255,7 +199,7 @@ jobs:
         env:
           ANDROID_WEB_RESULT: ${{ needs.client-build.result }}
           IOS_RESULT: ${{ needs.ios-build.result }}
-          CLIENT_CHANGED: ${{ needs.changes.outputs.client }}
+          CLIENT_CHANGED: ${{ github.event_name == 'push' || needs.changes.outputs.client == 'true' }}
           IS_DEPENDABOT_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]' }}
         shell: bash
         run: scripts/ci/require-client-checks.sh

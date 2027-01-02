@@ -10,6 +10,7 @@ fail() {
 usage() {
   cat >&2 <<'USAGE'
 Usage:
+  scripts/ci/release-contract.sh version [--pubspec FILE]
   scripts/ci/release-contract.sh validate-release --tag TAG --tag-sha SHA --sha SHA --build-number NUMBER [--pubspec FILE]
   scripts/ci/release-contract.sh web-metadata --sha SHA [--pubspec FILE] [--output FILE]
   scripts/ci/release-contract.sh signing-mode
@@ -64,6 +65,16 @@ command=${1-}
 shift
 
 case "$command" in
+  version)
+    pubspec='pubspec.yaml'
+    while (($#)); do
+      case "$1" in
+        --pubspec) (($# >= 2)) || usage; pubspec=$2; shift 2 ;;
+        *) usage ;;
+      esac
+    done
+    read_semver "$pubspec"
+    ;;
   validate-release)
     tag='' tag_sha='' sha='' build_number='' pubspec='pubspec.yaml'
     while (($#)); do
