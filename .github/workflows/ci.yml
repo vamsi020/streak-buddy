@@ -29,11 +29,17 @@ jobs:
       contents: read
       pull-requests: read
     steps:
+      # Push comparisons use Git and need the previous commit available locally.
+      - name: Check out source without a persisted token
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
       - name: Classify changed paths
         id: paths
         uses: dorny/paths-filter@de90cc6fb38fc0963ad72b210f1f284cd68cea36 # v3.0.2
         with:
-          predicate-quantifier: some
           filters: |
             client:
               - 'lib/**'
@@ -281,9 +287,11 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Test CI and dependency security scan contracts
+      - name: Test CI, release workflow, and dependency security scan contracts
         run: |
           bash scripts/ci/test-ci-client-gate.sh
+          bash scripts/ci/test-release-workflows.sh
+          python3 test/release-version/test_release_version_contract.py
           python3 scripts/ci/test-summarize-osv-report.py
 
       - name: Install pinned Go toolchain for history scanning
