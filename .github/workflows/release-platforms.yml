@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - v*.*.*
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -24,6 +25,18 @@ jobs:
       commit_sha: ${{ steps.validate.outputs.commit_sha }}
       build_number: ${{ steps.validate.outputs.build_number }}
     steps:
+      # Dispatch accepts branch refs too; reject them before any checkout or environment.
+      - name: Require a tag ref
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$REF_TYPE" != tag ]]; then
+            echo 'Release requires a tag ref.' >&2
+            exit 1
+          fi
+
       - name: Check out release tag without a persisted token
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
