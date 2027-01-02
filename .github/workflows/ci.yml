@@ -71,7 +71,7 @@ jobs:
 
       - name: Setup pinned Flutter toolchain
         id: flutter
-        uses: ./.github/actions/setup-flutter
+        uses: ./.github/actions/setup-flutter # zizmor: ignore[self-repository] -- pinned actionlint does not yet accept $/... syntax
 
       - name: Check generated Dart code is current
         shell: bash
@@ -163,7 +163,7 @@ jobs:
 
       - name: Setup pinned Flutter and Xcode toolchains
         id: flutter
-        uses: ./.github/actions/setup-flutter
+        uses: ./.github/actions/setup-flutter # zizmor: ignore[self-repository] -- pinned actionlint does not yet accept $/... syntax
         with:
           xcode-version: '16.4'
 

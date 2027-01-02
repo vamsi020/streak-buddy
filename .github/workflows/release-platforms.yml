@@ -71,7 +71,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup pinned Flutter toolchain
-        uses: ./.github/actions/setup-flutter
+        uses: ./.github/actions/setup-flutter # zizmor: ignore[self-repository] -- pinned actionlint does not yet accept $/... syntax
 
       - name: Install pinned Java toolchain
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -156,7 +156,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup pinned Flutter and Xcode toolchains
-        uses: ./.github/actions/setup-flutter
+        uses: ./.github/actions/setup-flutter # zizmor: ignore[self-repository] -- pinned actionlint does not yet accept $/... syntax
         with:
           xcode-version: '16.4'
 
@@ -215,7 +215,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup pinned Flutter toolchain
-        uses: ./.github/actions/setup-flutter
+        uses: ./.github/actions/setup-flutter # zizmor: ignore[self-repository] -- pinned actionlint does not yet accept $/... syntax
 
       - name: Build offline Flutter web release artifact
         env:
