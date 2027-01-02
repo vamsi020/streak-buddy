@@ -291,6 +291,7 @@ jobs:
         run: |
           bash scripts/ci/test-ci-client-gate.sh
           bash scripts/ci/test-release-workflows.sh
+          python3 test/release-version/test_release_version_contract.py
           python3 scripts/ci/test-summarize-osv-report.py
 
       - name: Install pinned Go toolchain for history scanning

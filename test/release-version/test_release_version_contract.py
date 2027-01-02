@@ -18,10 +18,6 @@ ROOT = Path(__file__).resolve().parents[2]
 CONFIG_PATH = ROOT / ".release-please-config.json"
 MANIFEST_PATH = ROOT / ".release-please-manifest.json"
 FIXTURE_PATH = Path(__file__).with_name("commits.json")
-APP_TOKEN_ACTION = (
-    "actions/create-github-app-token@"
-    "acaece7d8da19e4b5d04e168913c70a76932682e"
-)
 RELEASE_PLEASE_ACTION = (
     "googleapis/release-please-action@"
     "27f1e904f8f8f51ba798e71484ab92895a74d0dc"
@@ -29,10 +25,9 @@ RELEASE_PLEASE_ACTION = (
 
 
 def assert_push_main_only(test: unittest.TestCase, text: str) -> None:
-    test.assertRegex(
-        text,
-        r"(?ms)^on:\s*\n\s+push:\s*\n\s+branches:\s*\n\s+- main(?:\s|$)",
-    )
+    trigger = re.search(r"(?ms)^on:\n(.*?)(?=^\S|\Z)", text)
+    test.assertIsNotNone(trigger, "workflow trigger missing")
+    test.assertEqual(trigger.group(1).strip(), "push:\n    branches:\n      - main")
 
 
 def bump_for_conventional_commit(message: str) -> str | None:
@@ -113,9 +108,11 @@ class ReleaseVersionContractTest(unittest.TestCase):
             package["pull-request-title-pattern"], "chore: release v${version}"
         )
         self.assertTrue(self.config["always-update"])
-        self.assertEqual(self.manifest, {".": "1.0.0"})
+        self.assertEqual(set(self.manifest), {"."})
+        stable_version = r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
+        self.assertIsNotNone(re.fullmatch(stable_version, self.manifest["."]))
         pubspec_version = re.search(
-            r"^version:\s*([0-9]+\.[0-9]+\.[0-9]+)(?:\+[0-9]+)?\s*$",
+            rf"^version:[ \t]*({stable_version})(?:\+[0-9]+)?[ \t]*$",
             (ROOT / "pubspec.yaml").read_text(),
             re.MULTILINE,
         )
@@ -174,68 +171,57 @@ class ReleaseVersionContractTest(unittest.TestCase):
         # default Release Please precedence over the 1.0.0 manifest baseline.
         self.assertIsNone(
             release_pr_candidate(
-                self.manifest["."],
+                "1.0.0",
                 ["chore(ci): freeze release contracts and signing rules"],
             )
         )
         self.assertEqual(
-            release_pr_candidate(self.manifest["."], ["feat: first worthy change"])[
+            release_pr_candidate("1.0.0", ["feat: first worthy change"])[
                 "version"
             ],
             "1.1.0",
         )
         self.assertEqual(
-            release_pr_candidate(self.manifest["."], ["fix: first worthy fix"])[
+            release_pr_candidate("1.0.0", ["fix: first worthy fix"])[
                 "version"
             ],
             "1.0.1",
         )
         self.assertEqual(
-            release_pr_candidate(self.manifest["."], ["docs!: first breaking change"])[
+            release_pr_candidate("1.0.0", ["docs!: first breaking change"])[
                 "version"
             ],
             "2.0.0",
         )
 
-    def test_release_workflow_is_trusted_push_only_and_uses_frozen_app_token(self) -> None:
-        assert_push_main_only(self, self.release_workflow_text)
-        self.assertNotRegex(self.release_workflow_text, r"(?m)^\s+(?:pull_request|workflow_dispatch):")
-        self.assertIn(
-            "  release-please:\n"
-            "    name: Open or update the reviewed release PR\n"
-            "    runs-on: ubuntu-latest\n"
-            "    environment: release-automation\n",
-            self.release_workflow_text,
-        )
-        self.assertIn(
-            "  release-please:\n"
-            "    name: Open or update the reviewed release PR\n"
-            "    runs-on: ubuntu-latest\n"
-            "    environment: release-automation\n",
-            self.release_workflow_text,
-        )
-        self.assertRegex(
-            self.release_workflow_text,
-            r"(?ms)^permissions:\s*\n\s+contents:\s*read(?:\s|$)",
-        )
-        self.assertIn(f"uses: {APP_TOKEN_ACTION}", self.release_workflow_text)
-        self.assertIn(f"uses: {RELEASE_PLEASE_ACTION}", self.release_workflow_text)
-        self.assertIn("app-id: ${{ secrets.RELEASE_APP_ID }}", self.release_workflow_text)
-        self.assertIn(
-            "private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}",
-            self.release_workflow_text,
-        )
-        self.assertIn("permission-contents: write", self.release_workflow_text)
-        self.assertIn("permission-issues: write", self.release_workflow_text)
-        self.assertIn("permission-pull-requests: write", self.release_workflow_text)
-        self.assertIn("permission-metadata: read", self.release_workflow_text)
-        self.assertIn("repositories: ${{ github.event.repository.name }}", self.release_workflow_text)
-        self.assertIn("token: ${{ steps.release-token.outputs.token }}", self.release_workflow_text)
-        self.assertIn("config-file: .release-please-config.json", self.release_workflow_text)
-        self.assertIn("manifest-file: .release-please-manifest.json", self.release_workflow_text)
-        self.assertEqual(self.release_workflow_text.count("steps.release-token.outputs.token"), 1)
-        self.assertNotIn("${{ github.token }}", self.release_workflow_text)
-        self.assertNotIn("${{ secrets.GITHUB_TOKEN }}", self.release_workflow_text)
+    def test_release_workflow_uses_job_scoped_builtin_token_on_main_push(self) -> None:
+        text = self.release_workflow_text
+        assert_push_main_only(self, text)
+        workflow_permissions = re.search(r"(?ms)^permissions:\n(.*?)(?=^[^\s#]|\Z)", text)
+        self.assertIsNotNone(workflow_permissions)
+        self.assertEqual(workflow_permissions.group(1).strip(), "contents: read")
+        jobs_section = re.search(r"(?ms)^jobs:\n(.*)\Z", text)
+        self.assertIsNotNone(jobs_section)
+        jobs = re.findall(r"(?m)^  ([\w-]+):\s*$", jobs_section.group(1))
+        self.assertEqual(jobs, ["release-please"])
+        job_match = re.search(r"(?ms)^  release-please:\n(.*?)(?=^  [\w-]+:\n|\Z)", text)
+        self.assertIsNotNone(job_match)
+        job = job_match.group(1)
+        self.assertRegex(job, r"(?m)^    environment: release-automation$")
+        permissions = re.search(r"(?ms)^    permissions:\n(.*?)(?=^    [\w-]+:|\Z)", job)
+        self.assertIsNotNone(permissions)
+        permission_lines = [line.strip() for line in permissions.group(1).splitlines()
+                            if line.strip() and not line.lstrip().startswith("#")]
+        self.assertEqual(permission_lines, ["contents: write", "issues: write", "pull-requests: write"])
+        steps = re.findall(r"(?ms)^      - (.*?)(?=^      - |\Z)", job)
+        self.assertEqual(len(steps), 1, "only Release Please may receive the write token")
+        step = steps[0]
+        self.assertIn(f"uses: {RELEASE_PLEASE_ACTION}", step)
+        self.assertIn("token: ${{ github.token }}", step)
+        self.assertIn("config-file: .release-please-config.json", step)
+        self.assertIn("manifest-file: .release-please-manifest.json", step)
+        self.assertEqual(text.count("${{ github.token }}"), 1)
+        self.assertNotRegex(text, r"(?i)create-github-app-token|release_app_|secrets\.|private-key:")
 
     def test_release_pr_ci_trigger_is_static(self) -> None:
         ci_path = ROOT / ".github/workflows/ci.yml"
@@ -256,15 +242,20 @@ class ReleaseVersionContractTest(unittest.TestCase):
             "PR/default-branch CI must not declare any privileged GitHub Environment",
         )
 
-    def test_platform_tag_trigger_when_owned_workflow_is_present(self) -> None:
-        # The platform workflow is owned by a later subtask. Check it when it
-        # exists, without taking ownership of or blocking this bounded slice.
-        platforms_path = ROOT / ".github/workflows/release-platforms.yml"
-        if not platforms_path.exists():
-            self.skipTest("release-platforms.yml is outside Subtask 4 and not present yet")
-        platforms_text = platforms_path.read_text()
-        self.assertRegex(platforms_text, r"(?ms)^on:\s*\n\s+push:\s*\n(?:.*\n)*?\s+tags:\s*\n")
-        self.assertRegex(platforms_text, r"(?m)^\s+- v\*\.?\*?\.?\*?\s*$")
+    def test_release_contract_runs_in_ci_security(self) -> None:
+        ci_text = (ROOT / ".github/workflows/ci.yml").read_text()
+        security = re.search(r"(?ms)^  security:\n(.*?)(?=^  [\w-]+:\n|\Z)", ci_text)
+        self.assertIsNotNone(security)
+        self.assertRegex(
+            security.group(1),
+            r"(?m)^          python3 test/release-version/test_release_version_contract\.py$",
+        )
+
+    def test_platform_tag_push_and_manual_dispatch_triggers(self) -> None:
+        platforms_text = (ROOT / ".github/workflows/release-platforms.yml").read_text()
+        trigger = re.search(r"(?ms)^on:\n(.*?)(?=^[^\s#]|\Z)", platforms_text)
+        self.assertIsNotNone(trigger)
+        self.assertEqual(trigger.group(1).strip(), "push:\n    tags:\n      - v*.*.*\n  workflow_dispatch:")
         self.assertTrue(self.config["packages"]["."]["include-v-in-tag"])
         self.assertFalse(self.config["packages"]["."]["include-component-in-tag"])
 
